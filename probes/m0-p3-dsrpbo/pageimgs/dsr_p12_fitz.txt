@@ -1,0 +1,69 @@
+12 
+ 
+APPENDICES 
+ 
+ 
+A.1. DERIVING THE EXPECTED MAXIMUM SHARE RATIO 
+We would like to derive the expected Sharpe Ratio after N independent trials. Consider a set {  } 
+of independent and identically distributed random variables drawn from a Normal Distribution, 
+    [    ],        . We can build a standardized set {  } by computing    
+    
+ 
+, 
+where     [   ]  . The set {  } is therefore identical to the set {     }. For    , the 
+order of the set {     } is unchanged, consequently 
+ 
+ 
+   {  }    {     }       {  } 
+(3) 
+ 
+where the same element is the maximum in both sets. Because the mathematical expectation 
+operator,  [ ], is linear, we know that 
+ 
+ 
+ [   {  }]     [   {  }] 
+(4) 
+ 
+Bailey et al. [2014a] prove that given a series of independent and identically distributed standard 
+normal random variables,     ,        , the expected maximum of that series,  [    ] 
+ [   {  }], can be approximated for a large N as 
+ 
+ 
+ [    ] (   )   [   
+ ]     [   
+    ] 
+(5) 
+ 
+ 
+where   (approx. 0.5772) is the Euler-Mascheroni constant, e is Euler’s number, and    . 
+Combining both results, we obtain that 
+ 
+ 
+ [   {  }]    ((   )   [   
+ ]     [   
+    ]) 
+(6) 
+ 
+   
+ 
+ 
+A.2. EXPERIMENTAL VERIFICATION 
+We can evaluate experimentally the accuracy of the previous result. First, for a given set of 
+parameters { [{  ̂ }]  [{  ̂ }]  } we compute  [   {  ̂ }] analytically, i.e. applying Eq. 
+(6). Second, we would like to compare that value with a numerical estimation. That numerical 
+estimation is obtained by drawing Q random sets of {  ̂ } of size N from a Normal distribution 
+with mean  [{  ̂ }] and variance  [{  ̂ }] , computing the maximum of those sets, and 
+estimating their mean,    ∑
+   [{  ̂ } ]
+ 
+   
+. Third, we compute the estimation error as 
+   [   {  ̂ }]    ∑
+   [{  ̂ } ]
+ 
+   
+, where we expect    . Fourth, we can repeat 
+the previous three steps for a wide variety of combinations of { [{  ̂ }]  [{  ̂ }]  }, and 
+evaluate the magnitude and patterns of the resulting   under various scenarios. 
+ 
+[EXHIBIT 3.1 HERE] 

@@ -1,0 +1,62 @@
+8 
+ 
+Equation 1 tells us that, as the number of independent trials (N) grows, so will grow the expected 
+maximum of {  ̂ } . Exhibit 1 illustrates this point for  [{  ̂ }]  ,  [{  ̂ }]   and 
+  [       ].  
+ 
+[EXHIBIT 1 HERE] 
+ 
+Consequently, it is not surprising to obtain good backtest results or meet better portfolio 
+managers as we parse through more candidates. This is a consequence of purely random 
+behavior, because we will observe better candidates even if there is no investment skill 
+associated with this strategy class ( [{  ̂ }]    [{  ̂ }]  ). In the following section we 
+will use this fact to adjust the strategy rejection threshold as the number of independent trials 
+increases. 
+ 
+ 
+THE DEFLATED SHARPE RATIO 
+When an investor selects the best performing strategy over a large number of alternatives, she 
+exposes herself to “the winner’s curse.” As we have shown in the previous section, she is likely 
+to choose a strategy with an inflated Sharpe ratio. Performance out of sample is likely to 
+disappoint, a phenomenon called “regression to the mean” in the shrinkage estimation literature, 
+see Efron [2011]. In what follows we will provide an estimator of the Sharpe ratio that undoes 
+the selection bias introduced by multiple testing, while also correcting for the effects of Non-
+Normal returns. 
+ 
+The Probabilistic Sharpe Ratio (PSR), developed in Bailey and López de Prado [2012a], 
+computes the probability that the true SR is above a given threshold. This rejection threshold is 
+determined by the user. PSR takes into account the sample length and the first four moments of 
+the returns’ distribution. The reason for this, as several studies have demonstrated, is the 
+inflationary effect of short samples and samples drawn from non-Normal returns distributions. 
+We refer the interested reader to Lo [2002], Mertens [2002], López de Prado and Peijan [2004], 
+Ingersoll et al. [2007] for a discussion. 
+ 
+Our earlier analysis has shown a second source of inflation, caused by selection bias. Both 
+sources of inflation, when conflated, can lead to extremely high estimated values   ̂, even when 
+the true SR may be null. In this paper we propose a Deflated Sharpe Ratio (DSR) statistic that 
+corrects for both sources of   ̂ inflation, defined as: 
+ 
+ 
+   ̂    ̂(  ̂ )  
+[
+ 
+ 
+ 
+(  ̂   ̂ )√   
+√   ̂   ̂  ̂   
+ 
+  ̂ ]
+ 
+ 
+ 
+ 
+(2) 
+ 
+ 
+where   ̂  √ [{  ̂ }] ((   )   [  
+ 
+ ]     [  
+ 
+    ]),  [{  ̂ }] is the variance 
+across the trials’ estimated SR and N is the number of independent trials. We also use 
+information concerning the selected strategy:   ̂ is its estimated SR, T is the sample length,  ̂  is 

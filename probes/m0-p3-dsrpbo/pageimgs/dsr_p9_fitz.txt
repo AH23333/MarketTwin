@@ -1,0 +1,48 @@
+9 
+ 
+the skewness of the returns distribution and  ̂  is the kurtosis of the returns distribution for the 
+selected strategy. Z is the cumulative function of the standard Normal distribution. 
+ 
+Essentially, DSR is a PSR where the rejection threshold is adjusted to reflect the multiplicity of 
+trials. The rationale behind DSR is the following: Given a set of SR estimates, {  ̂ }, its 
+expected maximum is greater than zero, even if the true SR is zero. Under the null hypothesis 
+that the actual Sharpe ratio is zero,        , we know that the expected maximum   ̂ can be 
+estimated as the   ̂  in Eq.(2). Indeed,   ̂  increases as more independent trials are attempted 
+(N), or the trials involve a greater variance ( [{  ̂ }]). 
+ 
+Note that the standard   ̂ is computed as a function of two estimates: Mean and standard 
+deviation of returns. DSR deflates SR by taking into consideration five additional variables: The 
+non-Normality of the returns ( ̂   ̂ ), the length of the returns series ( ), the variance of the SRs 
+tested ( [{  ̂ }]), as well as the number of independent trials involved in the selection of the 
+investment strategy ( ). 
+ 
+In an excellent recent study, Harvey and Liu [2014], henceforth denoted HL, compute the 
+threshold that a new strategy’s Sharpe ratio must overcome in order to evidence greater 
+performance. HL’s solution is based on Benjamini and Hochberg’s framework. The role of HL’s 
+threshold is analogous to the role played by our  [   {  ̂ }] in Eq. (1), which we derived 
+through Extreme Value Theory. DSR uses this threshold to deflate a particular Sharpe ratio 
+estimate (see Eq. (2)). In other words, DSR computes how statistically significant a particular   ̂ 
+is, considering the set of trials carried out so far. In the current paper we apply DSR to the 
+ [   {  ̂ }] threshold, but DSR could also be computed on HL’s threshold. From that 
+perspective, these two methods are complementary, and we encourage the reader to compute 
+DSR using both thresholds,  [   {  ̂ }] as well as HL’s. 
+ 
+ 
+A NUMERICAL EXAMPLE 
+Suppose that a strategist is researching seasonality patterns in the treasury market. He believes 
+that the U.S. Treasury’s auction cycle creates inefficiencies that can be exploited by selling off-
+the-run bonds a few days before the auction, and buying the new issue a few days after the 
+auction. He backtests alternative configurations of this idea, by combining different pre-auction 
+and post-auction periods, tenors, holding periods, stop-losses, etc. He uncovers that many 
+combinations yield an annualized   ̂ of 2, with a particular one yielding a   ̂ of 2.5 over a daily 
+sample of 5 years.  
+ 
+Excited by this result, he calls an investor asking for funds to run this strategy, arguing that an 
+annualized   ̂ of 2.5 must be statistically significant. The investor, who is familiar with a paper 
+recently published by the Journal of Portfolio Management, asks the strategist to disclose: i) The 
+number of independent trials carried out (N); ii) the variance of the backtest results ( [{  ̂ }]); 
+iii) the sample length (T); and iv) the skewness and kurtosis of the returns ( ̂   ̂ ). The analyst 
+responds that      ,  [{  ̂ }] 
+ 
+ , T=1250,  ̂     and  ̂    .  
+ 

@@ -1,0 +1,48 @@
+sampling frequencies, and so on. As a result, the researcher ends up running
+a number N of alternative model conﬁgurations (or trials), out of which one
+is chosen according to some performance evaluation criterion, such as the
+Sharpe ratio.
+Algorithm 2.3 (CSCV). We proceed as follows.
+First, we form a matrix M by collecting the performance series from
+the N trials. In particular, each column n = 1, . . . , N represents a vector of
+proﬁts and losses over t = 1, . . . , T observations associated with a particular
+model conﬁguration tried by the researcher. M is therefore a real-valued
+matrix of order (T × N). The only conditions we impose are that:
+i) M is a true matrix, i.e. with the same number of rows for each column,
+where observations are synchronous for every row across the N trials,
+and
+ii) the performance evaluation metric used to choose the “optimal” strat-
+egy can be estimated on subsamples of each column.
+For example, if that metric was the Sharpe ratio, we would expect that the
+IID Normal distribution assumption could be maintained on various slices
+of the reported performance. If diﬀerent model conﬁgurations trade with
+diﬀerent frequencies, observations should be aggregated to match a common
+index t = 1, . . . , T.
+Second, we partition M across rows, into an even number S of disjoint
+submatrices of equal dimensions. Each of these submatrices Ms, with s =
+1, . . . , S, is of order (T/S × N).
+Third, we form all combinations CS of Ms, taken in groups of size S/2.
+This gives a total number of combinations
+
+S
+S/2
+
+=
+
+S −1
+S/2 −1
+ S
+S/2 = . . . =
+S/2−1
+Y
+i=0
+S −i
+S/2 −i
+(2.3)
+For instance, if S = 16, we will form 12, 780 combinations. Each combination
+c ∈CS is composed of S/2 submatrices Ms.
+Fourth, for each combination c ∈CS, we:
+a) Form the training set J, by joining the S/2 submatrices Ms that con-
+stitute c in their original order. J is a matrix of order (T/S)(S/2) ×
+N) = T/2 × N.
+11

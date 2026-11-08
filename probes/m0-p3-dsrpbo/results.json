@@ -1,0 +1,78 @@
+{
+  "dsr_example": {
+    "SR0_N100_computed": 0.1132,
+    "SR0_N100_paper_print": 0.1132,
+    "DSR_N100_computed": 0.9004,
+    "DSR_N100_paper_print": 0.9004,
+    "DSR_N46_computed": 0.9505,
+    "DSR_N46_paper_print": 0.9505,
+    "DSR_N88_normal_computed": 0.9505,
+    "DSR_N88_normal_paper_print": 0.9505,
+    "sr_daily": 0.158114
+  },
+  "A2_rows": [
+    {
+      "mu": 0,
+      "sigma": 1,
+      "N": 10,
+      "err": 0.04356
+    },
+    {
+      "mu": 0,
+      "sigma": 1,
+      "N": 46,
+      "err": 0.03257
+    },
+    {
+      "mu": 0,
+      "sigma": 1,
+      "N": 1000,
+      "err": 0.01326
+    },
+    {
+      "mu": 50,
+      "sigma": 1,
+      "N": 1000,
+      "err": 0.00967
+    },
+    {
+      "mu": 95,
+      "sigma": 1,
+      "N": 1000,
+      "err": 0.01638
+    },
+    {
+      "mu": 100,
+      "sigma": 1,
+      "N": 1000,
+      "err": 0.01439
+    },
+    {
+      "mu": 0,
+      "sigma": 2,
+      "N": 10,
+      "err": 0.07018
+    },
+    {
+      "mu": 0,
+      "sigma": 2,
+      "N": 1000,
+      "err": 0.03083
+    }
+  ],
+  "A2_assert": {
+    "smallN_var1_lt_0.05": true,
+    "N1000_var1_min_over_mu_grid": 0.00967,
+    "paper_claim_as_small_as": 0.006,
+    "var4_scale_direction": [
+      0.07018
+    ]
+  },
+  "pbo_counts": {
+    "S4_C": 6,
+    "S4_paper": 6,
+    "S16_C": 12870,
+    "S16_text_layer": 12780,
+    "note": "S=4 逐位一致；S=16 文本层读数 12,780 vs 组合数 12,870 ⇒ 页图终审（见 render 结果）"
+  }
+}

@@ -1,0 +1,62 @@
+10 
+ 
+Shortly after, the investor declines the analyst’s proposal. Why? Because the investor has 
+determined that this is not a legitimate empirical discovery at a 95% confidence level. In 
+particular, 
+  ̂  √
+ 
+     ((   )   [  
+ 
+   ]     [  
+ 
+      ])       
+, 
+non-
+annualized (with 250 observations per year), and    ̂  [
+(   
+√          )√    
+√  (  )   
+√        
+ 
+(   
+√   )
+ ]        
+    . 
+ 
+[EXHIBIT 2 HERE] 
+ 
+Exhibit 2 plots how the rejection threshold   ̂  increases with N, and consequently    ̂ 
+decreases. The investor has recognized that there is only a 90% chance that the true SR 
+associated with this strategy is greater than zero. Should the strategist have made his discovery 
+after running only N=46 independent trials, the investor may have allocated some funds, as    ̂ 
+would have been 0.9505, above the 95% confidence level. 
+ 
+Non-Normality also played a role in discarding this investment offer. If the strategy had 
+exhibited Normal returns ( ̂     ̂   ),    ̂        after N=88 independent trials. If non-
+Normal returns had not inflated the performance so much, the investor would have been willing 
+to accept a much larger number of trials. This example illustrates that it is critical for investors to 
+account for both sources of performance inflation jointly, as DSR does. 
+ 
+ 
+WHEN SHOULD WE STOP TESTING? 
+One important practical implication of this research is that multiple testing is a useful tool that 
+should not be abused. Multiple testing exercises should be carefully planned in advance, so as to 
+avoid running an unnecessarily large number of trials. Investment theory, not computational 
+power, should motivate what experiments are worth conducting. This begs the question, what is 
+the optimal number of trials that should be attempted? 
+ 
+An elegant answer to this critical question can be found in the theory of optimal stopping, more 
+concretely the so called “secretary problem”, or 1/e-law of optimal choice, see Bruss [1984]. 
+There are many versions of this problem, but the key notion is that we wish to impose a cost to 
+the number of trials conducted, because every additional trial irremediably increases the 
+probability of a false positive.1 
+ 
+In the context of our discussion, it translates as follows: From the set of strategy configurations 
+that are theoretically justifiable, sample a fraction   
+⁄ of them (roughly 37%) at random and 
+measure their performance. After that, keep drawing and measuring the performance of 
+additional configurations from that set, one by one, until you find one that beats all of the 
+                                                          
+1 In the original “secretary problem” the decision-maker had no possibility of choosing a past candidate. This is not 
+necessarily the case when selecting a strategy. However the key similarity is that in both cases the counter of trials 
+cannot be turned back. 

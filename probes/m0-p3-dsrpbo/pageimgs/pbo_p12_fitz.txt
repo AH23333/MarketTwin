@@ -1,0 +1,51 @@
+b) Form the testing set J, as the complement of J in M. In other words,
+J is the T/2 × N matrix formed by all rows of M that are not part of
+J also in their original order. (The order in forming J and J does not
+matter for some performance measures such as the Sharpe ratio but
+does matter for others e.g. return maximum drawdown ratio).
+c) Form a vector Rc of performance statistics of order N, where the nth
+component Rc
+n of Rc reports the performance associated with the nth
+column of J (the testing set). As before rank of the components of Rc
+is denoted by rc the IS ranking of the N strategies.
+d) Repeat c) with J replaced by J (the test set) to derive R
+c and ¯rc the
+OOS performance statistics and rank of the N strategies, respectively.
+e) Determine the element n∗such that rc
+n∗∈Ω∗
+n∗. In other words, n∗is
+the best performing strategy IS.
+f) Deﬁne the relative rank of ¯rc
+n∗by ¯ωc := ¯rc
+n∗/(N + 1) ∈(0, 1). This is
+the relative rank of the OOS performance associated with the strategy
+chosen IS. If the strategy optimization procedure is not overﬁtting, we
+should observe that ¯rc
+n∗systematically outperforms OOS, just as rc
+n∗
+outperformed IS.
+g) We deﬁne the logit λc = ln
+¯ωc
+(1−¯ωc). High logit values imply a consis-
+tency between IS and OOS performances, which indicates a low level
+of backtest overﬁtting.
+Fifth, we compute the distribution of ranks OOS by collecting all the
+λc, for c ∈CS. Deﬁne the relative frequency at which λ occurred across all
+CS by
+f(λ) =
+X
+c∈CS
+χ{λ}(λc)
+#(CS) ,
+(2.4)
+where χ is the characterization function and #(CS) signiﬁes the number of
+elements in CS. Then
+R ∞
+−∞f(λ)dλ = 1. This concludes the procedure.
+Figure 1 schematically represents how the combinations in CS are used
+to produce training and testing sets, where S = 4. It shows the six combi-
+nations of four subsamples A, B, C, D, grouped in two subsets of size two.
+The ﬁrst subset is the training set (or in-sample). This is used to deter-
+mine the optimal model conﬁguration. The second subset is the testing set
+(or out-of-sample), on which the in-sample optimal model conﬁguration is
+12
