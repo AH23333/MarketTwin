@@ -2,7 +2,7 @@
 
 一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**两个盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
 
-> **当前状态：M1 进行中（B009 第一刀已落）。** M0 探针 6/6 全绿；`packages/kernel`（I1/I2 纯函数撮合费用内核，stdlib+Decimal）+ `packages/profiles`（CN_A/US_EQ 画像数据）+ 证人 G009–G021 全 13 颗绿（`pytest tests/kernel` 29/29，正件+变异臂）。`docs/` 冻结设计、`work/` 活文档、`probes/` M0 证据链。
+> **当前状态：M1 进行中（B010 已落两刀）。** `packages/kernel`（I1/I2 撮合费用内核）+ `packages/profiles`（画像）+ `packages/store`（DuckDB 规范存储，bars schema 唯一出处）+ `packages/data`（provider/配额/转移/质量闸门/新鲜度）；证人 **25/49 绿**（`pytest tests` 46/46，正件+变异臂）。`probes/` = M0+取证证据链。
 > 落盘日期：2026-11-08。
 
 ---
