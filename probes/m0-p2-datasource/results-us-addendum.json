@@ -1,0 +1,58 @@
+{
+  "probe": "M0-P2-US-addendum",
+  "started_iso": "2026-11-08T11:43:35.907700+00:00",
+  "paths": {
+    "yfinance_retry": {
+      "ok": true,
+      "detail": {
+        "single_error": "Too Many Requests. Rate limited. Try after a while."
+      },
+      "error": null
+    },
+    "stooq_alt": {
+      "ok": true,
+      "detail": {
+        "stooq.com/q/d/l/?s=a": {
+          "status": 200,
+          "head": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=",
+          "ms": 1161.1
+        },
+        "stooq.pl/q/d/l/?s=aa": {
+          "status": 200,
+          "head": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=",
+          "ms": 1634.9
+        }
+      },
+      "error": null
+    },
+    "akshare_us_sina": {
+      "ok": true,
+      "detail": {
+        "bars": 10070,
+        "last_date": "2026-11-06 00:00:00",
+        "last_close": 342.37,
+        "ms": 1254.2
+      },
+      "error": null
+    },
+    "akshare_us_eastmoney": {
+      "ok": true,
+      "detail": {
+        "bars": 252,
+        "cols_head": [
+          "日期",
+          "开盘",
+          "收盘",
+          "最高",
+          "最低",
+          "成交量",
+          "成交额",
+          "振幅"
+        ],
+        "ms": 579.0
+      },
+      "error": null
+    }
+  },
+  "finished_iso": "2026-11-08T11:43:45.434565+00:00"
+}

@@ -1,0 +1,108 @@
+{
+  "probe": "M0-P2-zero-key",
+  "started_iso": "2026-11-08T11:41:28.965657+00:00",
+  "paths": {
+    "akshare": {
+      "ok": true,
+      "latency_first_ms": null,
+      "detail": {
+        "version": "1.20.35",
+        "list_batch_ms": 12863.1,
+        "universe_rows": 5579,
+        "hist_q_no_adj_ms": 227.3,
+        "hist_bars": 242,
+        "hist_has_ohlc": true,
+        "hist_cols_sample": [
+          "日期",
+          "股票代码",
+          "开盘",
+          "收盘",
+          "最高",
+          "最低",
+          "成交量",
+          "成交额",
+          "振幅",
+          "涨跌幅",
+          "涨跌额",
+          "换手率"
+        ],
+        "hist_multi_latency_ms": [
+          127.7,
+          244.3,
+          137.0
+        ],
+        "index_daily_ms": 22250.5,
+        "index_bars": 242
+      },
+      "error": null
+    },
+    "baostock": {
+      "ok": true,
+      "latency_first_ms": null,
+      "detail": {
+        "login_ms": 356.1,
+        "login_error_code": "0",
+        "login_msg": "success",
+        "hist_ms": 1961.5,
+        "hist_error_code": "0",
+        "hist_bars": 242,
+        "hist_2024_last_row": [
+          "2024-12-31",
+          "1525.4000",
+          "1545.0000",
+          "1522.0100",
+          "1524.0000",
+          "3935445",
+          "6033540366.2200",
+          "0.313300",
+          "-0.065600",
+          "3"
+        ],
+        "adjust_factor_rows": 2,
+        "adjust_factor_last": [
+          "sh.600519",
+          "2024-12-20",
+          "0.942063",
+          "7.224927",
+          "7.224927"
+        ],
+        "universe_one_request_rows": 6695
+      },
+      "error": null
+    },
+    "yfinance": {
+      "ok": false,
+      "latency_first_ms": null,
+      "detail": null,
+      "error": "Too Many Requests. Rate limited. Try after a while."
+    },
+    "stooq": {
+      "ok": true,
+      "latency_first_ms": null,
+      "detail": {
+        "ms": 1226.4,
+        "http_status": 404,
+        "csv_rows": 0,
+        "header": "<meta charset=utf-8><title>Stooq</title><center style=font-f",
+        "last_line": null
+      },
+      "error": null
+    }
+  },
+  "mutation_arms": {
+    "alphavantage_invalid_key": {
+      "http_status": 200,
+      "latency_ms": 921.5,
+      "body_head": "{\n    \"Meta Data\": {\n        \"1. Information\": \"Daily Prices (open, high, low, close) and Volumes\",\n        \"2. Symbol\": \"AAPL\",\n        \"3. Last Refreshed\": \"2026-11-06\",\n        \"4. Output Size\": \"C",
+      "observed_rejection": false
+    }
+  },
+  "caveats": [
+    "读数出自本机单次实跑（中国网络出口），⛔ 代表所有玩家网络；M1 前对同通路做二次复跑对照。",
+    "akshare/baostock/yfinance 是网页端点聚合，⛔ SLA；限速与封禁是常态风险（E010）。",
+    "G002 修订口径：零 key 免费通路 ⇒ 观察到的失败模式与批量能力进实测读数；官方 key 限额（AV/Alpaca/Massive/FMP）记为 BYOK 场景 ⛔ 本次实测范围。"
+  ],
+  "error": null,
+  "finished_iso": "2026-11-08T11:42:41.388276+00:00",
+  "total_ms": 72423
+}
