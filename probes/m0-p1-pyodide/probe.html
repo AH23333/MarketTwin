@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M0-P1 Pyodide probe</title>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<style>
+  body { font-family: monospace; background:#111; color:#ddd; padding:16px; }
+  #log { white-space:pre-wrap; line-height:1.5; }
+  .ok { color:#7f7; } .fail { color:#f88; } .info { color:#8cf; }
+  #json { white-space:pre-wrap; background:#000; padding:12px; margin-top:16px; font-size:12px; }
+  h1 { font-size:16px; }
+</style>
+</head>
+<body>
+<h1>M0-P1 · Pyodide package availability probe (target browser)</h1>
+<div id="log"></div>
+<pre id="json"></pre>
+<script>
+const VERSION = "0.27.7";
+const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${VERSION}/full/`;
+const RESULTS = {
+  probe: "M0-P1", runtime: "browser", pyodide_cdn_version: VERSION,
+  started_iso: new Date().toISOString(), status: "running",
+  user_agent: navigator.userAgent,
+  pyodide_load_ms: null, pyodide_version: null,
+  packages: {}, benchmark: {}, memory_initial: null, memory_final: null,
+  total_ms: null, error: null
+};
+window.__PYODIDE_PROBE__ = RESULTS;
+const logEl = document.getElementById("log");
+function log(msg, cls) {
+  const line = document.createElement("div");
+  line.className = cls || "info";
+  line.textContent = `[${((performance.now())/1000).toFixed(1)}s] ${msg}`;
+  logEl.appendChild(line);
+}
+function mem() {
+  const p = window.__pyodide;
+  let wasm = null;
+  try { wasm = p && p._module && p._module.HEAPU8 ? p._module.HEAPU8.buffer.byteLength : null; } catch(e) {}
+  const pm = performance.memory || null;
+  return {
+    wasm_heap_bytes: wasm,
+    js_used_bytes: pm ? pm.usedJSHeapSize : null,
+    js_total_bytes: pm ? pm.totalJSHeapSize : null,
+    js_limit_bytes: pm ? pm.jsHeapSizeLimit : null
+  };
+}
+function render() { document.getElementById("json").textContent = JSON.stringify(RESULTS, null, 2); }
+
+async function testBuiltin(pyodide, name, importName) {
+  const r = { available:false, method:"loadPackage", load_ms:null, import_ok:false, import_ms:null, version:null, error:null, memory_after:null };
+  RESULTS.packages[name] = r; render();
+  try {
+    const t0 = performance.now();
+    await pyodide.loadPackage(name);
+    r.load_ms = Math.round(performance.now()-t0);
+    const t1 = performance.now();
+    const mod = pyodide.pyimport(importName || name);
+    r.import_ok = true;
+    r.import_ms = Math.round(performance.now()-t1);
+    try { r.version = String(mod.__version__); } catch(e) { r.version = null; }
+    r.available = true;
+    r.memory_after = mem();
+    log(`${name} OK v${r.version} load=${r.load_ms}ms import=${r.import_ms}ms wasm=${r.memory_after.wasm_heap_bytes}`, "ok");
+  } catch(e) {
+    r.error = String(e && e.message ? e.message : e);
+    log(`${name} FAIL ${r.error}`, "fail");
+  }
+  render();
+}
+
+async function testMicropip(pyodide, micropip, name) {
+  const r = { available:false, method:"micropip", load_ms:null, import_ok:false, import_ms:null, version:null, error:null, memory_after:null };
+  RESULTS.packages[name] = r; render();
+  try {
+    const t0 = performance.now();
+    await micropip.install(name);
+    r.load_ms = Math.round(performance.now()-t0);
+    const t1 = performance.now();
+    const mod = pyodide.pyimport(name);
+    r.import_ok = true;
+    r.import_ms = Math.round(performance.now()-t1);
+    try { r.version = String(mod.__version__); } catch(e) { r.version = null; }
+    r.available = true;
+    r.memory_after = mem();
+    log(`${name} OK via micropip v${r.version}`, "ok");
+  } catch(e) {
+    r.error = String(e && e.message ? e.message : e).slice(0, 400);
+    log(`${name} UNAVAILABLE ${r.error}`, "fail");
+  }
+  render();
+}
+
+async function benchmark(pyodide) {
+  const code = `
+import json, time, numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.datasets import make_classification
+X, y = make_classification(n_samples=2000, n_features=20, n_informative=10, random_state=42)
+t0=time.perf_counter(); lr=LogisticRegression(max_iter=200).fit(X,y); lr_ms=(time.perf_counter()-t0)*1000
+t0=time.perf_counter(); rf=RandomForestClassifier(n_estimators=50, random_state=42).fit(X,y); rf_ms=(time.perf_counter()-t0)*1000
+t0=time.perf_counter(); a=np.random.default_rng(0).standard_normal((1000,1000)); b=a@a; np_ms=(time.perf_counter()-t0)*1000
+import pandas as pd
+t0=time.perf_counter(); df=pd.DataFrame(X); _=df.rolling(20).mean().iloc[-1]; pd_ms=(time.perf_counter()-t0)*1000
+json.dumps({"lr_fit_ms":round(lr_ms,1),"rf50_fit_ms":round(rf_ms,1),"np_matmul_1000_ms":round(np_ms,1),"pandas_rolling_ms":round(pd_ms,1),"lr_train_acc":round(float(lr.score(X,y)),4),"n_samples":2000,"n_features":20})
+`;
+  try {
+    const out = pyodide.runPython(code);
+    RESULTS.benchmark = JSON.parse(out);
+    log("benchmark " + JSON.stringify(RESULTS.benchmark), "ok");
+  } catch(e) {
+    RESULTS.benchmark = { error: String(e && e.message ? e.message : e) };
+    log("benchmark FAIL " + RESULTS.benchmark.error, "fail");
+  }
+  render();
+}
+
+async function main() {
+  try {
+    RESULTS.memory_initial = mem();
+    log("Loading Pyodide " + VERSION + " ...");
+    const t0 = performance.now();
+    const pyodide = await loadPyodide({ indexURL: INDEX_URL });
+    window.__pyodide = pyodide;
+    RESULTS.pyodide_load_ms = Math.round(performance.now()-t0);
+    RESULTS.pyodide_version = pyodide.version;
+    log("Pyodide loaded v" + pyodide.version + " in " + RESULTS.pyodide_load_ms + "ms", "ok");
+    render();
+    await pyodide.loadPackage("micropip");
+    const micropip = pyodide.pyimport("micropip");
+
+    // built-in scientific stack (manifest-confirmed names)
+    await testBuiltin(pyodide, "numpy", "numpy");
+    await testBuiltin(pyodide, "pandas", "pandas");
+    await testBuiltin(pyodide, "scipy", "scipy");
+    await testBuiltin(pyodide, "scikit-learn", "sklearn");
+    await testBuiltin(pyodide, "statsmodels", "statsmodels");
+
+    // arch: NOT built-in -> try micropip (expected: no wasm32 wheel => unavailable)
+    await testMicropip(pyodide, micropip, "arch");
+    // MUTATION ARM: torch is known-unsupported; probe MUST report unavailable (not fake support)
+    await testMicropip(pyodide, micropip, "torch");
+
+    await benchmark(pyodide);
+
+    RESULTS.memory_final = mem();
+    RESULTS.status = "done";
+    RESULTS.total_ms = Date.now() - Date.parse(RESULTS.started_iso);
+    log("DONE — status=done", "ok");
+  } catch(e) {
+    RESULTS.status = "error";
+    RESULTS.error = String(e && e.message ? e.message : e);
+    log("ERROR " + RESULTS.error, "fail");
+  }
+  render();
+}
+main();
+</script>
+</body>
+</html>
