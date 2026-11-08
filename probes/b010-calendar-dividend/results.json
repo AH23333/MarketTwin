@@ -1,0 +1,194 @@
+{
+  "probe": "B010-calendar-dividend",
+  "started_iso": "2026-11-08T13:23:58.219831+00:00",
+  "paths": {
+    "baostock_calendar": {
+      "ok": true,
+      "detail": {
+        "rows": 312,
+        "trading_days": 203,
+        "sample": [
+          [
+            "2026-01-01",
+            "0"
+          ],
+          [
+            "2026-01-02",
+            "0"
+          ]
+        ],
+        "fields": [
+          "calendar_date",
+          "is_trading_day"
+        ]
+      },
+      "error": null
+    },
+    "baostock_dividends": {
+      "ok": true,
+      "detail": {
+        "rows": 2,
+        "fields": [
+          "code",
+          "dividPreNoticeDate",
+          "dividAgmPumDate",
+          "dividPlanAnnounceDate",
+          "dividPlanDate",
+          "dividRegistDate",
+          "dividOperateDate",
+          "dividPayDate",
+          "dividStockMarketDate",
+          "dividCashPsBeforeTax",
+          "dividCashPsAfterTax",
+          "dividStocksPs",
+          "dividCashStock",
+          "dividReserveToStockPs"
+        ],
+        "sample": [
+          [
+            "sh.600519",
+            "",
+            "2024-05-30",
+            "2024-04-03",
+            "2024-06-12",
+            "2024-06-18",
+            "2024-06-19",
+            "2024-06-19",
+            "",
+            "30.876",
+            "27.7884或30.876",
+            "0.000000",
+            "10派308.76元（含税，扣税后277.884或308.76元）",
+            ""
+          ],
+          [
+            "sh.600519",
+            "",
+            "2024-11-28",
+            "2024-11-09",
+            "2024-12-14",
+            "2024-12-19",
+            "2024-12-20",
+            "2024-12-20",
+            "",
+            "23.882",
+            "21.4938或23.882",
+            "0.000000",
+            "10派238.82元（含税，扣税后214.938或238.82元）",
+            ""
+          ]
+        ]
+      },
+      "error": null
+    },
+    "baostock_adjust_factor": {
+      "ok": true,
+      "detail": {
+        "rows": 12,
+        "sample_first": [
+          "sh.600519",
+          "2020-06-24",
+          "0.856267",
+          "6.566931",
+          "6.566931"
+        ],
+        "sample_last": [
+          "sh.600519",
+          "2026-06-26",
+          "1.000000",
+          "7.669257",
+          "7.669257"
+        ]
+      },
+      "error": null
+    },
+    "akshare_calendar_sina": {
+      "ok": true,
+      "detail": {
+        "rows": 8797,
+        "cols": [
+          "trade_date"
+        ],
+        "ms": 499.2,
+        "head": [
+          "[datetime.date(1990, 12, 19)]",
+          "[datetime.date(1990, 12, 20)]"
+        ]
+      },
+      "error": null
+    },
+    "akshare_dividend_candidates": {
+      "ok": true,
+      "detail": {
+        "stock_dividend_cninfo": [
+          {
+            "call": "{'symbol': '贵州茅台'}",
+            "error": "'实施方案公告日期'"
+          },
+          {
+            "call": "{'symbol': '600519'}",
+            "rows": 31,
+            "cols": [
+              "实施方案公告日期",
+              "分红类型",
+              "送股比例",
+              "转增比例",
+              "派息比例",
+              "股权登记日",
+              "除权日",
+              "派息日",
+              "股份到账日",
+              "实施方案分红说明",
+              "报告时间"
+            ],
+            "ms": 326.0
+          }
+        ],
+        "stock_history_dividend_detail": [
+          {
+            "call": "{'symbol': '贵州茅台'}",
+            "rows": 0,
+            "cols": [],
+            "ms": 315.8
+          }
+        ],
+        "stock_fhps_em": [
+          {
+            "call": "{'symbol': '贵州茅台'}",
+            "error": "stock_fhps_em() got an unexpected keyword argument 'symbol'"
+          },
+          {
+            "call": "{'symbol': '600519'}",
+            "error": "stock_fhps_em() got an unexpected keyword argument 'symbol'"
+          },
+          {
+            "call": "{'symbol': '600519', 'date': '2024'}",
+            "error": "stock_fhps_em() got an unexpected keyword argument 'symbol'"
+          },
+          {
+            "call": "{}",
+            "rows": 3852,
+            "cols": [
+              "代码",
+              "名称",
+              "送转股份-送转总比例",
+              "送转股份-送转比例",
+              "送转股份-转股比例",
+              "现金分红-现金分红比例",
+              "现金分红-股息率",
+              "每股收益",
+              "每股净资产",
+              "每股公积金",
+              "每股未分配利润",
+              "净利润同比增长"
+            ],
+            "ms": 3699.1
+          }
+        ]
+      },
+      "error": null
+    }
+  },
+  "error": null,
+  "finished_iso": "2026-11-08T13:24:10.032429+00:00"
+}
