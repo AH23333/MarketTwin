@@ -1,0 +1,12 @@
+[project]
+name = "MarketTwin"
+version = "0.0.0"
+description = "双盘对照投资游戏（本地单 player 自用，D16）"
+requires-python = ">=3.11"
+# 内核 I2 依赖上限 = 标准库 + numpy；kernel/profiles 实际仅 stdlib（Decimal）。
+# dev 工具（pytest/hypothesis）已在环境，⛔ 为探针/内核引入多余依赖。
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

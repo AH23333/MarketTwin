@@ -1,0 +1,205 @@
+# 撮合 step：一套内核，三盘 + 回测共用（I1）。纯函数、无 I/O、无时钟、确定性（I2）。
+# 判据：work/05 G015–G019；理由：docs/06 §5/§8；保守简化集：D22。
+# ⛔ 全局 RNG / 时钟 / I/O；未来封单概率必由 (season_id, symbol_id, ts) hash 派生。
+from __future__ import annotations
+
+from dataclasses import replace
+from decimal import Decimal
+
+from .fees import compute_costs
+from .types import (
+    AccountState, Bar, CostBreakdown, Fill, MarketProfile, OrderIntent,
+    OrderType, Position, Reject, RejectReason, Side, StepResult, Tif, money,
+)
+
+ZERO = Decimal("0")
+
+
+def _sort_key(o: OrderIntent):
+    """确定性执行序：卖先于买（现金依赖），同侧按 order_id 字典序。"""
+    return (0 if o.side == Side.SELL else 1, o.order_id)
+
+
+def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
+    """bar 内触发判定（docs/06 §5.1，D22 简化）。返回 (可成交, 基准价)。"""
+    if o.type == OrderType.MARKET:
+        return True, bar.open                      # 市价：本 bar open（= 信号 bar 的下一根，G019）
+    if o.type == OrderType.LIMIT:
+        lp = o.limit_price
+        if o.side == Side.BUY:
+            if bar.low < lp:
+                return True, lp
+            if bar.low == lp:                       # 排队（D22：与 low<lp 同按参与率 cap）
+                return True, lp
+            return False, None
+        else:
+            if bar.high > lp:
+                return True, lp
+            if bar.high == lp:
+                return True, lp
+            return False, None
+    if o.type == OrderType.STOP:
+        sp = o.stop_price
+        if o.side == Side.SELL:
+            if bar.low <= sp:
+                return True, min(bar.open, sp)      # ⛔ 按触发价精确成交（跳空更差 ⇒ min）
+            return False, None
+        else:
+            if bar.high >= sp:
+                return True, max(bar.open, sp)
+            return False, None
+    if o.type == OrderType.STOP_LIMIT:              # 触发后转限价
+        sp, lp = o.stop_price, o.limit_price
+        if o.side == Side.SELL:
+            if bar.low <= sp:
+                if bar.high > lp or bar.high == lp:
+                    return True, lp
+                return False, None
+            return False, None
+        else:
+            if bar.high >= sp:
+                if bar.low < lp or bar.low == lp:
+                    return True, lp
+                return False, None
+            return False, None
+    return False, None
+
+
+def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
+         profile: MarketProfile, segment: str = "main") -> StepResult:
+    """处理一根 bar：pending（GTC 续挂）+ 本批新单 ⇒ fills/rejects/costs/new_state/nav。
+
+    调用约定（G019 前视防线）：信号在 bar t 收盘后产生的订单，必须作为 `orders`
+    随 **bar t+1** 传入。内核以传入 bar 的 open 为市价成交基准 ⇒ ⛔ 用信号 bar close 成交。
+    """
+    # T+1 解锁：仅当进入新交易日（bar.ts ≠ last_trade_date ⇒ 幂等，同 bar 多次 step ⛔ 重复解锁）
+    st = state
+    if bar.ts != st.last_trade_date:
+        unlocked = []
+        for p in st.positions:
+            unlocked.append(replace(p, avail_qty=p.avail_qty + p.bought_today, bought_today=0))
+        st = replace(st, positions=tuple(unlocked))
+
+    all_orders = tuple(st.pending_orders) + tuple(orders)
+    st = replace(st, pending_orders=())
+    fills: list[Fill] = []
+    rejects: list[Reject] = []
+    total = CostBreakdown()
+
+    # 停牌：整根 bar 订单挂起，⛔ 成交（G017）
+    if bar.halted:
+        pending = tuple(o for o in all_orders if o.tif in (Tif.GTC,))
+        for o in all_orders:
+            if o.tif not in (Tif.GTC,):
+                rejects.append(Reject(o.order_id, RejectReason.HALTED_PENDING, o.qty))
+        st = replace(st, pending_orders=pending, last_trade_date=bar.ts)
+        return StepResult((), tuple(rejects), CostBreakdown(), st, st.nav())
+
+    # 涨跌停方向封锁（G016，D22：封板 ⇒ 反向单 0 成交落账）
+    tradable: list[OrderIntent] = []
+    for o in sorted(all_orders, key=_sort_key):
+        if bar.limit_up and o.side == Side.BUY:
+            rejects.append(Reject(o.order_id, RejectReason.LIMIT_UP_NO_FILL, o.qty))
+            continue
+        if bar.limit_down and o.side == Side.SELL:
+            rejects.append(Reject(o.order_id, RejectReason.LIMIT_DOWN_NO_FILL, o.qty))
+            continue
+        tradable.append(o)
+
+    for o in tradable:
+        # ---- 制度检查：最小单位 / T+1 / 持仓 ----
+        lot = profile.lot(segment)
+        if o.side == Side.BUY:
+            if segment == "star":
+                if o.qty < 200:
+                    rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+            elif o.qty % lot != 0:
+                rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+        else:
+            pos = st.pos(o.symbol_id)
+            if o.qty > pos.avail_qty:
+                # 持仓够但可用不够 ⇒ 当日买入被 T+1 锁定（G015）；连持仓都不够 ⇒ 数量不足
+                reason = RejectReason.T1_RESTRICT if pos.qty >= o.qty \
+                    else RejectReason.INSUFFICIENT_POSITION
+                rejects.append(Reject(o.order_id, reason, o.qty)); continue
+            if not profile.odd_lot_sell_ok and o.qty % lot != 0:
+                rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+
+        # ---- 触发判定 ----
+        ok, base = _trigger_price(o, bar)
+        if not ok:
+            if o.tif == Tif.DAY:
+                rejects.append(Reject(o.order_id, RejectReason.NO_TRIGGER, o.qty))
+            else:
+                st = replace(st, pending_orders=tuple(st.pending_orders) + (o,))
+            continue
+
+        # ---- 参与率上限（G018）----
+        cap_qty = int(profile.participation_cap * Decimal(bar.volume))  # floor ⇒ 保守
+        filled = min(o.qty, cap_qty)
+        if o.tif == Tif.FOK and filled < o.qty:
+            rejects.append(Reject(o.order_id, RejectReason.NOT_FOK, o.qty)); continue
+
+        if filled <= 0:
+            if o.tif == Tif.DAY:
+                rejects.append(Reject(o.order_id, RejectReason.NO_TRIGGER, o.qty))
+            else:
+                st = replace(st, pending_orders=tuple(st.pending_orders) + (o,))
+            continue
+
+        price = money(base)
+        notional = money(price * Decimal(filled))
+        costs = compute_costs(notional, filled, o.side, profile)
+
+        # ---- 现金约束（买入）----
+        if o.side == Side.BUY and notional + costs.total > st.cash:
+            rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_CASH, o.qty)); continue
+
+        # ---- 落账 ----
+        pos = st.pos(o.symbol_id)
+        if o.side == Side.BUY:
+            new_qty = pos.qty + filled
+            new_cost = money((pos.cost_basis * Decimal(pos.qty) + notional + costs.total)
+                             / Decimal(new_qty)) if new_qty else ZERO
+            pos = replace(pos, qty=new_qty,
+                          bought_today=pos.bought_today + filled,
+                          cost_basis=new_cost)
+            st = replace(st, cash=st.cash - notional - costs.total).with_pos(pos)
+        else:
+            pos = replace(pos, qty=pos.qty - filled, avail_qty=pos.avail_qty - filled)
+            st = replace(st, cash=st.cash + notional - costs.total).with_pos(pos)
+
+        fills.append(Fill(o.order_id, bar.ts, filled, price,
+                          money(Decimal(filled) / Decimal(o.qty)), costs))
+        total = CostBreakdown(
+            commission=total.commission + costs.commission,
+            stamp_tax=total.stamp_tax + costs.stamp_tax,
+            transfer_fee=total.transfer_fee + costs.transfer_fee,
+            handling_fee=total.handling_fee + costs.handling_fee,
+            regulatory_fee=total.regulatory_fee + costs.regulatory_fee,
+            sec_fee=total.sec_fee + costs.sec_fee,
+            finra_taf=total.finra_taf + costs.finra_taf,
+        )
+
+        # ---- 剩余量按 TIF（G018）----
+        remainder = o.qty - filled
+        if remainder > 0:
+            if o.tif == Tif.DAY:
+                rejects.append(Reject(o.order_id, RejectReason.EXPIRED_DAY, remainder, filled))
+            elif o.tif == Tif.IOC:
+                rejects.append(Reject(o.order_id, RejectReason.NOT_IOC_REMAINDER, remainder, filled))
+            else:  # GTC：剩余续挂
+                st = replace(st, pending_orders=tuple(st.pending_orders)
+                             + (replace(o, qty=remainder),))
+
+    st = st.with_price(bar.symbol_id, bar.close)
+    st = replace(st, last_trade_date=bar.ts)
+    return StepResult(tuple(fills), tuple(rejects), total, st, st.nav())
+
+
+def expire_day_orders(state: AccountState) -> tuple[AccountState, tuple[Reject, ...]]:
+    """日终：DAY 挂单失效落账（G018 TIF 语义）。收盘后由盘层调用。"""
+    expired = tuple(Reject(o.order_id, RejectReason.EXPIRED_DAY, o.qty)
+                    for o in state.pending_orders if o.tif == Tif.DAY)
+    keep = tuple(o for o in state.pending_orders if o.tif != Tif.DAY)
+    return replace(state, pending_orders=keep), expired
