@@ -1,0 +1,123 @@
+# 真实源 adapter：baostock / akshare（零 key 主通路，D19/E005/E006/E018 实测口径）
+# 本模块是 ⛔ 单测联网 的边界：证人用 FakeProvider，真网络只在 pipeline 集成/生产。
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation
+
+from .capabilities import Capabilities, FeedKind
+from .provider import RawAction, RawBar
+
+
+def _dec(x) -> Decimal | None:
+    try:
+        return Decimal(str(x))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+class BaostockProvider:
+    """A股历史回填 + 复权因子 + 分红 + 日历（E006/E018 实测端点）。"""
+
+    id = "baostock"
+
+    def capabilities(self) -> Capabilities:
+        return Capabilities(bars_eod=True, adj_factor=True, dividends=True,
+                            splits=True, calendar=True, feed_kind=FeedKind.EOD,
+                            markets=("CN_A",))
+
+    def health(self) -> str:
+        return "OK"
+
+    def fetch_bars(self, symbols, start, end):
+        import baostock as bs
+        bs.login()
+        out = []
+        try:
+            for sym in symbols:
+                code = sym if sym.startswith(("sh.", "sz.")) else _to_bs_code(sym)
+                rs = bs.query_history_k_data_plus(
+                    code, "date,open,high,low,close,volume,amount,turn,pctChg",
+                    start_date=start, end_date=end, frequency="d", adjustflag="3")
+                while rs.error_code == "0" and rs.next():
+                    d = rs.get_row_data()
+                    out.append(RawBar(symbol_id=sym, ts=d[0], open=_dec(d[1]),
+                                      high=_dec(d[3]), low=_dec(d[4]),
+                                      close=_dec(d[2]), volume=int(float(d[5] or 0)),
+                                      amount=_dec(d[6])))
+        finally:
+            bs.logout()
+        return out
+
+    def fetch_corporate_actions(self, symbols, start, end):
+        import baostock as bs
+        bs.login()
+        out = []
+        try:
+            for sym in symbols:
+                code = sym if sym.startswith(("sh.", "sz.")) else _to_bs_code(sym)
+                year = start[:4]
+                rs = bs.query_dividend_data(code=code, year=year, yearType="report")
+                while rs.error_code == "0" and rs.next():
+                    d = dict(zip(rs.fields, rs.get_row_data()))
+                    op_date = d.get("dividOperateDate")
+                    if not op_date or not (start <= op_date <= end):
+                        continue
+                    cash = _dec(d.get("dividCashPsBeforeTax"))
+                    stocks = _dec(d.get("dividStocksPs"))
+                    if cash and cash > 0:
+                        out.append(RawAction(sym, op_date, "DIVIDEND",
+                                             per_share_cash=cash))
+                    if stocks and stocks > 0:
+                        out.append(RawAction(sym, op_date, "SPLIT",
+                                             split_ratio=None))  # 比例语义 M2 精化，先记事件
+        finally:
+            bs.logout()
+        return out
+
+
+def _to_bs_code(sym: str) -> str:
+    return ("sh." if sym.startswith(("6", "9")) else "sz.") + sym
+
+
+class AkshareProvider:
+    """A股+美股 daily EOD + 日历 + 分红（E005/E018 实测端点；东财/新浪）。"""
+
+    id = "akshare"
+
+    def capabilities(self) -> Capabilities:
+        return Capabilities(bars_eod=True, adj_factor=True, dividends=True,
+                            calendar=True, feed_kind=FeedKind.EOD,
+                            markets=("CN_A", "US_EQ"))
+
+    def health(self) -> str:
+        return "OK"
+
+    def fetch_bars(self, symbols, start, end):
+        import akshare as ak
+        out = []
+        for sym in symbols:
+            df = ak.stock_zh_a_hist(symbol=sym, period="daily",
+                                     start_date=start.replace("-", ""),
+                                     end_date=end.replace("-", ""), adjust="")
+            for row in df.itertuples(index=False):
+                d = list(row)
+                out.append(RawBar(symbol_id=sym, ts=str(d[0]), open=_dec(d[1]),
+                                  close=_dec(d[2]), high=_dec(d[3]), low=_dec(d[4]),
+                                  volume=int(float(d[5] or 0)), amount=_dec(d[6])))
+        return out
+
+    def fetch_corporate_actions(self, symbols, start, end):
+        import akshare as ak
+        out = []
+        for sym in symbols:
+            df = ak.stock_dividend_cninfo(symbol=sym)
+            for row in df.itertuples(index=False):
+                d = list(row)
+                ex_date = str(d[6]) if d[6] else None   # 除权日列（E018 字段序现读）
+                if not ex_date or not (start <= ex_date <= end):
+                    continue
+                ratio = _dec(d[4])                        # 派息比例（每10股）
+                if ratio and ratio > 0:
+                    out.append(RawAction(sym, ex_date, "DIVIDEND",
+                                         per_share_cash=ratio / Decimal(10)))
+        return out

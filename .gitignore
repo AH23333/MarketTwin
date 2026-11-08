@@ -1,5 +1,7 @@
 # === 规范存储 / 大数据（⛔ 进版本库）===
-data/
+# ⚠ /data/ 锚定根级——B010 教训：未锚定的 `data/` 会误吞任意深度的 data 目录，
+#    把产品包 packages/data/ 也挡在库外（git add 静默跳过，commit 后才发现文件不在场）。
+/data/
 *.duckdb
 *.duckdb.wal
 *.sqlite
