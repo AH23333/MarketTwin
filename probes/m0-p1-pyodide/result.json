@@ -1,0 +1,130 @@
+{
+  "probe": "M0-P1",
+  "runtime": "browser",
+  "pyodide_cdn_version": "0.27.7",
+  "started_iso": "2026-11-08T11:13:45.430Z",
+  "status": "done",
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36 Edg/154.0.0.0",
+  "pyodide_load_ms": 1992,
+  "pyodide_version": "0.27.7",
+  "packages": {
+    "numpy": {
+      "available": true,
+      "method": "loadPackage",
+      "load_ms": 495,
+      "import_ok": true,
+      "import_ms": 363,
+      "version": "2.0.2",
+      "error": null,
+      "memory_after": {
+        "wasm_heap_bytes": 36306944,
+        "js_used_bytes": 42894122,
+        "js_total_bytes": 51762526,
+        "js_limit_bytes": 4395630592
+      }
+    },
+    "pandas": {
+      "available": true,
+      "method": "loadPackage",
+      "load_ms": 3160,
+      "import_ok": true,
+      "import_ms": 1760,
+      "version": "2.2.3",
+      "error": null,
+      "memory_after": {
+        "wasm_heap_bytes": 90439680,
+        "js_used_bytes": 69103215,
+        "js_total_bytes": 81148423,
+        "js_limit_bytes": 4395630592
+      }
+    },
+    "scipy": {
+      "available": true,
+      "method": "loadPackage",
+      "load_ms": 3361,
+      "import_ok": true,
+      "import_ms": 24,
+      "version": "1.14.1",
+      "error": null,
+      "memory_after": {
+        "wasm_heap_bytes": 90439680,
+        "js_used_bytes": 193472491,
+        "js_total_bytes": 201325987,
+        "js_limit_bytes": 4395630592
+      }
+    },
+    "scikit-learn": {
+      "available": true,
+      "method": "loadPackage",
+      "load_ms": 1941,
+      "import_ok": true,
+      "import_ms": 1963,
+      "version": "1.6.1",
+      "error": null,
+      "memory_after": {
+        "wasm_heap_bytes": 156368896,
+        "js_used_bytes": 214004135,
+        "js_total_bytes": 230101495,
+        "js_limit_bytes": 4395630592
+      }
+    },
+    "statsmodels": {
+      "available": true,
+      "method": "loadPackage",
+      "load_ms": 1563,
+      "import_ok": true,
+      "import_ms": 96,
+      "version": "0.14.4",
+      "error": null,
+      "memory_after": {
+        "wasm_heap_bytes": 156368896,
+        "js_used_bytes": 304704809,
+        "js_total_bytes": 322453013,
+        "js_limit_bytes": 4395630592
+      }
+    },
+    "arch": {
+      "available": false,
+      "method": "micropip",
+      "load_ms": null,
+      "import_ok": false,
+      "import_ms": null,
+      "version": null,
+      "error": "Traceback (most recent call last):\n  File \"/lib/python3.12/site-packages/micropip/package_manager.py\", line 146, in install\n    return await install(\n           ^^^^^^^^^^^^^^\n  File \"/lib/python3.12/site-packages/micropip/install.py\", line 52, in install\n    await transaction.gather_requirements(requirements)\n  File \"/lib/python3.12/site-packages/micropip/transaction.py\", line 71, in gather_requi",
+      "memory_after": null
+    },
+    "torch": {
+      "available": false,
+      "method": "micropip",
+      "load_ms": null,
+      "import_ok": false,
+      "import_ms": null,
+      "version": null,
+      "error": "Traceback (most recent call last):\n  File \"/lib/python3.12/site-packages/micropip/package_manager.py\", line 146, in install\n    return await install(\n           ^^^^^^^^^^^^^^\n  File \"/lib/python3.12/site-packages/micropip/install.py\", line 52, in install\n    await transaction.gather_requirements(requirements)\n  File \"/lib/python3.12/site-packages/micropip/transaction.py\", line 71, in gather_requi",
+      "memory_after": null
+    }
+  },
+  "benchmark": {
+    "lr_fit_ms": 14.6,
+    "rf50_fit_ms": 408.5,
+    "np_matmul_1000_ms": 1194.4,
+    "pandas_rolling_ms": 8.5,
+    "lr_train_acc": 0.855,
+    "n_samples": 2000,
+    "n_features": 20
+  },
+  "memory_initial": {
+    "wasm_heap_bytes": null,
+    "js_used_bytes": 1188127,
+    "js_total_bytes": 2118327,
+    "js_limit_bytes": 4395630592
+  },
+  "memory_final": {
+    "wasm_heap_bytes": 187695104,
+    "js_used_bytes": 301650855,
+    "js_total_bytes": 329326063,
+    "js_limit_bytes": 4395630592
+  },
+  "total_ms": 20123,
+  "error": null
+}
