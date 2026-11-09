@@ -2,7 +2,7 @@
 
 一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**两个盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
 
-> **当前状态：M2 首刀已落（B012 backtest runner + parity）。** 五模块在册：`kernel`/`profiles`/`store`/`data` + **`backtest`（D24 前视硬约束：信号 bar t ⇒ 成交 bar t+1，成交价=下一根 open；D26 报告卡字段门槛：缺 universe_vintage/survivorship_flag ⇒ 拒绝出正式成绩）**；真水端到端首跑：6 只宇宙内标的 × 246 真 bar → **项目第一条净值曲线**（`probes/b012-backtest/first_nav_curves.png`，SMA 示例策略 19 笔/成本 100.19 元在图上留痕；示例策略 ⛔ 非投资建议）。名册绿 **26/49**（G035 转绿，双路径逐分一致 + 泄漏简化撮合必红），`pytest tests` 49/49。⚠ 宇宙 v1=深圳 code 序前段（创业板 0 只，E020；扩宇宙=M2）。
+> **当前状态：M2 刀 A 已落（B013 purged CV + 试验记账 N + DSR/PBO 接线，G036–G038 绿）。** 六模块在册：`kernel`/`profiles`/`store`/`data`/`backtest`（D24 前视硬约束 + D28 purged CV 按日期数定折 ⛔ 随机 K-fold）+ **`experiment`（D29 记账 N ⛔ 重置 + D27 DSR/PBO stdlib 零新依赖，与 G003 参考实现逐位同源）**。名册绿 **29/49**（G035–G038 反过拟合链入绿），`pytest tests` 76/76。⚠ 宇宙 v1=深圳 code 序前段（创业板 0 只，E020；扩宇宙=M2 刀 C）。
 > 落盘日期：2026-11-09。
 
 ---
@@ -68,8 +68,8 @@
 ## 下一步
 
 1. ✅ M0 探针 6/6 全绿（G001–G006，读数与证据链在 `probes/`，三态清点在 [work/07](work/07-数据源证据册.md)）。
-2. ✅ **M1 三刀 + M2 首刀**：kernel/profiles（B009）→ store/data 管道（B010）→ 真水 ingestion 75,768 bars（B011）→ **backtest runner 出项目第一条净值曲线（B012，G035 绿）**。名册绿 26/49，`pytest tests` 49/49。
-3. 下一刀候选（问用户）：A = purged CV + 试验记账 N + DSR/PBO 接线（G036–G038，M2 主体）；B = contracts（G008，为 M3 前端铺路）；C = 扩宇宙板别分层（E020 创业板 0 只实据）+ capabilities gap_recoverable 管道化（K014）。
+2. ✅ **M1 三刀 + M2 两刀**：kernel/profiles（B009）→ store/data 管道（B010）→ 真水 ingestion 75,768 bars（B011）→ backtest runner 出第一条净值曲线（B012，G035 绿）→ **purged CV + 试验记账 N + DSR/PBO 接线（B013，G036–G038 绿）**。名册绿 29/49，`pytest tests` 76/76。
+3. 下一刀（用户裁「依次」⇒ A→B→C 连跑中）：✅ A（B013）→ **B = contracts（G008，pydantic→TS 单一出处，为 M3 前端铺路）** → C = 扩宇宙板别分层（E020）+ gap_recoverable 管道化（K014）。
 
 ---
 
