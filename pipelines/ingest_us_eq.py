@@ -1,0 +1,132 @@
+# pipelines/ingest_us_eq.py —— B022 US_EQ 真水：D17 双市场另一半（E022）
+# 宇宙 = 20 只真实大盘股（道指/Dow 现役成分，清单硬编码；扩容随赛季层，O2 美股 50 的 MVP 切片）。
+# 主源 = ak.stock_us_daily(symbol, adjust="")（sina，B005 实测长历史单请求 1254ms）；
+# 备源 = ak.stock_us_hist("105.{sym}", ...)（东财 105. 前缀，579ms）——瞬断互备（K013 教训）。
+# ⚠ K011 防线 US 形（D49 诚实定形）：US 端点盘中行为 ⛔ 未实测 ⇒ 数据全保留 + 审计标注
+#   「最新 ts 可能为盘中快照 ⛔ 当终值引用」——⛔ 盲搬 CN_A 的 DELETE 防线（那是实测驱动）。
+# adj_factor 恒 1（未复权口径 ⛔ 编造，与 CN_A B011 同）；symbol_id = US.{TICKER}。
+# ⛔ 进 pytest（真网络只在 pipelines/）；审计 JSON 落 probes/b022-us-eq/（⛔ 真数据进版本库）。
+import datetime as dt
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "packages"))
+
+from data import RawBar, gate_bars  # noqa: E402
+from store import Store  # noqa: E402
+
+from ingest_cn_a import DATA, START  # noqa: E402
+
+UNIVERSE = ["AAPL", "MSFT", "JPM", "V", "WMT", "PG", "KO", "DIS", "NFLX", "AMZN",
+            "GOOGL", "META", "NVDA", "AMD", "INTC", "TSLA", "BA", "MCD", "NKE", "XOM"]
+
+SOURCE_SINA = "akshare-us-sina"
+SOURCE_EAST = "akshare-us-east"
+
+
+def fetch_sina(ticker: str):
+    import akshare as ak
+    df = ak.stock_us_daily(symbol=ticker, adjust="")
+    rows = []
+    for _, r in df.iterrows():
+        rows.append({"ts": str(r["date"])[:10], "open": float(r["open"]),
+                     "high": float(r["high"]), "low": float(r["low"]),
+                     "close": float(r["close"]), "volume": int(float(r["volume"]))})
+    return rows, SOURCE_SINA
+
+
+def fetch_east(ticker: str, start: str, end: str):
+    import akshare as ak
+    sym = "105." + ticker
+    df = ak.stock_us_hist(symbol=sym, period="daily",
+                          start_date=start.replace("-", ""),
+                          end_date=end.replace("-", ""), adjust="")
+    rows = []
+    for _, r in df.iterrows():
+        rows.append({"ts": str(r["date"])[:10], "open": float(r["open"]),
+                     "high": float(r["high"]), "low": float(r["low"]),
+                     "close": float(r["close"]),
+                     "volume": int(float(r["volume"]))})
+    return rows, SOURCE_EAST
+
+
+def run() -> dict:
+    store = Store(DATA / "market.duckdb")
+    t0 = time.time()
+    rep = {"started_iso": dt.datetime.now(dt.timezone.utc).isoformat(),
+           "range": [START, "settled-self-certified"], "universe": UNIVERSE,
+           "results": [], "totals": None}
+    agg = {"rows": 0, "errors": 0, "by_source": {}, "rejected": 0}
+    end_fetch = dt.date.today().isoformat()
+    for i, ticker in enumerate(UNIVERSE, 1):
+        rec = {"ticker": ticker, "symbol_id": f"US.{ticker}"}
+        rows, src = [], None
+        try:
+            try:
+                rows, src = fetch_sina(ticker)
+            except Exception as e1:
+                rec["sina_err"] = str(e1)[:120]
+                rows, src = fetch_east(ticker, START, end_fetch)
+                src = SOURCE_EAST
+            rec["source"] = src
+            rec["fetched_rows"] = len(rows)
+            # 窗口过滤 + gate_bars（⛔ 未复权 adj_factor 恒 1——D49 ⛔ 编造）
+            win = [r for r in rows if START <= r["ts"] <= end_fetch]
+            raw = [RawBar(f"US.{ticker}", r["ts"], Decimal_like(r["open"]),
+                          Decimal_like(r["high"]), Decimal_like(r["low"]),
+                          Decimal_like(r["close"]), r["volume"], None,
+                          Decimal_like("1")) for r in win]
+            rep_g = gate_bars(raw)
+            ing = dt.datetime.now(dt.timezone.utc)
+            n = store.upsert_bars([
+                dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
+                     open=x.open, high=x.high, low=x.low, close=x.close,
+                     volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
+                     halted=False, limit_up=False, limit_down=False,
+                     source_id=src, as_of=None, ingested_at=ing,
+                     freshness="DELAYED") for x in rep_g.accepted])
+            rec["upserted"] = n
+            rec["gate_rejected"] = len(rep_g.rejected)
+            agg["rejected"] += len(rep_g.rejected)
+            kept = len(store.read_bars("LIVE", f"US.{ticker}", START, end_fetch))
+            rec["rows_kept"] = kept
+            rec["date_min"] = min((r["ts"] for r in win), default=None)
+            rec["date_max"] = max((r["ts"] for r in win), default=None)
+            rec["in_window_kept"] = len(store.read_bars(
+                "LIVE", f"US.{ticker}", START, "9999-12-31"))
+            agg["rows"] += kept
+            agg["by_source"][src] = agg["by_source"].get(src, 0) + 1
+        except Exception as e:
+            rec["error"] = str(e)[:200]
+            agg["errors"] += 1
+        rep["results"].append(rec)
+        print(f"[us] {i}/{len(UNIVERSE)} {ticker} rows={rec.get('rows_kept')} "
+              f"src={rec.get('source')} err={bool(rec.get('error'))} "
+              f"t={time.time()-t0:.1f}s", flush=True)
+    rep["totals"] = agg
+    rep["store_bars_us"] = store.con.execute(
+        "SELECT count(*) FROM bars WHERE symbol_id LIKE 'US.%'").fetchone()[0]
+    rep["store_bars_total"] = store.con.execute(
+        "SELECT count(*) FROM bars").fetchone()[0]
+    rep["elapsed_s"] = round(time.time() - t0, 1)
+    store.close()
+    return rep
+
+
+def Decimal_like(x):
+    from decimal import Decimal
+    return Decimal(str(x))
+
+
+if __name__ == "__main__":
+    r = run()
+    out = ROOT / "probes" / "b022-us-eq"
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "report.json", "w", encoding="utf-8") as f:
+        json.dump(r, f, ensure_ascii=False, indent=1, default=str)
+    brief = {k: v for k, v in r.items() if k != "results"}
+    print(json.dumps(brief, ensure_ascii=False, default=str)[:1200])
+    print(f"done universe={len(r['universe'])}")
