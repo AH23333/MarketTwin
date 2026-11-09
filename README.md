@@ -2,7 +2,7 @@
 
 一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**两个盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
 
-> **当前状态：M2 刀 B 已落（B014 contracts 契约单一出处，G008 绿）。** 七模块在册：`kernel`/`profiles`/`store`/`data`/`backtest`（D24 前视硬约束 + D28 purged CV 按日期数定折 ⛔ 随机 K-fold）/`experiment`（D29 记账 N ⛔ 重置 + D27 DSR/PBO stdlib 零新依赖）+ **`contracts`（D30：pydantic v2 13 型线格式单一出处 → generated/contracts.ts，Decimal→string 保精度，手写第二份 TS 必红）**。名册绿 **30/49**，`pytest tests` 83/83。⚠ 宇宙 v1=深圳 code 序前段（创业板 0 只，E020；扩宇宙=M2 刀 C）。
+> **当前状态：M2 三刀全部落地（用户裁「依次」：B013 反过拟合接线 / B014 契约单一出处 / B015 数据补强+扩宇宙）。** 七模块在册：`kernel`/`profiles`/`store`/`data`（D31 缺口补取管道 + O8 板别分层宇宙）/`backtest`（D24 前视硬约束 + D28 purged CV）/`experiment`（D29 记账 N ⛔ 重置 + D27 DSR/PBO）/`contracts`（D30 pydantic 13 型单一出处 → generated/contracts.ts）。**库内实底 127,182 bars / 板别分层宇宙 v2 300 只全满 246（E020「创业板 0 只」真空终结）**。名册绿 **32/51**（+G050/G051），`pytest tests` 99/99。
 > 落盘日期：2026-11-09。
 
 ---
@@ -68,8 +68,8 @@
 ## 下一步
 
 1. ✅ M0 探针 6/6 全绿（G001–G006，读数与证据链在 `probes/`，三态清点在 [work/07](work/07-数据源证据册.md)）。
-2. ✅ **M1 三刀 + M2 三刀**：kernel/profiles（B009）→ store/data 管道（B010）→ 真水 ingestion 75,768 bars（B011）→ backtest runner 出第一条净值曲线（B012，G035 绿）→ purged CV + 试验记账 N + DSR/PBO 接线（B013，G036–G038 绿）→ **contracts 契约单一出处（B014，G008 绿）**。名册绿 30/49，`pytest tests` 83/83。
-3. 下一刀（用户裁「依次」⇒ A→B→C 连跑中）：✅ A（B013）✅ B（B014）→ **C = 扩宇宙板别分层（E020 创业板 0 只实据）+ gap_recoverable 管道化（K014）**。
+2. ✅ **M1 三刀 + M2 三刀（「依次」收官）**：kernel/profiles（B009）→ store/data 管道（B010）→ 真水 ingestion 75,768 bars（B011）→ backtest runner 出第一条净值曲线（B012，G035）→ purged CV + 记账 N + DSR/PBO（B013，G036–G038）→ contracts 单一出处（B014，G008）→ **缺口补取管道 + 板别分层宇宙 127,182 bars（B015，G050/G051 + E021）**。名册绿 32/51，`pytest tests` 99/99。
+3. 下一刀候选（问用户取向）：A = M2 主体续刀（experiment→报告卡接线 + G039–G043 泄漏检查/金丝雀）；B = synth 生成器开山（G028–G031，模拟盘引擎）；C = US_EQ 数据通路实测（D17 双市场另一半）。
 
 ---
 
