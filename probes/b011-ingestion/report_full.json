@@ -1,0 +1,278 @@
+{
+ "mode": "full",
+ "range": [
+  "2025-11-03",
+  "2026-11-07"
+ ],
+ "started_iso": "2026-11-09T04:07:48.776061+00:00",
+ "cal": {
+  "cal_rows": "already-present"
+ },
+ "universe": {
+  "kind": "code-order-30（宇宙 v1 前段，非点时成分，survivorship_flag=True 由报告层负责）",
+  "vintage": "2026-11-06"
+ },
+ "results": [
+  {
+   "sym": "000001",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000002",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000006",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000007",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000008",
+   "rows": 241,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000009",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000010",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000011",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000012",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000014",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000017",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000019",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000020",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000021",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000025",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000026",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000027",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000028",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000029",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000030",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000031",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000032",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000034",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000035",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000036",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000037",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000039",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000042",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000045",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "000048",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  }
+ ],
+ "totals": {
+  "fills": 0,
+  "rows_ingested": 7374,
+  "rejected": {},
+  "suspect": 0,
+  "warnings_adj": 0,
+  "gaps": 0,
+  "errors": 0,
+  "no_cache_calls": 0
+ },
+ "last_expected_trading_day": "2026-11-06",
+ "quota_snapshot": [
+  {
+   "source": "akshare",
+   "day": "2026-11-09",
+   "used": 50,
+   "state": "OK"
+  }
+ ],
+ "store_bars_count": 9588,
+ "elapsed_s": 172.5
+}

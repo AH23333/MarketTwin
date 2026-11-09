@@ -1,0 +1,2513 @@
+{
+ "mode": "full",
+ "range": [
+  "2025-11-03",
+  "2026-11-07"
+ ],
+ "started_iso": "2026-11-09T04:54:20.418405+00:00",
+ "cal": {
+  "cal_rows": "already-present"
+ },
+ "universe": {
+  "kind": "code-order[0:300]（宇宙 v1 分段，非点时成分，survivorship_flag=True 由报告层负责）",
+  "vintage": "2026-11-06",
+  "slice": [
+   0,
+   300
+  ]
+ },
+ "results": [
+  {
+   "sym": "000001",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000002",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000006",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000007",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000008",
+   "rows": 241,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 5,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000009",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000010",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000011",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000012",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000014",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000017",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000019",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000020",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000021",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000025",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000026",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000027",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000028",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000029",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000030",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000031",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000032",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000034",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000035",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000036",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000037",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000039",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000042",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000045",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000048",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000049",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000050",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000055",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000056",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000058",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000059",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000060",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000061",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000062",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000063",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000065",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000066",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000068",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000069",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000070",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000078",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000088",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000089",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000090",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000096",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000099",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000100",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000151",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000153",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000155",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000156",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000157",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000158",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000159",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000166",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000301",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000333",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000338",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000400",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000401",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000402",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000403",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000404",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000407",
+   "rows": 240,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 6,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000408",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000409",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000410",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000411",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000415",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000417",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000419",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000420",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000421",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000422",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000423",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000425",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000426",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000428",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000429",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000430",
+   "rows": 242,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 4,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000488",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000498",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000501",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000503",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000504",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000505",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000506",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000507",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000509",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000510",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000513",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000514",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000516",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000517",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000518",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000519",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000520",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000521",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000523",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000524",
+   "rows": 236,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 10,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000525",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000526",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000528",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000529",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000530",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000531",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000532",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000533",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000534",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000536",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000537",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000538",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000539",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000541",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000543",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000544",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000545",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000546",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000547",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000548",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000550",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000551",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000552",
+   "rows": 236,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 10,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000553",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000554",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000555",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000557",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000558",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000559",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000560",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000561",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000563",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000564",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000565",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000566",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000567",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000568",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000570",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000571",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000572",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000573",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000576",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000581",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000582",
+   "rows": 244,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 2,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000586",
+   "rows": 241,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 5,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000589",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000590",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000591",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000592",
+   "rows": 243,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 3,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000593",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000595",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000596",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000597",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000598",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000599",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000600",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000601",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000603",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000605",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000607",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000608",
+   "rows": 240,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 6,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000609",
+   "rows": 242,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 4,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000610",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000612",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000615",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000617",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000619",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000620",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000623",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000625",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000626",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000628",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000629",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000630",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000631",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000632",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000633",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000635",
+   "rows": 244,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 2,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000636",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000637",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000639",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000650",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000651",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000652",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000655",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000656",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000657",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000659",
+   "rows": 244,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 2,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000661",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000663",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000665",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000668",
+   "rows": 242,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 4,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000669",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000670",
+   "rows": 236,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 10,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000672",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000676",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000677",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000678",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000679",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000680",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000681",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000682",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000683",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000685",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000686",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000688",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000690",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000691",
+   "rows": 244,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 2,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000692",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000695",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000697",
+   "rows": 243,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 3,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000698",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000700",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000701",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000702",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000703",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000705",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000707",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000708",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000709",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000710",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000711",
+   "rows": 237,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 9,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000712",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000713",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000715",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000716",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000717",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000718",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000719",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000720",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000721",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000722",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000723",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000725",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000726",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000727",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000728",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000729",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000731",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000733",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000735",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000736",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000737",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000738",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000739",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000750",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000751",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000752",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000753",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000755",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000756",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000757",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000758",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000759",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000761",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000762",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000766",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000767",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000768",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000776",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000777",
+   "rows": 9,
+   "freshness": "STALE",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 237,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000778",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000779",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000782",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000783",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000785",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000786",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000788",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000789",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000790",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000791",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000792",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000793",
+   "rows": 243,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 3,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000795",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000796",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000797",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000798",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000799",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000800",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000801",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000802",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000803",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000807",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000809",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000810",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000811",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000812",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000813",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000815",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000816",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000818",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000819",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000820",
+   "rows": 243,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 3,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000821",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true,
+   "gap_before": 1,
+   "bs_backfill": 246
+  },
+  {
+   "sym": "000822",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  }
+ ],
+ "totals": {
+  "fills": 0,
+  "rows_ingested": 73455,
+  "rejected": {},
+  "suspect": 0,
+  "warnings_adj": 0,
+  "gaps": 0,
+  "errors": 0,
+  "no_cache_calls": 0,
+  "bs_backfilled": 8610
+ },
+ "last_expected_trading_day": "2026-11-06",
+ "quota_snapshot": [
+  {
+   "source": "akshare",
+   "day": "2026-11-09",
+   "used": 319,
+   "state": "OK"
+  }
+ ],
+ "store_bars_count": 75768,
+ "elapsed_s": 161.2
+}

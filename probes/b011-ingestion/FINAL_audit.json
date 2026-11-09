@@ -1,0 +1,71 @@
+{
+ "rows_total": 75768,
+ "symbols": 308,
+ "ts_range": [
+  "2025-11-03",
+  "2026-11-06"
+ ],
+ "per_symbol_min": [
+  [
+   "000651",
+   246
+  ],
+  [
+   "000010",
+   246
+  ],
+  [
+   "000029",
+   246
+  ],
+  [
+   "000036",
+   246
+  ],
+  [
+   "000055",
+   246
+  ]
+ ],
+ "per_symbol_mode": [
+  [
+   246,
+   308
+  ]
+ ],
+ "source_dist": [
+  [
+   "baostock",
+   8610
+  ],
+  [
+   "akshare",
+   67158
+  ]
+ ],
+ "expected_days": 246,
+ "symbols_full_246": 308,
+ "symbols_low": [],
+ "today_residual": 0,
+ "actions_dividends": 252,
+ "actions_sources": [
+  [
+   "akshare",
+   252
+  ]
+ ],
+ "cal": [
+  "1990-12-19",
+  "2026-12-31",
+  8797
+ ],
+ "quota": "n/a(duckdb 无 pg)",
+ "quota_rows": [
+  [
+   "akshare",
+   "2026-11-09",
+   319,
+   "OK"
+  ]
+ ]
+}

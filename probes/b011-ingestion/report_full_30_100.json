@@ -1,0 +1,602 @@
+{
+ "mode": "full",
+ "range": [
+  "2025-11-03",
+  "2026-11-07"
+ ],
+ "started_iso": "2026-11-09T04:44:52.223787+00:00",
+ "cal": {
+  "cal_rows": "already-present"
+ },
+ "universe": {
+  "kind": "code-order[30:100]（宇宙 v1 分段，非点时成分，survivorship_flag=True 由报告层负责）",
+  "vintage": "2026-11-06",
+  "slice": [
+   30,
+   100
+  ]
+ },
+ "results": [
+  {
+   "sym": "000049",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000050",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000055",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000056",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000058",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000059",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000060",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000061",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000062",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000063",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000065",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000066",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000068",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000069",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000070",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000078",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000088",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000089",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000090",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000096",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000099",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000100",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000151",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000153",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000155",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000156",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000157",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000158",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000159",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000166",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000301",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000333",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000338",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000400",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000401",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000402",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000403",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000404",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000407",
+   "rows": 240,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000408",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000409",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000410",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000411",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000415",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000417",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000419",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000420",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000421",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000422",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000423",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000425",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000426",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000428",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000429",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000430",
+   "rows": 242,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000488",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000498",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000501",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000503",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000504",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000505",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000506",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000507",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000509",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000510",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000513",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000514",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000516",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000517",
+   "rows": 246,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000518",
+   "rows": 245,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  }
+ ],
+ "totals": {
+  "fills": 0,
+  "rows_ingested": 17206,
+  "rejected": {},
+  "suspect": 0,
+  "warnings_adj": 0,
+  "gaps": 0,
+  "errors": 0,
+  "no_cache_calls": 0
+ },
+ "last_expected_trading_day": "2026-11-06",
+ "quota_snapshot": [
+  {
+   "source": "akshare",
+   "day": "2026-11-09",
+   "used": 285,
+   "state": "OK"
+  }
+ ],
+ "store_bars_count": 67066,
+ "elapsed_s": 48.3
+}

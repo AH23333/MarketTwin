@@ -2,7 +2,7 @@
 
 一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**两个盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
 
-> **当前状态：M1 进行中（B010 已落两刀）。** `packages/kernel`（I1/I2 撮合费用内核）+ `packages/profiles`（画像）+ `packages/store`（DuckDB 规范存储，bars schema 唯一出处）+ `packages/data`（provider/配额/转移/质量闸门/新鲜度）；证人 **25/49 绿**（`pytest tests` 46/46，正件+变异臂）。`probes/` = M0+取证证据链。
+> **当前状态：M1 第三刀已落（B011 首次真实 ingestion）。** 四层在册：`packages/kernel`（I1/I2 撮合费用内核）+ `packages/profiles`（画像）+ `packages/store`（DuckDB 规范存储）+ `packages/data`（provider/配额/转移/闸门）；**真数据在库**：300 只宇宙 × 246 交易日 = 75,768 bars / 308 只 / 252 条分红 / 日历自 1990（读数 `probes/b011-ingestion/`）；证人维持 **25/49 绿**（`pytest tests` 46/46，本刀无新闸门⇒真水验证+编排层回补）。⚠ 宇宙 v1=深圳 code 序前段（⛔ 板别代表，扩宇宙=M2）。
 > 落盘日期：2026-11-08。
 
 ---
@@ -68,8 +68,8 @@
 ## 下一步
 
 1. ✅ M0 探针 6/6 全绿（G001–G006，读数与证据链在 `probes/`，三态清点在 [work/07](work/07-数据源证据册.md)）。
-2. 开 **M1 垂直切片（CN_A 优先，D17/O1）**：第一刀建议 `packages/kernel` 纯函数内核 + 费用表逐条证人（G009–G021，正件+变异臂）。
-3. M1 前置现读缺口（B008 开放项）：akshare/baostock **公司行动 + 交易日历**端点实测；G022 画像闸门代码实装（US_EQ 已放行前提已满足）；画像带现读日期戳的配置机制（B007 时效教训）。
+2. ✅ **M1 已落三刀**：kernel/profiles（B009）→ store/data 管道（B010）→ **首次真实 ingestion（B011：308 只/75,768 bars/252 分红/日历自 1990 进 DuckDB，缺口经 baostock 回补闭合）**。名册绿 25/49，`pytest tests` 46/46。
+3. 下一刀候选（问用户）：A = M1 消费端（backtest runner 吃真 bars 出净值曲线，G035）；B = M2 synth L0–L4 闸门；C = capabilities `gap_recoverable` 声明 + 差集补取管道化（K014/000777 实据）；另：宇宙 v1 偏深主，扩宇宙为 M2 事项。
 
 ---
 

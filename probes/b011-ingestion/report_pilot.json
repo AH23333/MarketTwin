@@ -1,0 +1,118 @@
+{
+ "mode": "pilot",
+ "range": [
+  "2025-11-03",
+  "2026-11-07"
+ ],
+ "started_iso": "2026-11-09T03:45:43.689166+00:00",
+ "cal": {
+  "cal_rows": "already-present"
+ },
+ "universe": {
+  "kind": "pilot-10",
+  "vintage": null
+ },
+ "results": [
+  {
+   "sym": "600519",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "600000",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "601318",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000001",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "000651",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "300750",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "300059",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "688981",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "akshare",
+   "degraded": false,
+   "cache_hit": false
+  },
+  {
+   "sym": "688111",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  },
+  {
+   "sym": "002415",
+   "rows": 247,
+   "freshness": "DELAYED",
+   "source": "cache",
+   "degraded": false,
+   "cache_hit": true
+  }
+ ],
+ "totals": {
+  "fills": 0,
+  "rows_ingested": 2470,
+  "rejected": {},
+  "suspect": 0,
+  "warnings_adj": 0,
+  "gaps": 0,
+  "errors": 0,
+  "no_cache_calls": 0
+ },
+ "last_expected_trading_day": "2026-11-09",
+ "quota_snapshot": [
+  {
+   "source": "akshare",
+   "day": "2026-11-09",
+   "used": 21,
+   "state": "OK"
+  }
+ ],
+ "store_bars_count": 2470,
+ "elapsed_s": 6.1
+}
