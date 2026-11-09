@@ -23,11 +23,13 @@ class Capabilities:
     pit_constituents: bool = False
     fundamentals: bool = False
     calendar: bool = False
+    gap_recoverable: bool = False   # 缺口可补性声明（D31/K014：baostock=True/akshare=False）
     feed_kind: FeedKind = FeedKind.EOD
     markets: tuple[str, ...] = ()
 
     def covers(self, need: "Capabilities") -> bool:
-        """目标源必须覆盖当前所需 capability（docs/04 §3 转移规则）。"""
+        """目标源必须覆盖当前所需 capability（docs/04 §3 转移规则）。
+        ⛔ gap_recoverable 不进 covers()——它是补取策略依据，非需求能力（D31）。"""
         for f in ("bars_eod", "bars_intraday", "adj_factor", "dividends",
                   "splits", "delisted_symbols", "pit_constituents",
                   "fundamentals", "calendar"):

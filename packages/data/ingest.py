@@ -107,15 +107,97 @@ class IngestPipeline:
             got.extend(rows)
         return got
 
+    def _coverage_of_cached(self, cached_rows, symbols, expected_trading_days) -> QualityReport:
+        """cache 命中的覆盖检查（D31/K014：gaps=0 是「没测」非「没有」——终结口径）。"""
+        rep = QualityReport()
+        if expected_trading_days is None:
+            rep.warnings.append(
+                "COVERAGE_NOT_CHECKED expected_trading_days 未传（cache 命中，⛔ 当作无缺口）")
+            return rep
+        have: dict[str, set[str]] = {}
+        for r in cached_rows:
+            have.setdefault(str(r["symbol_id"]), set()).add(str(r["ts"]))
+        for s in symbols:
+            for d in expected_trading_days:
+                if d not in have.get(s, set()):
+                    rep.gaps.append(f"{s}@{d}")
+        return rep
+
+    def _recover_gaps(self, board: str, start: str, end: str, gaps: set[tuple[str, str]],
+                      last_expected_trading_date: str, now_iso: str,
+                      log: list[str]):
+        """差集补取（D31）：缺口 (symbol, ts) → gap_recoverable 源 → gate →
+        只 upsert 缺口行（净变化=缺口数，K014 8,610 全行 vs 净增 345 教训）→ 复检残差。
+        归因 log 由调用方传入并全程追加（失败路径也带回，⛔ 静默）。
+        无可用源/全失败 ⇒ None（调用方回到 cache 分支如实保留缺口）。"""
+        gap_syms = tuple(sorted({s for s, _ in gaps}))
+        log.append(f"cache 缺口 {len(gaps)} 行/{len(gap_syms)} 只 ⇒ gap_recoverable 补取")
+        for p in self.providers:
+            caps = p.capabilities()
+            if not caps.gap_recoverable or not caps.covers(self.need):
+                log.append(f"skip {p.id}: gap_recoverable={caps.gap_recoverable} 或 capability 不覆盖")
+                continue
+            if self.ledger.state_of(p.id, self.day, now_iso) != "OK":
+                log.append(f"skip {p.id}: 冷却中")
+                continue
+            if not self.ledger.try_consume(p.id, self.day):
+                log.append(f"skip {p.id}: 配额耗尽")
+                continue
+            try:
+                raw = p.fetch_bars(gap_syms, start, end)
+            except Exception as e:
+                self.ledger.mark_unhealthy(p.id, self.day, now_iso)
+                log.append(f"failover from {p.id}: {str(e)[:80]}")
+                continue
+            rep = gate_bars(raw)
+            delta = [b for b in rep.accepted if (b.symbol_id, b.ts) in gaps]  # 差集（D31）
+            ingested = dt.datetime.now(dt.timezone.utc)
+            as_of = max((b.ts for b in delta), default=start)
+            fr = classify_freshness(caps.feed_kind, as_of, last_expected_trading_date)
+            self.store.upsert_bars([
+                dict(board=board, season_id=None, symbol_id=b.symbol_id, ts=b.ts,
+                     open=b.open, high=b.high, low=b.low, close=b.close,
+                     volume=b.volume, amount=b.amount, adj_factor=b.adj_factor,
+                     halted=b.halted, limit_up=b.limit_up, limit_down=b.limit_down,
+                     source_id=p.id, as_of=None, ingested_at=ingested, freshness=fr)
+                for b in delta])
+            have: dict[str, set[str]] = {}
+            for s in gap_syms:
+                for r in self.store.read_bars(board, s, start, end):
+                    have.setdefault(str(r["symbol_id"]), set()).add(str(r["ts"]))
+            residual = [f"{s}@{d}" for (s, d) in sorted(gaps) if d not in have.get(s, set())]
+            log.append(f"补取落库 {len(delta)} 行（差集），闭合 {len(gaps) - len(residual)}，"
+                       f"残留 {len(residual)}")
+            return IngestResult(rows=delta, freshness=fr,
+                                source_id=f"{p.id}(gap-recover)", degraded=False,
+                                quality=QualityReport(gaps=residual, warnings=rep.warnings),
+                                transfer_log=log)
+        log.append("⛔ 无可用 gap_recoverable 源——缺口保留")
+        return None
+
     def bars(self, board: str, symbols: tuple[str, ...], start: str, end: str,
-             last_expected_trading_date: str, now_iso: str) -> IngestResult:
+             last_expected_trading_date: str, now_iso: str,
+             expected_trading_days: list[str] | None = None) -> IngestResult:
         cached = self._cache_hit(board, symbols, start, end)
         if cached is not None:
             as_of = max(str(r["ts"]) for r in cached)
             fr = classify_freshness(FeedKind.EOD, as_of, last_expected_trading_date)
+            # D31/K014：cache 命中也跑覆盖检查（⛔ 拿「没测」当「没有」）
+            quality = self._coverage_of_cached(cached, symbols, expected_trading_days)
+            gap_set = {(g.split("@", 1)[0], g.split("@", 1)[1]) for g in quality.gaps}
+            if gap_set:
+                rec_log: list[str] = []
+                rec = self._recover_gaps(board, start, end, gap_set,
+                                         last_expected_trading_date, now_iso, rec_log)
+                if rec is not None:
+                    return rec
+                log = (["cache-first 命中，⛔ 外部请求"] + rec_log
+                       + [f"⛔ 缺口保留 {len(gap_set)} 行：无可用 gap_recoverable 源（D31）"])
+                return IngestResult(rows=[], freshness=fr, source_id="cache",
+                                    degraded=False, quality=quality, transfer_log=log)
+            log = ["cache-first 命中，⛔ 外部请求"]
             return IngestResult(rows=[], freshness=fr, source_id="cache",
-                                degraded=False,
-                                transfer_log=["cache-first 命中，⛔ 外部请求"])
+                                degraded=False, quality=quality, transfer_log=log)
 
         transfer_log = []
         for p in self.providers:
