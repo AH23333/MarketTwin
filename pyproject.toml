@@ -9,7 +9,6 @@ requires-python = ">=3.11"
 #   data 层真 adapter：akshare、baostock（零 key 主通路，D19/E005/E006/E018/E019 实测）
 # dev 工具用现环境：pytest 9.1.1 / hypothesis 6.170.14（D:\Python，⛔ Loomy runtime 无 pytest，B010 现读）
 dependencies = ["duckdb", "akshare", "baostock"]
-dependencies = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
