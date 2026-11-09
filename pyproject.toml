@@ -7,8 +7,9 @@ requires-python = ">=3.11"
 # 真·生产依赖（用到才装，逐模块落地）：
 #   store/data 层：duckdb（Parquet 原生，⛔ pyarrow）
 #   data 层真 adapter：akshare、baostock（零 key 主通路，D19/E005/E006/E018/E019 实测）
+#   contracts 层：pydantic v2（2.13.3 现读，D30 线格式单一出处）
 # dev 工具用现环境：pytest 9.1.1 / hypothesis 6.170.14（D:\Python，⛔ Loomy runtime 无 pytest，B010 现读）
-dependencies = ["duckdb", "akshare", "baostock"]
+dependencies = ["duckdb", "akshare", "baostock", "pydantic"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

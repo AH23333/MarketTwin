@@ -1,0 +1,173 @@
+# 线格式契约单一出处（work/01 §4 规范主人；D30）。
+# kernel dataclass = 运行形状（D21 不变）⇒ 双轨对靠纪律：本文件字段集合 == kernel/types.py
+# 字段集合，逐型字段名 + Enum/Literal 值集由 tests/contracts 对拍，漂移即红（G008）。
+# ⛔ 手写第二份 TS——TS 类型只由 generate.py 从本文件生成（generated/contracts.ts）。
+# Decimal 全线保精度（D20 同源）：pydantic 校验用 Decimal，TS 序列化为 string。
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+Freshness = Literal["FRESH", "DELAYED", "STALE"]
+Side = Literal["BUY", "SELL"]
+OrderType = Literal["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]
+Tif = Literal["DAY", "GTC", "IOC", "FOK"]
+RejectReason = Literal[
+    "T1_RESTRICT", "LIMIT_UP_NO_FILL", "LIMIT_DOWN_NO_FILL", "HALTED_PENDING",
+    "INSUFFICIENT_CASH", "INSUFFICIENT_POSITION", "LOT_SIZE", "EXPIRED_DAY",
+    "NO_TRIGGER", "NOT_FOK", "NOT_IOC_REMAINDER",
+]
+Split = Literal["PURGED_EMBARGO"]
+
+
+class _Wire(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class Bar(_Wire):
+    symbol_id: str
+    ts: str
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    volume: int
+    adj_factor: Decimal = Decimal("1")
+    halted: bool = False
+    limit_up: bool = False
+    limit_down: bool = False
+    amount: Decimal | None = None
+    source_id: str = ""
+    freshness: Freshness = "FRESH"
+
+
+class OrderIntent(_Wire):
+    order_id: str
+    symbol_id: str
+    side: Side
+    type: OrderType
+    qty: int
+    tif: Tif = "DAY"
+    limit_price: Decimal | None = None
+    stop_price: Decimal | None = None
+    strategy_id: str = ""
+
+
+class CostBreakdown(_Wire):
+    commission: Decimal = Decimal("0")
+    stamp_tax: Decimal = Decimal("0")
+    transfer_fee: Decimal = Decimal("0")
+    handling_fee: Decimal = Decimal("0")
+    regulatory_fee: Decimal = Decimal("0")
+    sec_fee: Decimal = Decimal("0")
+    finra_taf: Decimal = Decimal("0")
+    spread_cost: Decimal = Decimal("0")
+    impact_cost: Decimal = Decimal("0")
+
+
+class Fill(_Wire):
+    order_id: str
+    ts: str
+    qty: int
+    price: Decimal
+    fill_ratio: Decimal
+    costs: CostBreakdown
+    estimated_costs: bool = False
+
+
+class Reject(_Wire):
+    order_id: str
+    reason: RejectReason
+    attempted_qty: int
+    filled_qty: int = 0
+
+
+class Position(_Wire):
+    symbol_id: str
+    qty: int = 0
+    avail_qty: int = 0
+    bought_today: int = 0
+    cost_basis: Decimal = Decimal("0")
+
+
+class AccountState(_Wire):
+    account_id: str
+    season_id: str
+    cash: Decimal = Decimal("1000000")
+    positions: list[Position] = []
+    last_price: list[tuple[str, Decimal]] = []
+    pending_orders: list[OrderIntent] = []
+    last_trade_date: str = ""
+
+
+class StepResult(_Wire):
+    fills: list[Fill]
+    rejects: list[Reject]
+    costs: CostBreakdown
+    new_state: AccountState
+    nav: Decimal
+
+
+class CorporateAction(_Wire):
+    type: Literal["DIVIDEND", "SPLIT"]
+    symbol_id: str
+    ts: str
+    per_share_cash: Decimal | None = None
+    split_ratio: int | None = None
+
+
+class FeeTable(_Wire):
+    stamp_tax_rate: Decimal = Decimal("0")
+    stamp_tax_sell_only: bool = True
+    transfer_rate: Decimal = Decimal("0")
+    handling_rate: Decimal = Decimal("0")
+    regulatory_rate: Decimal = Decimal("0")
+    commission_rate: Decimal = Decimal("0.00025")
+    commission_min: Decimal = Decimal("5")
+    commission_cap_rate: Decimal = Decimal("0.003")
+    sec_fee_rate: Decimal = Decimal("0")
+    finra_taf_per_share: Decimal = Decimal("0")
+    finra_taf_cap: Decimal = Decimal("0")
+
+
+class MarketProfile(_Wire):
+    market: Literal["CN_A", "US_EQ"]
+    fees: FeeTable
+    commission_includes_regulatory_fees: bool = True
+    lot_size_buy: int = 100
+    odd_lot_sell_ok: bool = True
+    settlement: Literal["T1"] = "T1"
+    participation_cap: Decimal = Decimal("0.10")
+    segment_limits: list[tuple[str, Decimal]] = []
+    segment_lots: list[tuple[str, int]] = []
+    dividend_withholding: Decimal = Decimal("0")
+    read_date: str = ""
+
+
+class Experiment(_Wire):
+    account_id: str
+    season_id: str
+    strategy_hash: str
+    params_hash: str
+    train_window: str
+    valid_window: str
+    split: Split
+    metrics: dict[str, float]
+    created_at: str
+
+
+class ModelRegistry(_Wire):
+    strategy_hash: str
+    params_hash: str
+    feature_versions: list[str]
+    frozen_at: str
+    season_id: str
+    experiment_N: int
+    server_rerun_result: str
+
+
+WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position, AccountState,
+               StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
+               ModelRegistry]
