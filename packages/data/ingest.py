@@ -136,8 +136,13 @@ class IngestPipeline:
                 self.ledger.mark_unhealthy(p.id, self.day, now_iso)  # 冷却 30 分钟（默认）
                 transfer_log.append(f"failover from {p.id}: {str(e)[:80]}")
                 continue
-            # 公司行动索引（G026）
-            actions = p.fetch_corporate_actions(symbols, start, end)
+            # 公司行动索引（G026）——容错：dividends 不在 need 时端点失败 ⛔ 打断整只
+            # （B011 真水发现：akshare cninfo 科创无分红例内部 KeyError，属端点边角 bug）
+            try:
+                actions = p.fetch_corporate_actions(symbols, start, end)
+            except Exception as e_a:
+                actions = []
+                transfer_log.append(f"{p.id} 公司行动端点降级（need 不要求）：{str(e_a)[:80]}")
             adates = {(a.symbol_id, a.ts) for a in actions}
             rep = gate_bars(raw, actions_dates=adates)
             if rep.warnings:

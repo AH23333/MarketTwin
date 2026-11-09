@@ -99,11 +99,15 @@ class AkshareProvider:
             df = ak.stock_zh_a_hist(symbol=sym, period="daily",
                                      start_date=start.replace("-", ""),
                                      end_date=end.replace("-", ""), adjust="")
-            for row in df.itertuples(index=False):
-                d = list(row)
-                out.append(RawBar(symbol_id=sym, ts=str(d[0]), open=_dec(d[1]),
-                                  close=_dec(d[2]), high=_dec(d[3]), low=_dec(d[4]),
-                                  volume=int(float(d[5] or 0)), amount=_dec(d[6])))
+            # ⛔ 位置列索引（B011 试点教训：真列序含"股票代码"列致整体错位 1，
+            #    位置取数把 code 当开盘价灌进库，质量闸门全 suspect 才暴露）⇒ 按列名取数。
+            for _, r in df.iterrows():
+                d = r.to_dict()
+                out.append(RawBar(symbol_id=sym, ts=str(d["日期"]),
+                                  open=_dec(d["开盘"]), high=_dec(d["最高"]),
+                                  low=_dec(d["最低"]), close=_dec(d["收盘"]),
+                                  volume=int(float(d["成交量"] or 0)),
+                                  amount=_dec(d["成交额"])))
         return out
 
     def fetch_corporate_actions(self, symbols, start, end):
@@ -111,12 +115,14 @@ class AkshareProvider:
         out = []
         for sym in symbols:
             df = ak.stock_dividend_cninfo(symbol=sym)
-            for row in df.itertuples(index=False):
-                d = list(row)
-                ex_date = str(d[6]) if d[6] else None   # 除权日列（E018 字段序现读）
-                if not ex_date or not (start <= ex_date <= end):
+            # ⛔ 位置索引（B011 教训同批修）：按列名取数，列序 E018 现读在册
+            for _, r in df.iterrows():
+                d = r.to_dict()
+                raw_ex = d.get("除权日")
+                ex_date = str(raw_ex) if raw_ex else None
+                if not ex_date or ex_date == "NaT" or not (start <= ex_date <= end):
                     continue
-                ratio = _dec(d[4])                        # 派息比例（每10股）
+                ratio = _dec(d.get("派息比例"))          # 每 10 股派息（元）
                 if ratio and ratio > 0:
                     out.append(RawAction(sym, ex_date, "DIVIDEND",
                                          per_share_cash=ratio / Decimal(10)))
