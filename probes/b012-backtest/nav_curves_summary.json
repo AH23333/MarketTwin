@@ -1,0 +1,152 @@
+{
+ "ran_at": "2026-11-09T05:31:25.819822+00:00",
+ "symbols": [
+  "000001",
+  "000002",
+  "000006",
+  "000007",
+  "000008",
+  "000009"
+ ],
+ "window": [
+  "2025-11-03",
+  "2026-11-06"
+ ],
+ "universe_vintage": "2026-11-06",
+ "survivorship_flag": true,
+ "cjk_font": "Microsoft YaHei",
+ "summary": {
+  "000001_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 1000384.89,
+   "ret_pct": 0.04,
+   "costs_total": 5.11,
+   "final_cash": "988574.89",
+   "final_qty": 1000
+  },
+  "000001_sma": {
+   "bars": 246,
+   "fills": 19,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999844.81,
+   "ret_pct": -0.02,
+   "costs_total": 100.19,
+   "final_cash": "998663.81",
+   "final_qty": 100
+  },
+  "000002_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 996954.94,
+   "ret_pct": -0.3,
+   "costs_total": 5.06,
+   "final_cash": "993714.94",
+   "final_qty": 1000
+  },
+  "000002_sma": {
+   "bars": 246,
+   "fills": 14,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999814.61,
+   "ret_pct": -0.02,
+   "costs_total": 71.39,
+   "final_cash": "999814.61",
+   "final_qty": 0
+  },
+  "000006_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 993774.88,
+   "ret_pct": -0.62,
+   "costs_total": 5.12,
+   "final_cash": "987644.88",
+   "final_qty": 1000
+  },
+  "000006_sma": {
+   "bars": 246,
+   "fills": 14,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999691.89,
+   "ret_pct": -0.03,
+   "costs_total": 73.11,
+   "final_cash": "999691.89",
+   "final_qty": 0
+  },
+  "000007_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 1000674.91,
+   "ret_pct": 0.07,
+   "costs_total": 5.09,
+   "final_cash": "991404.91",
+   "final_qty": 1000
+  },
+  "000007_sma": {
+   "bars": 246,
+   "fills": 8,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 1000074.44,
+   "ret_pct": 0.01,
+   "costs_total": 42.56,
+   "final_cash": "1000074.44",
+   "final_qty": 0
+  },
+  "000008_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999384.97,
+   "ret_pct": -0.06,
+   "costs_total": 5.03,
+   "final_cash": "997084.97",
+   "final_qty": 1000
+  },
+  "000008_sma": {
+   "bars": 246,
+   "fills": 10,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999835.35,
+   "ret_pct": -0.02,
+   "costs_total": 50.65,
+   "final_cash": "999835.35",
+   "final_qty": 0
+  },
+  "000009_bh": {
+   "bars": 246,
+   "fills": 1,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 995494.89,
+   "ret_pct": -0.45,
+   "costs_total": 5.11,
+   "final_cash": "988814.89",
+   "final_qty": 1000
+  },
+  "000009_sma": {
+   "bars": 246,
+   "fills": 8,
+   "rejects": 0,
+   "nav_first": 1000000.0,
+   "nav_last": 999929.19,
+   "ret_pct": -0.01,
+   "costs_total": 41.81,
+   "final_cash": "999929.19",
+   "final_qty": 0
+  }
+ }
+}
