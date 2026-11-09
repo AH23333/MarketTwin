@@ -1,0 +1,68 @@
+# 行为归因指标（G048/D41/D43；E017 阈值对照：B&O 年换手 75%、Odean PGR 0.57/PLR 0.36）。
+# 数据前提（D43）：result.orders（(bar_ts, OrderIntent) 签发序）——Fill ⛔ symbol_id/side，
+# OrderIntent 是标的/方向唯一显式来源；orders+fills 按 order_id 关联，未成交订单 ⛔ 计入。
+# 卖出盈亏判定 = 卖出价 vs 该标的此前买入滚动均价（MVP）；账面亏损 = final_state 中
+# last_price < cost_basis 的持仓。对照 flag 是教学信号 ⛔ 折算成成本数字（D41/G048 分账）。
+from decimal import Decimal
+
+from backtest.runner import BacktestResult
+from kernel.types import Side
+
+E017_TURNOVER_BENCHMARK = Decimal("0.75")   # B&O 2000：平均家庭年换手 75%
+E017_PGR_BENCHMARK = Decimal("0.57")        # Odean 1998
+E017_PLR_BENCHMARK = Decimal("0.36")
+
+
+def behavior_metrics(result: BacktestResult) -> dict:
+    fill_by_oid = {f.order_id: f for _, f in result.fills}
+    if not fill_by_oid and not result.orders:
+        raise ValueError("fills/orders ⛔ 空（行为指标 ⛔ 空成交场景）")
+    buy_avg: dict = {}      # symbol → 滚动买入均价
+    buy_cnt: dict = {}
+    gains = losses = 0
+    traded = Decimal("0")
+    for _, o in result.orders:
+        f = fill_by_oid.get(o.order_id)
+        if f is None:
+            continue                       # 未成交订单 ⛔ 计入（fills 为准，D43）
+        traded += f.price * f.qty
+        if o.side == Side.SELL:
+            avg = buy_avg.get(o.symbol_id)
+            if avg is not None:
+                if f.price > avg:
+                    gains += 1
+                elif f.price < avg:
+                    losses += 1
+        else:
+            cnt = buy_cnt.get(o.symbol_id, 0)
+            prev = buy_avg.get(o.symbol_id, Decimal("0"))
+            buy_avg[o.symbol_id] = (prev * cnt + f.price) / (cnt + 1)
+            buy_cnt[o.symbol_id] = cnt + 1
+    n_realized = gains + losses
+    pgr = Decimal(gains) / Decimal(n_realized) if n_realized else None
+    st = result.final_state
+    paper_losses = 0
+    if st is not None:
+        lp = dict(st.last_price)
+        for p in st.positions:
+            lpv = lp.get(p.symbol_id)
+            if lpv is not None and lpv < p.cost_basis:
+                paper_losses += 1
+    plr = (Decimal(losses) / Decimal(losses + paper_losses)) \
+        if (losses + paper_losses) else None
+    n_bars = len(result.track)
+    mv = st.nav() if st is not None else Decimal("0")
+    turnover = (traded / mv * Decimal(250) / Decimal(n_bars)) \
+        if (mv > 0 and n_bars) else None
+    return {
+        "turnover_annual": turnover,
+        "pgr": pgr, "plr": plr,
+        "realized_gains": gains, "realized_losses": losses,
+        "paper_losses": paper_losses,
+        "flags": {
+            "over_bno_turnover": bool(turnover is not None
+                                      and turnover > E017_TURNOVER_BENCHMARK),
+            "pgr_above_odean": bool(pgr is not None and pgr > E017_PGR_BENCHMARK),
+            "plr_above_odean": bool(plr is not None and plr > E017_PLR_BENCHMARK),
+        },
+    }

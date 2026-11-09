@@ -22,6 +22,7 @@ class BacktestResult:
     rejects: list = field(default_factory=list)             # (bar_ts, Reject)
     costs_total: Decimal = Decimal("0")
     costs_by_bar: list = field(default_factory=list)      # [(bar_ts, total)]（成本瀑布数据源）
+    orders: list = field(default_factory=list)            # [(bar_ts, OrderIntent)] 签发序（D43：行为归因数据前提——Fill ⛔ symbol_id/side）
     universe_vintage: str = ""
     survivorship_flag: bool | None = None
     final_state: AccountState | None = None
@@ -63,6 +64,7 @@ def run(strategy: StrategyFn, bars: Sequence[Bar], profile,
                 res.notes.append(f"strategy error @bar{t+1}: {str(e)[:120]}（本步起 ⛔ 再问）")
                 pending = tuple(o for o in st.pending_orders)
                 continue
+            res.orders.extend((bar.ts, o) for o in issued)   # D43：签发序（行为归因取 symbol/side）
             new_ids = {o.order_id for o in issued}
             pending = tuple(o for o in st.pending_orders if o.order_id not in new_ids) + tuple(issued)
     res.final_state = st
