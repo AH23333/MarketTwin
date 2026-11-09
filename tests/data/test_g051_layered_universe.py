@@ -79,3 +79,10 @@ def test_mutation_arm_quota_sum_over_total_red():
 def test_b_share_rejected():
     with pytest.raises(ValueError):
         board_of("900001")                 # B 股 ⛔ 本宇宙
+
+def test_302_segment_is_chinext():
+    # B015 真水发现：302132 在全市场列表在册 ⇒ 创业板 302 新编码段（⛔ 302 真空重演 E020 同族）
+    assert board_of("302132") == "创业板"
+    u = layered_universe(["302132", "300001", "600000", "000001", "688001"], 300)
+    assert "302132" in u["by_board"]["创业板"]
+    assert u["unknown_codes"] == []

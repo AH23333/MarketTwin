@@ -14,7 +14,7 @@ def board_of(code: str) -> str:
         return "沪主"
     if c.startswith(("000", "001", "002", "003")):
         return "深主"
-    if c.startswith(("300", "301")):
+    if c.startswith(("300", "301", "302")):   # 302=创业板新编码段（B015 真水：302132 在册）
         return "创业板"
     if c.startswith("688"):
         return "科创板"
