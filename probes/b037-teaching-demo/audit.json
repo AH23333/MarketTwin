@@ -15,6 +15,212 @@
   8,
   10
  ],
+ "results": [
+  {
+   "level": 1,
+   "scenario": "limit-up-rejected-clean",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "rejected": "True",
+    "fills": "0",
+    "cash_delta": "0"
+   }
+  },
+  {
+   "level": 1,
+   "scenario": "limit-up-wrong-fill",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "rejected": "True",
+    "fills": "1",
+    "cash_delta": "0"
+   }
+  },
+  {
+   "level": 2,
+   "scenario": "t1-rejected",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "t1_rejected": "True"
+   }
+  },
+  {
+   "level": 2,
+   "scenario": "t1-missed",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "t1_rejected": "False"
+   }
+  },
+  {
+   "level": 3,
+   "scenario": "split-nav-continuous",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "prev": "10.00",
+    "next": "10.005",
+    "jump": "0.005",
+    "max_move": "1.00"
+   }
+  },
+  {
+   "level": 3,
+   "scenario": "split-nav-jump",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "prev": "10.00",
+    "next": "11.22",
+    "jump": "1.22",
+    "max_move": "1.00"
+   }
+  },
+  {
+   "level": 4,
+   "scenario": "halted-pending",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "pending": "True",
+    "fills": "0"
+   }
+  },
+  {
+   "level": 4,
+   "scenario": "halted-filled",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "pending": "True",
+    "fills": "1"
+   }
+  },
+  {
+   "level": 5,
+   "scenario": "spread-dominant",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "hits": "[('0.020', '0.005')]",
+    "n_hits": "1"
+   }
+  },
+  {
+   "level": 5,
+   "scenario": "spread-negligible",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "hits": "[]",
+    "n_hits": "0"
+   }
+  },
+  {
+   "level": 6,
+   "scenario": "capacity-cliff",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "pnl_1x": "0.05",
+    "pnl_10x": "-0.03"
+   }
+  },
+  {
+   "level": 6,
+   "scenario": "capacity-flat",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "pnl_1x": "0.05",
+    "pnl_10x": "0.04"
+   }
+  },
+  {
+   "level": 7,
+   "scenario": "trap-caught",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "reported_sharpe": "3.0",
+    "is_noise": "True",
+    "trapped": "True"
+   }
+  },
+  {
+   "level": 7,
+   "scenario": "real-alpha-clean",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "reported_sharpe": "3.0",
+    "is_noise": "False",
+    "trapped": "False"
+   }
+  },
+  {
+   "level": 8,
+   "scenario": "canary-caught",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "used_canary": "True"
+   }
+  },
+  {
+   "level": 8,
+   "scenario": "canary-clean",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "used_canary": "False"
+   }
+  },
+  {
+   "level": 10,
+   "scenario": "gap-attributed",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "total": "2.8",
+    "seg1": "3.0",
+    "seg2": "-0.2"
+   }
+  },
+  {
+   "level": 10,
+   "scenario": "gap-broken",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "total": "2.9",
+    "seg1": "3.0",
+    "seg2": "-0.2"
+   }
+  }
+ ],
  "failures": [],
  "verdict": "ALL-SCENARIOS-MATCH"
 }
