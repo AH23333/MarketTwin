@@ -1,0 +1,44 @@
+{
+ "season_id": "S2026Q1",
+ "snapshot": "snapshot.json",
+ "blind_bars": 11374,
+ "symbols": 517,
+ "rel_days": 22,
+ "freeze": {
+  "first_idempotent": false,
+  "again_idempotent": true,
+  "experiment_N_inherited": 1,
+  "immutable_api": true
+ },
+ "reveal": {
+  "deterministic_match": true,
+  "n_days": 22,
+  "byok_raise_caught": true
+ },
+ "settle": {
+  "server_keys": [
+   "cum_ret",
+   "max_dd",
+   "sharpe"
+  ],
+  "sharpe": "-0.951639",
+  "cum_ret": "-0.058277",
+  "max_dd": "-0.103935",
+  "same_path_diverged": false,
+  "bias_path_diverged": true,
+  "official_equals_server_rerun": true
+ },
+ "rank": {
+  "pool_scores": {
+   "main_equal_weight": -0.951639,
+   "bench_random_0": -0.943801,
+   "bench_random_1": -0.896158,
+   "bench_random_2": -0.988903,
+   "bench_random_3": -0.964701
+  },
+  "blind_percentile": 0.5,
+  "official_source": "BLIND",
+  "purity_pass": true,
+  "fake_source_raise_caught": true
+ }
+}
