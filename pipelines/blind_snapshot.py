@@ -17,6 +17,7 @@ from blind.obfuscate import leak_scan, obfuscate, reveal  # noqa: E402
 from blind.split import assert_no_overlap, blind_period  # noqa: E402
 from season.reveal import reveal_schedule  # noqa: E402
 from sentiment import sentiment_enabled  # noqa: E402
+from sentiment.blind import abstract_for_blind  # noqa: E402
 from store import Store  # noqa: E402
 
 from ingest_cn_a import DATA, START  # noqa: E402
@@ -99,6 +100,7 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
         "leak_clean": len(hits) == 0, "roundtrip_ok": roundtrip_ok,
         "secret_map_serialized_in_snapshot": False,   # I6：⛔ secret_map 进快照
         "sentiment_enabled": sentiment_enabled(season_id),   # D89 一期骨架记录
+        "sentiment_signals": abstract_for_blind([], secret_map, season_id),   # D93 四期骨架（门控 false ⇒ []）
     }
 
     # snapshot JSON（blind_bars ⛔ 含 secret_map——I6；审计摘要含计数口径）
@@ -106,7 +108,8 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     snapshot = {"blind_bars": blind_bars, "season_id": season_id,
                 "reveal_schedule": schedule,
-                "sentiment_enabled": sentiment_enabled(season_id)}   # D89 一期骨架记录
+                "sentiment_enabled": sentiment_enabled(season_id),   # D89 一期骨架记录
+                "sentiment_signals": abstract_for_blind([], secret_map, season_id)}   # D93 四期骨架（门控 false ⇒ []）
     with open(out / "snapshot.json", "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False, default=str)
     with open(out / "audit.json", "w", encoding="utf-8") as f:
