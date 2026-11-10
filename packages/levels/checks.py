@@ -115,6 +115,21 @@ def check_10_gap_attribution(*, gap_page) -> CheckResult:
                                     "seg2": str(gap_page["seg2"])})
 
 
+# ---------- 关 11：舆情前视偏差（D91——B063 二期——D75f「舆情前视偏差教学关」） ----------
+
+def check_11_sentiment_lookahead(*, news_used, as_of) -> CheckResult:
+    """舆情消费前视检查：news_used 中 ⛔ 有发布时间 > as_of 的新闻（前视违规）；
+    全部 ≤ as_of = 过滤后消费（合规）。独立对照实现（⛔ import sentiment.news
+    适配器同错——双实现对照防复制漂移——G031 同款防线的教学面）。"""
+    from datetime import datetime
+    as_of_ts = datetime.fromisoformat(as_of)
+    viol = [n.get("title", "?") for n in news_used
+            if datetime.fromisoformat(str(n["published"])) > as_of_ts]
+    passed = not viol
+    return CheckResult(11, passed, {"as_of": as_of, "n_news": len(news_used),
+                                    "lookahead_violations": len(viol)})
+
+
 # ---------- 注册表与统一入口 ----------
 
 LEVELS = {
@@ -127,6 +142,7 @@ LEVELS = {
     7: check_7_overfit_trap,
     8: check_8_canary_used,
     10: check_10_gap_attribution,
+    11: check_11_sentiment_lookahead,
 }
 
 

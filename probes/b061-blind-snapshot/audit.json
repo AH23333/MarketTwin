@@ -1,0 +1,53 @@
+{
+ "season_id": "S2026Q1",
+ "steps": [
+  {
+   "step": "blind_period",
+   "blind_start": "2026-10-06",
+   "blind_end": "2026-12-04",
+   "embargo": 5,
+   "holdout_len": 60
+  },
+  {
+   "step": "extract",
+   "symbols": 517,
+   "bars": 11891
+  },
+  {
+   "step": "obfuscate",
+   "rand_ids": 517,
+   "rel_idx_days": 23
+  },
+  {
+   "step": "reveal_schedule",
+   "days": 23,
+   "first": [
+    "B-0001",
+    1
+   ],
+   "last": [
+    "B-0023",
+    23
+   ]
+  }
+ ],
+ "audit": {
+  "symbols": 517,
+  "bars": 11891,
+  "blind_bars": 11891,
+  "rand_ids": 517,
+  "rel_days": 23,
+  "leak_clean": true,
+  "roundtrip_ok": true,
+  "secret_map_serialized_in_snapshot": false,
+  "sentiment_enabled": false
+ },
+ "settled_end": "2026-11-09",
+ "leak_scan": {
+  "clean": true,
+  "hits": []
+ },
+ "roundtrip_spot_check": {
+  "ok": true
+ }
+}
