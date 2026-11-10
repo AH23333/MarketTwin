@@ -25,6 +25,9 @@ node_modules/
 apps/web/dist/
 .vite/
 *.tsbuildinfo
+# apps/web 运行时产物（B029——⛔ 进版本库：main.js=tsc 编译产物源=main.ts、snapshot.json=probes 运行时拷贝）
+apps/web/main.js
+apps/web/snapshot.json
 
 # === 密钥 / 环境（BYOK key ⛔ 进库）===
 .env

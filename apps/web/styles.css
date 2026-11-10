@@ -1,0 +1,18 @@
+/* MarketTwin · BLIND 对照盘（B029/D56——M3 前端 MVP 最小样式） */
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; margin: 2rem; color: #222; }
+h1 { border-bottom: 2px solid #2c5aa0; padding-bottom: 0.4rem; }
+h2 { color: #2c5aa0; margin-top: 2rem; }
+.hint { color: #666; font-size: 0.9rem; }
+.error { color: #c00; font-weight: bold; }
+
+.cards { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+.card { border: 1px solid #ccc; border-radius: 6px; padding: 0.6rem 1rem; min-width: 9rem; background: #f8f9fa; }
+.card-k { font-size: 0.8rem; color: #666; }
+.card-v { font-size: 1.2rem; font-weight: bold; color: #2c5aa0; }
+
+table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9rem; }
+th, td { border: 1px solid #ccc; padding: 0.3rem 0.6rem; text-align: left; }
+th { background: #eef2f7; }
+tr:nth-child(even) td { background: #fafbfc; }
+td:nth-child(n+3) { font-family: Consolas, monospace; }
