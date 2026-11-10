@@ -1,6 +1,7 @@
-# tests/data/test_d82_limit_check.py —— D82 涨跌停物理约束 suspect 检查（B054 新形态首跑）。
-# 判据：主板段（沪 60x / 深 000/001）相邻 close 涨跌幅超 ±10.5%（含 round 容差）
-# ⇒ suspect 待审非拒绝；创业板段位外/容差内/美股不标。
+# tests/data/test_d82_limit_check.py —— D82 主板 + D84 创业板/科创板扩展 涨跌停物理约束
+# suspect 检查（B054/B056 形态）。判据：主板（沪 60x / 深 000/001）相邻 close 超限 ±10.5% +
+# 创业板（300/301/302）/科创板（688/689）超限 ±20.5%（含 round 容差）⇒ suspect 待审非拒绝；
+# 段位外（美股/北交所）/容差内不标。
 # ⛔ 联网：纯 gate_bars 单元（直接构造 RawBar）。
 from decimal import Decimal as D
 
@@ -25,10 +26,23 @@ def test_d82_within_limit_and_tolerance_not_flagged():
     assert all(x[1] != "PHYSICAL_LIMIT_EXCEEDED" for x in rep.suspect)
 
 
-def test_d82_chinext_out_of_scope_not_flagged():
+def test_d84_chinext_over_limit_marks_suspect():
+    # D84：创业板 300/301/302 段位扩展——-30% 超 ±20.5% ⇒ 标（B054 版「段位外不标」随动翻转）
     rep = gate_bars([_bar("300750", "2026-01-05", "100"),
-                     _bar("300750", "2026-01-06", "70")])     # -30% 创业板段位外（±20% 留后续）
+                     _bar("300750", "2026-01-06", "70")])     # -30%
+    assert ("300750@2026-01-06", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
+
+
+def test_d84_chinext_within_tolerance_not_flagged():
+    rep = gate_bars([_bar("300750", "2026-01-05", "100"),
+                     _bar("300750", "2026-01-06", "120.05")])  # +20.05% 涨停（容差内）
     assert all(x[1] != "PHYSICAL_LIMIT_EXCEEDED" for x in rep.suspect)
+
+
+def test_d84_star_over_limit_marks_suspect():
+    rep = gate_bars([_bar("688001", "2026-01-05", "200"),
+                     _bar("688001", "2026-01-06", "150")])    # -25% 科创板段位
+    assert ("688001@2026-01-06", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
 
 
 def test_d82_us_symbol_not_flagged():

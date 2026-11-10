@@ -26,9 +26,14 @@ def classify_freshness(feed_kind: FeedKind, as_of_date: str,
 
 # ---------------- 质量闸门（docs/04 §7） ----------------
 
-# 涨跌停物理约束段位（D82）：主板（沪 60x / 深 000/001）±10%；容差 0.5pt 覆盖涨停价
-# 四舍五入偏差（低价股最甚）。创业板/科创板 ±20% 段位扩展留后续刀；ST ±5% 更严不误伤。
-_CN_MAIN_BOARD = re.compile(r"^(60|000|001)")
+# 涨跌停物理约束段位（D82 主板 + D84 创业板/科创板扩展）：段位→阈值映射——
+# 主板（沪 60x / 深 000/001）±10%；创业板（300/301/302——含 302 新编码段）/科创板（688/689）±20%；
+# 容差 0.5pt 覆盖涨停价四舍五入偏差（低价股最甚）；ST ±5% 更严不误伤；
+# 北交所（8xx/4xx）⛔ 本刀不扩（库内宇宙无北交所——扩展留后续刀）。
+_LIMIT_BY_BOARD = (
+    (re.compile(r"^(60|000|001)"), 0.105),
+    (re.compile(r"^(300|301|302|688|689)"), 0.205),
+)
 
 @dataclass
 class QualityReport:
@@ -71,17 +76,18 @@ def gate_bars(rows: list[RawBar], actions_dates: set[tuple[str, str]] | None = N
                             f"ADJ_JUMP_NO_ACTION {sym}@{cur.ts} "
                             f"{prev.adj_factor}->{cur.adj_factor}")
 
-    # 涨跌停物理约束（D82）：主板段相邻 close 涨跌幅超限 ⇒ suspect 待审非拒绝——
-    # 真实特殊交易日（复牌/重新上市等涨跌停不适用情形，如 600165@2025-12-11 -26.24%
-    # 东财/新浪独立实锤）与源错误超限行都落审计面（K016 家族对策：⛔ 静默入库）；
-    # 只标记 ⛔ 判定数据错误（special-case 由人工审计放行）。
+    # 涨跌停物理约束（D82 主板 + D84 创业板/科创板扩展）：段位相邻 close 涨跌幅超限 ⇒
+    # suspect 待审非拒绝——真实特殊交易日（复牌/重新上市等涨跌停不适用情形，如
+    # 600165@2025-12-11 -26.24% 东财/新浪独立实锤）与源错误超限行都落审计面
+    # （K016 家族对策：⛔ 静默入库）；只标记 ⛔ 判定数据错误（special-case 由人工审计放行）。
     for sym, lst in by_symbol.items():
-        if not _CN_MAIN_BOARD.match(sym):
+        limit = next((t for pat, t in _LIMIT_BY_BOARD if pat.match(sym)), None)
+        if limit is None:
             continue
         lst_sorted = sorted(lst, key=lambda x: x.ts)
         for prev, cur in zip(lst_sorted, lst_sorted[1:]):
             pc = float(prev.close)
-            if pc > 0 and abs(float(cur.close) / pc - 1.0) > 0.105:
+            if pc > 0 and abs(float(cur.close) / pc - 1.0) > limit:
                 rep.suspect.append((f"{sym}@{cur.ts}", "PHYSICAL_LIMIT_EXCEEDED"))
 
     # 缺口检测：日历应有而 rows 缺席 ⇒ 源缺失 gaps（停牌 bar 应已在 rows 带 halted）
