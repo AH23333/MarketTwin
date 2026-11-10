@@ -4,30 +4,9 @@
   "symbols": 517,
   "rows": 252813,
   "jumps": 12,
-  "jump_on_action": 5,
-  "jump_off_action": 7,
+  "jump_on_action": 10,
+  "jump_off_action": 2,
   "jump_samples": [
-   {
-    "symbol": "000403",
-    "ts": "2025-06-04",
-    "chg": -0.2349,
-    "prev_close": "22.5600",
-    "close": "17.2600"
-   },
-   {
-    "symbol": "000715",
-    "ts": "2025-05-29",
-    "chg": -0.2314,
-    "prev_close": "7.2600",
-    "close": "5.5800"
-   },
-   {
-    "symbol": "000811",
-    "ts": "2025-05-29",
-    "chg": -0.2263,
-    "prev_close": "12.6800",
-    "close": "9.8100"
-   },
    {
     "symbol": "600165",
     "ts": "2025-12-11",
@@ -41,20 +20,6 @@
     "chg": -0.3261,
     "prev_close": "37.1000",
     "close": "25.0000"
-   },
-   {
-    "symbol": "688018",
-    "ts": "2025-06-04",
-    "chg": -0.2937,
-    "prev_close": "192.9900",
-    "close": "136.3000"
-   },
-   {
-    "symbol": "688019",
-    "ts": "2025-06-16",
-    "chg": -0.2553,
-    "prev_close": "183.9400",
-    "close": "136.9800"
    }
   ],
   "zero_vol": 353,
