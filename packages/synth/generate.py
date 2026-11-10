@@ -39,10 +39,13 @@ def _anchor_matrix(anchor_rows, t_anchor) -> tuple:
 
 
 def generate(anchor_rows, *, t_anchor, n_days: int = 246, block: int = 30,
-             seed="synth-default", base_volume: float = 1_000_000.0) -> list[dict]:
+             seed="synth-default", base_volume: float = 1_000_000.0,
+             events=None) -> list[dict]:
     """L1 block_row_bootstrap（D35）：返回合成 bars 行列表（dict）。
     block 默认 30（B017 校准：块长 20 截断长记忆（F5/F2 衰减掉出 CI）、块长 60 在 246 行
-    批次块数过少 ⇒ 块重复伪影抬高 F3——30 为两权衡的中点；⛔ 与闸门 CI 口径联动）。"""
+    批次块数过少 ⇒ 块重复伪影抬高 F3——30 为两权衡的中点；⛔ 与闸门 CI 口径联动）。
+    events = 舆情事件（D92 三期——sentiment.events.gen_events 产物；None = 现状路径
+    逐字节零变更——⛔ D53 闸门防线：事件耦合只在显式注入时生效）。"""
     R, V, symbols, last_close = _anchor_matrix(anchor_rows, t_anchor)
     T, N = R.shape
     if block > T:
@@ -74,6 +77,9 @@ def generate(anchor_rows, *, t_anchor, n_days: int = 246, block: int = 30,
                          "volume": int(max(1, float(Vn[t, j]))),
                          "adj_factor": 1.0, "halted": False})
             px[j] = close
+    if events:
+        from sentiment.events import apply_events   # 延迟 import（synth ⛔ 顶层依赖 sentiment）
+        rows = apply_events(rows, events)
     return rows
 
 
