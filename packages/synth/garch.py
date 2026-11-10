@@ -24,16 +24,24 @@ def _seed_rng(seed) -> np.random.Generator:
 
 
 def simulate_gjr(omega: float, alpha: float, gamma: float, beta: float,
-                 n: int, rng, *, nu: float = 5.0) -> np.ndarray:
-    """GJR-GARCH(1,1) 路径（t(nu) 标准化 z——厚尾 F1）。⛔ 稳态参数约束由调用方保证。"""
+                 n: int, rng, *, nu: float = 5.0, cap: float = 4e-2) -> np.ndarray:
+    """GJR-GARCH(1,1) 路径（t(nu) 标准化 z——厚尾 F1）。⛔ 稳态参数约束由调用方保证。
+    cap = σ² 防爆上限（B025 修复：⛔ 硬编码 1e-1 为锚点 4e-2 的 2.5 倍 ⇒ t(5) 极端值
+    + 高上限 ⇒ 巨幅收益 ⇒ rows_to_RV NaN 传播（10 批 8 nan 实测）⇒ 对齐锚点 4e-2；
+    z 尾部截断 ±4 + NaN 防线同步加。"""
     denom = 1.0 - alpha - gamma / 2.0 - beta
     sig2 = omega / denom if denom > 0 else 1e-4
+    if np.isnan(sig2) or sig2 <= 0:
+        sig2 = 1e-4                                # NaN/负值防线（⛔ 传播）
     eps = np.zeros(n)
     for t in range(n):
         zt = rng.standard_t(nu) / np.sqrt(nu / 3.0)
+        zt = np.clip(zt, -4.0, 4.0)                # t(5) 尾部截断（⛔ 极端值驱动 σ² 爆）
         eps[t] = np.sqrt(sig2) * zt
         sig2 = omega + alpha * eps[t] ** 2 + gamma * max(-eps[t], 0.0) ** 2 + beta * sig2
-        sig2 = min(sig2, 1e-1)                     # 防爆上限
+        sig2 = min(sig2, cap)                      # σ² 上限（对齐锚点 4e-2）
+        if np.isnan(sig2) or sig2 <= 0:
+            sig2 = 1e-4                            # NaN/负值防线（⛔ 传播）
     return eps
 
 
