@@ -55,13 +55,21 @@ def reveal(blind_bars, secret_map) -> list[dict]:
 
 
 def leak_scan(blind_bars, original_symbols, original_ts_list) -> list:
-    """泄漏检测（G032 变异臂主人）：序列化面出现原始 symbol/ts ⇒ 命中列表（⛔ 空=干净）。"""
-    payload = json.dumps(blind_bars, sort_keys=True, ensure_ascii=False, default=str)
+    """泄漏检测（G032 变异臂主人）：**标识字段级检测**——blind_bars 的 symbol_id/ts
+    字段值出现原始 symbol/ts ⇒ 命中列表（⛔ 空=干净）。
+    ⛔ 全文 JSON 子串匹配（B028 真水首验：volume=688017 数值巧合误报实测——
+    标识字段泄漏才算，数值字段巧合 ⛔ 算泄漏）。"""
+    orig_syms = {str(s) for s in original_symbols}
+    orig_ts = {str(t) for t in original_ts_list}
     hits = []
-    for s in original_symbols:
-        if str(s) in payload:
-            hits.append(f"symbol:{s}")
-    for t in original_ts_list:
-        if str(t) in payload:
-            hits.append(f"ts:{t}")
+    seen = set()
+    for b in blind_bars:
+        sid = str(b.get("symbol_id", ""))
+        ts = str(b.get("ts", ""))
+        if sid in orig_syms and f"symbol:{sid}" not in seen:
+            hits.append(f"symbol:{sid}")
+            seen.add(f"symbol:{sid}")
+        if ts in orig_ts and f"ts:{ts}" not in seen:
+            hits.append(f"ts:{ts}")
+            seen.add(f"ts:{ts}")
     return hits
