@@ -1,0 +1,81 @@
+{
+ "threshold": 0.21,
+ "cn_a": {
+  "symbols": 517,
+  "rows": 252813,
+  "jumps": 12,
+  "jump_on_action": 5,
+  "jump_off_action": 7,
+  "jump_samples": [
+   {
+    "symbol": "000403",
+    "ts": "2025-06-04",
+    "chg": -0.2349,
+    "prev_close": "22.5600",
+    "close": "17.2600"
+   },
+   {
+    "symbol": "000715",
+    "ts": "2025-05-29",
+    "chg": -0.2314,
+    "prev_close": "7.2600",
+    "close": "5.5800"
+   },
+   {
+    "symbol": "000811",
+    "ts": "2025-05-29",
+    "chg": -0.2263,
+    "prev_close": "12.6800",
+    "close": "9.8100"
+   },
+   {
+    "symbol": "600165",
+    "ts": "2025-12-11",
+    "chg": -0.2624,
+    "prev_close": "4.0400",
+    "close": "2.9800"
+   },
+   {
+    "symbol": "688005",
+    "ts": "2025-03-06",
+    "chg": -0.3261,
+    "prev_close": "37.1000",
+    "close": "25.0000"
+   },
+   {
+    "symbol": "688018",
+    "ts": "2025-06-04",
+    "chg": -0.2937,
+    "prev_close": "192.9900",
+    "close": "136.3000"
+   },
+   {
+    "symbol": "688019",
+    "ts": "2025-06-16",
+    "chg": -0.2553,
+    "prev_close": "183.9400",
+    "close": "136.9800"
+   }
+  ],
+  "zero_vol": 353,
+  "flat": 1011,
+  "jump_rate": 4.8e-05
+ },
+ "us_eq": {
+  "symbols": 50,
+  "rows": 12800,
+  "jumps": 6,
+  "jump_on_action": 0,
+  "jump_off_action": 0,
+  "jump_samples": [],
+  "zero_vol": 0,
+  "flat": 0,
+  "jump_rate": 0.000471
+ },
+ "notes": [
+  "跳变日 ∈ actions 表 = 除权除息未复权预期（adj_factor 恒 1 口径——D49/B011）",
+  "jump_off_action = 未对照跳变（数据异常候选——⛔ 定罪，只报事实）",
+  "US_EQ 无涨跌停——跳变阈值同款只统计（美股财报日极端日真实可能）",
+  "flat 行 = 一字板或数据异常——只计数不判定"
+ ]
+}
