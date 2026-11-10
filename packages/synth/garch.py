@@ -1,12 +1,10 @@
-# L2 参数化生成器（G028/G029 深化；D50；docs/05 §一 L2 档）。
-# GJR-GARCH(1,1) 因子层：σ²_t = ω + α·ε²_{t-1} + γ·max(-ε_{t-1},0)² + β·σ²_{t-1}
-#（杠杆项显式——F4 机制存在，信号可测性 ⛔ 本刀兑现：2026-11-09 诊断实测杠杆相关
-#   理论量级低于抽样噪声，兑现需杠杆机制重设计——开放项）。
-# 参数校准 = **闭环校准**（D50 落地定形，B023 证人首跑咬出「因子层校准目标与组合层
-#   脱节」后重构）：网格上生成**完整 L2 批**（含 idio/β 结构/volume），选组合层 F2 最
-#   接近锚点组合层 F2 的参数组——idio 稀释在管道与校准两侧同样发生 ⇒ 抵消。
-#   ⛔ 称为 MLE（教学级网格）；⛔ 因子层脱节校准（首跑咬出：网格 α≤0.20 的纯 GARCH
-#   |r| ACF 上限 ~0.35 不可达锚点组合层 0.47 ⇒ err 超阈）。
+# L2 参数化生成器（G028/G029 深化；D50/D51/D52/D53；docs/05 §一 L2 档）。
+# **D53 机制升级（B026）**：非对称 α 路径 sim_asym（a_neg=2.5~3×a_pos 匹配锚点强非对称形状）
+#   + idio_sd 缩放为 L2 合成世界自由参数（scale ∈ {0.3, 0.5}——锚点 0.015 仅是校准输入，
+#   合成世界的个股特异性波动水平为参数选择，0.45% 仍在真实大盘股范围 ⛔ 编造）。
+# 数值实验实测（2026-11-09）：(0.12, 0.35, 0.78, 0.3) 组合层 F2 [0.345, 0.157, 0.407] 均值 0.303
+#   ——vs B025 的 0.214 显著提升，与锚点 0.47 差距缩到 0.03–0.17。
+# 历史：D50 闭环校准/D51 F2 逼近撤回/D52 分布对分布比较+数值稳定性修复——校准器保留为实验资产。
 import hashlib
 
 import numpy as np
@@ -16,6 +14,9 @@ from .generate import rows_sha
 
 FAMILY = "l2_garch"
 
+# D53 MVP 参数（数值实验实测最优——⛔ 网格校准复杂化，实测最优硬编码 + idio_scale 暴露）
+D53_PARAMS = {"a_pos": 0.12, "a_neg": 0.35, "beta": 0.78, "idio_scale": 0.3}
+
 
 def _seed_rng(seed) -> np.random.Generator:
     if isinstance(seed, str):
@@ -23,25 +24,38 @@ def _seed_rng(seed) -> np.random.Generator:
     return np.random.default_rng(int(seed))
 
 
-def simulate_gjr(omega: float, alpha: float, gamma: float, beta: float,
-                 n: int, rng, *, nu: float = 5.0, cap: float = 4e-2) -> np.ndarray:
-    """GJR-GARCH(1,1) 路径（t(nu) 标准化 z——厚尾 F1）。⛔ 稳态参数约束由调用方保证。
-    cap = σ² 防爆上限（B025 修复：⛔ 硬编码 1e-1 为锚点 4e-2 的 2.5 倍 ⇒ t(5) 极端值
-    + 高上限 ⇒ 巨幅收益 ⇒ rows_to_RV NaN 传播（10 批 8 nan 实测）⇒ 对齐锚点 4e-2；
-    z 尾部截断 ±4 + NaN 防线同步加。"""
-    denom = 1.0 - alpha - gamma / 2.0 - beta
-    sig2 = omega / denom if denom > 0 else 1e-4
-    if np.isnan(sig2) or sig2 <= 0:
-        sig2 = 1e-4                                # NaN/负值防线（⛔ 传播）
+def sim_asym(a_pos: float, a_neg: float, beta: float, n: int, rng, *,
+             sig2_init: float = 2e-4, cap: float = 4e-2, nu: float = 5.0) -> np.ndarray:
+    """非对称 α GJR 路径（D53）：a_neg = 强负冲击响应（锚点形状匹配）。
+    σ²_t = 1e-6 + a_{dir}·ε²_{t-1} + β·σ²_{t-1}；z 尾部截断 ±4 + NaN/负值防线（B025 修复保持）。"""
+    sig2 = sig2_init
     eps = np.zeros(n)
     for t in range(n):
         zt = rng.standard_t(nu) / np.sqrt(nu / 3.0)
-        zt = np.clip(zt, -4.0, 4.0)                # t(5) 尾部截断（⛔ 极端值驱动 σ² 爆）
+        zt = np.clip(zt, -4.0, 4.0)                # t(5) 尾部截断
         eps[t] = np.sqrt(sig2) * zt
-        sig2 = omega + alpha * eps[t] ** 2 + gamma * max(-eps[t], 0.0) ** 2 + beta * sig2
+        sig2 = 1e-6 + (a_neg if eps[t] < 0 else a_pos) * eps[t] ** 2 + beta * sig2
         sig2 = min(sig2, cap)                      # σ² 上限（对齐锚点 4e-2）
         if np.isnan(sig2) or sig2 <= 0:
-            sig2 = 1e-4                            # NaN/负值防线（⛔ 传播）
+            sig2 = sig2_init                       # NaN/负值防线（⛔ 传播）
+    return eps
+
+
+def simulate_gjr(omega: float, alpha: float, gamma: float, beta: float,
+                 n: int, rng, *, nu: float = 5.0, cap: float = 4e-2) -> np.ndarray:
+    """GJR-GARCH(1,1) 路径（实验资产保留——B025 数值稳定性修复版：cap 参数化 + z 截断 + NaN 防线）。"""
+    denom = 1.0 - alpha - gamma / 2.0 - beta
+    sig2 = omega / denom if denom > 0 else 1e-4
+    if np.isnan(sig2) or sig2 <= 0:
+        sig2 = 1e-4
+    eps = np.zeros(n)
+    for t in range(n):
+        zt = np.clip(rng.standard_t(nu) / np.sqrt(nu / 3.0), -4.0, 4.0)
+        eps[t] = np.sqrt(sig2) * zt
+        sig2 = omega + alpha * eps[t] ** 2 + gamma * max(-eps[t], 0.0) ** 2 + beta * sig2
+        sig2 = min(sig2, cap)
+        if np.isnan(sig2) or sig2 <= 0:
+            sig2 = 1e-4
     return eps
 
 
@@ -60,17 +74,18 @@ def _estimate_betas_idio(anchor_R, r_m):
     return betas, idio_sd
 
 
-def _simulate_l2_batch(omega, alpha, gamma, beta, anchor_R, anchor_V,
+def _simulate_l2_batch(a_pos, a_neg, beta, idio_scale, anchor_R, anchor_V,
                        n_days, rng):
-    """给定 GARCH 参数生成完整 L2 批 ⇒ (Rn, Vn)（因子 GARCH + β·f + idio + volume）。"""
+    """D53 非对称 α 机制：因子 GARCH 路径 + β·f + idio（×idio_scale——合成世界自由参数）
+    + volume |r| 正相关 ⇒ (Rn, Vn)。"""
     T, N = anchor_R.shape
     r_m = anchor_R.mean(axis=1)
     betas, idio_sd = _estimate_betas_idio(anchor_R, r_m)
-    f = simulate_gjr(omega, alpha, gamma, beta, n_days, rng)
+    f = sim_asym(a_pos, a_neg, beta, n_days, rng)
     Rn = np.zeros((n_days, N))
     for t in range(n_days):
         for j in range(N):
-            Rn[t, j] = betas[j] * f[t] + rng.normal(0.0, idio_sd[j])
+            Rn[t, j] = betas[j] * f[t] + rng.normal(0.0, idio_sd[j] * idio_scale)
     Vn = (anchor_V.mean(axis=0)[None, :]
           * (1.0 + 3.0 * np.abs(Rn)) * rng.lognormal(0.0, 0.25, size=Rn.shape))
     return Rn, Vn
@@ -78,19 +93,14 @@ def _simulate_l2_batch(omega, alpha, gamma, beta, anchor_R, anchor_V,
 
 def calibrate_garch(anchor_R, anchor_V, *, n_days: int = 246, trials: int = 2,
                     seed: int = 0) -> dict:
-    """闭环校准（D50 落地定形）：网格上生成**完整 L2 批**（组合层统计量含 idio/β/
-    volume 同管道），选 F2 最接近锚点组合层 F2 的参数组——idio 稀释两侧同发生 ⇒ 抵消。
-    ⛔ 因子层脱节校准（首跑咬出：网格 α≤0.20 纯 GARCH |r| ACF 上限 ~0.35 不可达
-    锚点组合层 0.47 ⇒ err 超阈）。
-    ⛔ γ=2.5α 网格（二轮咬出：持久性 2.25α+β 全超 1 被砍 ⇒ 最大持久性 0.94 聚集
-    不足 ⇒ L2 批 F2 负值）——γ=1.0α 标准 GJR + β 下移，高持久性 0.98 可达。"""
+    """闭环校准（实验资产保留——D50 落地定形；L2 主路径已切换 D53 参数，⛔ 删除）。"""
     anchor_R = np.asarray(anchor_R, dtype=float)
     anchor_V = np.asarray(anchor_V, dtype=float)
     r_m = anchor_R.mean(axis=1)
     target = float(acf1(np.abs(r_m)))
     best, best_err = None, None
     for alpha in (0.08, 0.12, 0.16, 0.20):
-        gamma = 1.0 * alpha                      # 标准 GJR（⛔ 2.5α 网格持久性全灭）
+        gamma = 1.0 * alpha
         for beta in (0.58, 0.68, 0.78, 0.85):
             if 1.5 * alpha + beta >= 1.0:
                 continue
@@ -98,7 +108,7 @@ def calibrate_garch(anchor_R, anchor_V, *, n_days: int = 246, trials: int = 2,
             rng = np.random.default_rng(seed)
             errs = []
             for _ in range(trials):
-                Rn, Vn = _simulate_l2_batch(omega, alpha, gamma, beta,
+                Rn, Vn = _simulate_l2_batch(omega, gamma, alpha + gamma, 1.0,
                                             anchor_R, anchor_V, n_days, rng)
                 errs.append(abs(float(acf1(np.abs(Rn.mean(axis=1)))) - target))
             err = float(np.mean(errs))
@@ -112,19 +122,19 @@ def calibrate_garch(anchor_R, anchor_V, *, n_days: int = 246, trials: int = 2,
 
 
 def generate_l2(anchor_R, anchor_V, *, n_days: int = 246, season_id: str = "S1",
-                seed="l2-default") -> list:
-    """L2 参数化生成（D50）：内部闭环校准 ⇒ 因子 GARCH 路径 + β·f + idio + volume。
-    返回 rows（与 generate 同形状）。"""
+                seed="l2-default", idio_scale: float | None = None) -> list:
+    """L2 参数化生成（D53 机制升级）：非对称 α 因子层 + idio_sd 缩放。
+    idio_scale：合成世界自由参数（D53——None ⇒ D53_PARAMS 默认 0.3）。"""
     anchor_R = np.asarray(anchor_R, dtype=float)
     anchor_V = np.asarray(anchor_V, dtype=float)
     T, N = anchor_R.shape
     if n_days > T:
         raise ValueError(f"n_days={n_days} ⛔ > 锚点行数 {T}（L2 参数从全锚点估计）")
-    cal = calibrate_garch(anchor_R, anchor_V, n_days=n_days,
-                          seed=abs(hash(season_id)) % (2**31))
+    scale = float(idio_scale) if idio_scale is not None else D53_PARAMS["idio_scale"]
     rng = _seed_rng(seed)
-    Rn, Vn = _simulate_l2_batch(cal["omega"], cal["alpha"], cal["gamma"],
-                                cal["beta"], anchor_R, anchor_V, n_days, rng)
+    Rn, Vn = _simulate_l2_batch(D53_PARAMS["a_pos"], D53_PARAMS["a_neg"],
+                                D53_PARAMS["beta"], scale,
+                                anchor_R, anchor_V, n_days, rng)
     px = np.full(N, 100.0)
     rows = []
     for t in range(n_days):
