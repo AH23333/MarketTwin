@@ -11,37 +11,37 @@
   {
    "step": "extract",
    "symbols": 517,
-   "bars": 11374
+   "bars": 11891
   },
   {
    "step": "obfuscate",
    "rand_ids": 517,
-   "rel_idx_days": 22
+   "rel_idx_days": 23
   },
   {
    "step": "reveal_schedule",
-   "days": 22,
+   "days": 23,
    "first": [
     "B-0001",
     1
    ],
    "last": [
-    "B-0022",
-    22
+    "B-0023",
+    23
    ]
   }
  ],
  "audit": {
   "symbols": 517,
-  "bars": 11374,
-  "blind_bars": 11374,
+  "bars": 11891,
+  "blind_bars": 11891,
   "rand_ids": 517,
-  "rel_days": 22,
+  "rel_days": 23,
   "leak_clean": true,
   "roundtrip_ok": true,
   "secret_map_serialized_in_snapshot": false
  },
- "settled_end": "2026-11-06",
+ "settled_end": "2026-11-09",
  "leak_scan": {
   "clean": true,
   "hits": []
