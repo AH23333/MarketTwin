@@ -11,8 +11,8 @@
   ]
  ],
  "cn_a": {
-  "symbols": 517,
-  "rows": 252813,
+  "symbols": 554,
+  "rows": 271460,
   "jumps": 12,
   "jump_on_action": 11,
   "jump_off_action": 1,
@@ -27,8 +27,8 @@
   ],
   "zero_vol": 353,
   "flat": 1011,
-  "physical_limit": 17,
-  "pl_on_action": 14,
+  "physical_limit": 19,
+  "pl_on_action": 16,
   "pl_off_action": 3,
   "pl_samples": [
    {
@@ -55,7 +55,7 @@
   ],
   "ohlc_bad": 0,
   "ohlc_samples": [],
-  "jump_rate": 4.8e-05
+  "jump_rate": 4.4e-05
  },
  "us_eq": {
   "symbols": 50,
