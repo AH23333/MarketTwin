@@ -4,8 +4,8 @@
   "symbols": 517,
   "rows": 252813,
   "jumps": 12,
-  "jump_on_action": 10,
-  "jump_off_action": 2,
+  "jump_on_action": 11,
+  "jump_off_action": 1,
   "jump_samples": [
    {
     "symbol": "600165",
@@ -13,13 +13,6 @@
     "chg": -0.2624,
     "prev_close": "4.0400",
     "close": "2.9800"
-   },
-   {
-    "symbol": "688005",
-    "ts": "2025-03-06",
-    "chg": -0.3261,
-    "prev_close": "37.1000",
-    "close": "25.0000"
    }
   ],
   "zero_vol": 353,

@@ -201,7 +201,7 @@ class CorporateAction:
     symbol_id: str
     ts: str
     per_share_cash: Decimal | None = None   # 每股现金红利（含税前口径）
-    split_ratio: int | None = None          # 10拆1 ⇒ 10
+    split_ratio: Decimal | None = None      # 扩张倍数（qty × ratio）——1拆10 ⇒ 10、10送3 ⇒ 1.3、10转4.9 ⇒ 1.49（B052/D80：int ⛔ 存小数比例——列类型 DECIMAL(18,6) 同步）
 
 
 @dataclass(frozen=True)

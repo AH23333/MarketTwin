@@ -115,7 +115,7 @@ class CorporateAction(_Wire):
     symbol_id: str
     ts: str
     per_share_cash: Decimal | None = None
-    split_ratio: int | None = None
+    split_ratio: float | None = None   # 扩张倍数（B052/D80：int ⛔ 存小数比例——10送3 ⇒ 1.3；_PRIM float→number 映射稳定；⚠ 生产级 Decimal string 传输留注记）
 
 
 class FeeTable(_Wire):
