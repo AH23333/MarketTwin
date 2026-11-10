@@ -1,0 +1,20 @@
+{
+ "n_scenarios": 18,
+ "n_match": 18,
+ "n_failures": 0,
+ "level9_raise_caught": true,
+ "self_assessment_clean": true,
+ "levels_covered": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  10
+ ],
+ "failures": [],
+ "verdict": "ALL-SCENARIOS-MATCH"
+}
