@@ -40,9 +40,13 @@ class BaostockProvider:
                     start_date=start, end_date=end, frequency="d", adjustflag="3")
                 while rs.error_code == "0" and rs.next():
                     d = rs.get_row_data()
+                    # ⛔ 字段序钉（B042 事故：位置索引曾 high←d[3]/low←d[4]/close←d[2] 三字段
+                    #    错位（B011 列名取数教训未延伸到 baostock）⇒ gate suspect 99.5% 暴露后修）。
+                    #    fields = date,open,high,low,close,volume,amount,turn,pctChg
+                    #    ⇒ d[0]=date d[1]=open d[2]=high d[3]=low d[4]=close d[5]=volume d[6]=amount
                     out.append(RawBar(symbol_id=sym, ts=d[0], open=_dec(d[1]),
-                                      high=_dec(d[3]), low=_dec(d[4]),
-                                      close=_dec(d[2]), volume=int(float(d[5] or 0)),
+                                      high=_dec(d[2]), low=_dec(d[3]),
+                                      close=_dec(d[4]), volume=int(float(d[5] or 0)),
                                       amount=_dec(d[6])))
         finally:
             bs.logout()
