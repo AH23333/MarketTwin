@@ -76,6 +76,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                 if parts == ["health"]:
                     return self._json(200, {"ok": True, "service": "markettwin-api",
                                             "mvp": True})
+                if parts == ["probes", "teaching-demo"]:
+                    # B041/D68：教学关演示审计只读端点（摘要口径——⛔ 真数据；先跑 pipelines/teaching_demo.py）
+                    audit_p = Path(probes_root) / "b037-teaching-demo" / "audit.json"
+                    if not audit_p.exists():
+                        return self._json(404, {"error": "teaching-demo audit ⛔ 无（先跑 pipelines/teaching_demo.py）"})
+                    return self._json(200, json.loads(audit_p.read_text(encoding="utf-8")))
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "snapshot":
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):

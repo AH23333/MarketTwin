@@ -87,8 +87,9 @@ def main() -> dict:
 
     audit = {"n_scenarios": len(DEMOS), "n_match": sum(1 for r in results if r["match"]),
              "n_failures": len(failures), "level9_raise_caught": l9_raised,
-             "self_assessment_clean": self_assess_clean,
+             "self_assessment_clean": self_assess_clean,   # B041 首跑暴露：变量引用错名（键名保留审计口径）
              "levels_covered": sorted({r["level"] for r in results}),
+             "results": results,                          # B041/D68：逐场景明细（前端渲染）
              "failures": failures}
     ok = (not failures and l9_raised and self_assess_clean)
     audit["verdict"] = "ALL-SCENARIOS-MATCH" if ok else "MISMATCH"

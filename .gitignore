@@ -28,6 +28,8 @@ apps/web/dist/
 # apps/web 运行时产物（B029——⛔ 进版本库：main.js=tsc 编译产物源=main.ts、snapshot.json=probes 运行时拷贝）
 apps/web/main.js
 apps/web/snapshot.json
+# apps/web 运行时产物（B041——audit.json=teaching demo 审计拷贝，源=probes/b037-teaching-demo/）
+apps/web/audit.json
 
 # === 密钥 / 环境（BYOK key ⛔ 进库）===
 .env

@@ -8,12 +8,14 @@
 </head>
 <body>
   <h1>MarketTwin · BLIND 对照盘（S2026Q1）</h1>
-  <p class="hint">数据源：snapshot.json（BLIND 混淆面——leak_clean=True，⛔ 原始 symbol/ts）</p>
+  <p class="hint">数据源参数化（D68）：?src=file|api&amp;port=NNNN&amp;season=SYYYYQN（缺省 file——运行时拷贝，⛔ 进版本库）</p>
   <div id="summary" class="cards"></div>
   <h2>揭示调度表</h2>
   <table id="schedule"></table>
   <h2 id="blind-title">盲盘行情</h2>
   <table id="blind-table"></table>
+  <h2>教学关演示（D64/D68——场景→判定映射）</h2>
+  <div id="teaching"></div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

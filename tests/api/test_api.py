@@ -34,6 +34,30 @@ def _write_probes(root: Path):
         "season_id": "S2026Q4", "blind_bars": [], "reveal_schedule": []}), encoding="utf-8")
     (dirty / "audit.json").write_text(json.dumps(
         {"leak_clean": False, "hits": ["raw-symbol"]}), encoding="utf-8")
+    teach = root / "b037-teaching-demo"                      # B041：teaching 端点 fixture
+    teach.mkdir(parents=True)
+    (teach / "audit.json").write_text(json.dumps({
+        "n_scenarios": 2, "n_match": 2, "n_failures": 0,
+        "level9_raise_caught": True, "self_assessment_clean": True,
+        "levels_covered": [1, 2],
+        "results": [
+            {"level": 1, "scenario": "s1", "expected_passed": True, "passed": True,
+             "match": True, "evidence_echo": {}},
+            {"level": 2, "scenario": "s2", "expected_passed": True, "passed": True,
+             "match": True, "evidence_echo": {}},
+        ],
+        "verdict": "ALL-SCENARIOS-MATCH",
+    }), encoding="utf-8")
+
+
+@pytest.fixture()
+def srv_url2(tmp_path):
+    """无 teaching 目录的 probes root（B041 404 路径——⛔ 与 srv_url 共用 tmp 隔离）。"""
+    srv = make_server(probes_root=tmp_path, db_path=tmp_path / "m2.db", secret=SECRET)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
 
 
 @pytest.fixture()
@@ -185,6 +209,18 @@ def test_make_server_refuses_non_local_without_tls(tmp_path):
     with pytest.raises(ValueError, match="⛔ 无 TLS"):
         make_server(probes_root=tmp_path, db_path=tmp_path / "m.db",
                     secret=SECRET, host="0.0.0.0")             # D67 生产防线
+
+
+def test_teaching_demo_200(srv_url):
+    code, obj = _get(srv_url + "/probes/teaching-demo")
+    assert code == 200
+    assert obj["verdict"] == "ALL-SCENARIOS-MATCH"
+    assert len(obj["results"]) == 2                            # fixture 最小审计——形状校验
+
+
+def test_teaching_demo_missing_404(srv_url2):
+    code, obj = _get(srv_url2 + "/probes/teaching-demo")
+    assert code == 404 and "teaching_demo" in obj["error"]
 
 
 def test_make_server_accepts_non_local_with_tls_paths(tmp_path):
