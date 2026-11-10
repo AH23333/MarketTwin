@@ -1,0 +1,27 @@
+{
+ "started_iso": "2026-11-10T05:28:23.516881+00:00",
+ "steps": [],
+ "totals": {
+  "batches": 11,
+  "fetched": 517,
+  "gate_rejected": 0,
+  "gate_suspect": 516,
+  "upserted": 517,
+  "errors": 0,
+  "empty_want_days": []
+ },
+ "window": {
+  "settled_max": "2026-11-06",
+  "want": [
+   "2026-11-07",
+   "2026-11-09"
+  ],
+  "want_trading_days": [
+   "2026-11-09"
+  ]
+ },
+ "universe_n": 517,
+ "settled_max_after": "2026-11-09",
+ "store_bars_total": 140499,
+ "elapsed_s": 132.4
+}

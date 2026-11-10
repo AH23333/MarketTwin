@@ -1,0 +1,112 @@
+# pipelines/backfill_cn_a.py —— B036 CN_A 增量回补：库内缺口窗口 baostock 批量拉取（D63/E025）
+# 背景：ingest_cn_a.py 走 cache-first（G024——库内有数据即零外呼），拉不到新增交易日；
+#   本管道 = 差集补取同款（D31/B015 实测路径）：settled_max+1 → yesterday 的交易日缺口，
+#   BaostockProvider 批量窗口拉取 → gate → upsert（幂等）。
+# ⛔ 今日盘中 bar（K011 CN_A 防线——end 钉死 yesterday，⛔ 当终值引用今日）；
+#   宇宙 = 库内 distinct 实物（⛔ 重产宇宙——vintage 纪律）；⛔ 进 pytest（真网络只在 pipelines/）；
+#   审计 probes/b036-backfill/report.json（摘要口径——⛔ 真数据进版本库）。
+# 分批 50 只 × N 批（逐批心跳——B011「5 分钟无现场 0B 日志 = 无声崩」教训）。
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "packages"))
+
+from data import BaostockProvider, gate_bars  # noqa: E402
+from store import Store  # noqa: E402
+
+DATA = ROOT / "data"
+BATCH = 50
+PROBES = ROOT / "probes" / "b036-backfill"
+
+
+def run() -> dict:
+    store = Store(DATA / "market.duckdb")
+    t_start = dt.datetime.now(dt.timezone.utc)
+    rep: dict = {"started_iso": t_start.isoformat(), "steps": [], "totals": {}}
+
+    settled_max = str(store.con.execute(
+        "SELECT max(ts) FROM bars WHERE board='LIVE' AND symbol_id NOT LIKE 'US.%'"
+        " AND symbol_id NOT LIKE '%.%'").fetchone()[0])
+    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    w0 = (dt.date.fromisoformat(settled_max) + dt.timedelta(days=1)).isoformat()
+    rep["window"] = {"settled_max": settled_max, "want": [w0, yesterday]}
+    print(f"[0] window: settled_max={settled_max} want=[{w0},{yesterday}]", flush=True)
+
+    if w0 > yesterday:
+        rep["totals"]["verdict"] = "NO-GAP（库内已到昨日——零回补）"
+        PROBES.mkdir(parents=True, exist_ok=True)
+        (PROBES / "report.json").write_text(
+            json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        print("[0] no gap, done", flush=True)
+        store.close()
+        return rep
+
+    want_days = [str(r[0]) for r in store.con.execute(
+        "SELECT d FROM trade_dates WHERE market='CN_A' AND is_trading AND d BETWEEN ? AND ?",
+        [w0, yesterday]).fetchall()]
+    rep["window"]["want_trading_days"] = want_days
+    print(f"[0] want trading days: {want_days}", flush=True)
+
+    syms = sorted(str(r[0]) for r in store.con.execute(
+        "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE'"
+        " AND symbol_id NOT LIKE 'US.%' AND symbol_id NOT LIKE '%.%'").fetchall())
+    rep["universe_n"] = len(syms)
+    print(f"[0] universe = {len(syms)} symbols（库内实物——⛔ 重产宇宙）", flush=True)
+
+    prov = BaostockProvider()
+    agg = {"batches": 0, "fetched": 0, "gate_rejected": 0, "gate_suspect": 0,
+           "upserted": 0, "errors": 0, "empty_days": set()}
+    for bi in range(0, len(syms), BATCH):
+        chunk = syms[bi:bi + BATCH]
+        try:
+            raw = prov.fetch_bars(tuple(chunk), w0, yesterday)
+            agg["fetched"] += len(raw)
+            rg = gate_bars(raw)
+            agg["gate_rejected"] += len(rg.rejected)
+            agg["gate_suspect"] += len(rg.suspect)
+            ing = dt.datetime.now(dt.timezone.utc)
+            n = store.upsert_bars([
+                dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
+                     open=x.open, high=x.high, low=x.low, close=x.close,
+                     volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
+                     halted=x.halted, limit_up=x.limit_up, limit_down=x.limit_down,
+                     source_id="baostock", as_of=None, ingested_at=ing,
+                     freshness="DELAYED") for x in rg.accepted])
+            agg["upserted"] += n
+            have = {str(b.ts) for b in raw}
+            for d in want_days:
+                if not any(str(b.ts) == d for b in raw):
+                    agg["empty_days"].add(d)
+        except Exception as e:
+            agg["errors"] += 1
+            rep.setdefault("batch_errors", []).append(
+                {"batch": bi // BATCH, "err": str(e)[:160]})
+        agg["batches"] += 1
+        print(f"[{bi // BATCH + 1}] {bi + len(chunk)}/{len(syms)} syms "
+              f"fetched={agg['fetched']} upserted={agg['upserted']} "
+              f"err={agg['errors']} t={(dt.datetime.now(dt.timezone.utc) - t_start).total_seconds():.1f}s",
+              flush=True)
+
+    empty_want = sorted(agg.pop("empty_days"))
+    rep["totals"] = {k: v for k, v in agg.items() if not isinstance(v, set)}
+    rep["totals"]["empty_want_days"] = empty_want
+    new_max = str(store.con.execute(
+        "SELECT max(ts) FROM bars WHERE board='LIVE' AND symbol_id NOT LIKE 'US.%'"
+        " AND symbol_id NOT LIKE '%.%'").fetchone()[0])
+    rep["settled_max_after"] = new_max
+    rep["store_bars_total"] = store.con.execute("SELECT count(*) FROM bars").fetchone()[0]
+    rep["elapsed_s"] = round((dt.datetime.now(dt.timezone.utc) - t_start).total_seconds(), 1)
+    PROBES.mkdir(parents=True, exist_ok=True)
+    (PROBES / "report.json").write_text(
+        json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print(f"[done] new_max={new_max} bars_total={rep['store_bars_total']} "
+          f"elapsed={rep['elapsed_s']}s", flush=True)
+    store.close()
+    return rep
+
+
+if __name__ == "__main__":
+    run()

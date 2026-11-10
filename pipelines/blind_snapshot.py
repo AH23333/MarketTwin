@@ -28,9 +28,9 @@ SEASON_ID = "S2026Q1"
 SECRET = "demo-server-secret-B028"   # MVP 演示值（⛔ 生产——生产=环境变量随 M4 API 层）
 
 
-def run() -> dict:
+def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
     store = Store(DATA / "market.duckdb")
-    rep: dict = {"season_id": SEASON_ID, "steps": [], "audit": {}}
+    rep: dict = {"season_id": season_id, "steps": [], "audit": {}}
 
     # ① 保留期切分（G033/D38）
     b0, b1 = blind_period(TRAIN_END, VALID_END, EMBARGO, HOLDOUT_LEN)
@@ -64,7 +64,7 @@ def run() -> dict:
           f"(window [{b0}, {min(b1, settled_end)}])", flush=True)
 
     # ③ 混淆（G032/D37——HMAC 派生 rand_id + rel_idx）
-    blind_bars, secret_map = obfuscate(raw_bars, season_id=SEASON_ID, secret=SECRET)
+    blind_bars, secret_map = obfuscate(raw_bars, season_id=season_id, secret=SECRET)
     rep["steps"].append({"step": "obfuscate", "rand_ids": len(secret_map["symbols"]),
                          "rel_idx_days": len(secret_map["dates"])})
     print(f"[3] obfuscate: {len(secret_map['symbols'])} rand_ids, "
@@ -77,7 +77,7 @@ def run() -> dict:
 
     # ④ 揭示调度（G046/D46——确定性逐日）
     n_days = len(secret_map["dates"])
-    schedule = reveal_schedule(SEASON_ID, n_days)
+    schedule = reveal_schedule(season_id, n_days)
     rep["steps"].append({"step": "reveal_schedule", "days": n_days,
                          "first": schedule[0], "last": schedule[-1]})
     print(f"[4] reveal_schedule: {n_days} days, first={schedule[0]}, last={schedule[-1]}",
@@ -100,9 +100,9 @@ def run() -> dict:
     }
 
     # snapshot JSON（blind_bars ⛔ 含 secret_map——I6；审计摘要含计数口径）
-    out = ROOT / "probes" / "b028-blind-snapshot"
+    out = ROOT / "probes" / out_name
     out.mkdir(parents=True, exist_ok=True)
-    snapshot = {"blind_bars": blind_bars, "season_id": SEASON_ID,
+    snapshot = {"blind_bars": blind_bars, "season_id": season_id,
                 "reveal_schedule": schedule}
     with open(out / "snapshot.json", "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False, default=str)
@@ -113,7 +113,10 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
-    r = run()
+    # B036 参数化（D63）：argv [season_id] [out_dir_name]——缺省 = B028 原值（⛔ 破坏复现性）
+    _sid = sys.argv[1] if len(sys.argv) > 1 else "S2026Q1"
+    _out = sys.argv[2] if len(sys.argv) > 2 else "b028-blind-snapshot"
+    r = run(season_id=_sid, out_name=_out)
     print(json.dumps({k: v for k, v in r.items() if k != "steps"},
                      ensure_ascii=False, default=str)[:800])
     print("done")
