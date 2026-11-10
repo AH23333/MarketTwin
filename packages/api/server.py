@@ -80,6 +80,35 @@ def _recompute_metrics(blind_bars):
             "max_dd": _D(str(round(mdd, 6)))}
 
 
+def _recompute_percentile(blind_bars):
+    """D72 服务端重算：BLIND 盘演示池分位（主策略等权 + 4 随机权重基准——B033 season_e2e
+    池语义同构 ⛔ 另立第二套口径；seed 固定 33000+k 可复现）。Decimal 原生 round 4。"""
+    import numpy as np
+    from decimal import Decimal as _D
+    tss = sorted({str(b["ts"]) for b in blind_bars})
+    syms = sorted({str(b["symbol_id"]) for b in blind_bars})
+    tp = {t: i for i, t in enumerate(tss)}
+    sp = {s: j for j, s in enumerate(syms)}
+    px = np.full((len(tss), len(syms)), np.nan)
+    for b in blind_bars:
+        px[tp[str(b["ts"])], sp[str(b["symbol_id"])]] = float(b["close"])
+    if np.isnan(px).any():
+        raise ValueError("快照 ⛔ 缺格（每 symbol×ts 必须齐——重算前提）")
+    R = px[1:] / px[:-1] - 1.0
+
+    def sharpe_of(w):
+        r = R @ (np.asarray(w) / len(w))
+        sd = float(r.std())
+        return float(r.mean() / sd * np.sqrt(len(r))) if sd > 0 else 0.0
+
+    main = sharpe_of(np.ones(px.shape[1]))
+    bench = [sharpe_of(np.random.default_rng(33000 + k).uniform(0.2, 1.8, px.shape[1]))
+             for k in range(4)]
+    below = sum(1 for v in bench if v < main)
+    pct = below / len(bench) if bench else 1.0
+    return _D(str(round(min(max(pct, 0.0), 1.0), 4)))
+
+
 def make_handler(*, probes_root: Path, db_path: Path, secret: str):
     """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。"""
 
@@ -200,20 +229,30 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                                         "diverged": r["diverged"],
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
+                # D72：**blind_percentile = 服务端重算**（B040 的 body 传 percentile 口径废止——
+                #      BLIND 盘演示池分位（B033 season_e2e 同构）；synth/live α 维持 body 传入
+                #      ⛔ 演示口径注记——实验层接线（SYNTH/LIVE 盘策略跑分）M4 续）
                 from season.rank import assert_rank_purity, official_rank
-                for k in ("blind_percentile", "synth_alpha", "live_alpha"):
+                for k in ("synth_alpha", "live_alpha"):
                     if k not in body:
                         return self._json(400, {"error": f"body ⛔ 缺 {k}"})
                 try:
-                    r = official_rank(body["blind_percentile"], body["synth_alpha"],
-                                      body["live_alpha"])
+                    snap = _load_snapshot(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(503, {"error": str(e)})
+                try:
+                    pct = _recompute_percentile(snap["blind_bars"])
+                    r = official_rank(pct, body["synth_alpha"], body["live_alpha"])
                     assert_rank_purity(r)                    # G047 purity 服务面复验
                 except ValueError as e:
                     return self._json(400, {"error": str(e)})
                 return self._json(200, {"official": {"value": str(r["official"]["value"]),
                                                      "source": r["official"]["source"]},
                                         "diagnostics": {k2: str(v2) for k2, v2
-                                                        in r["diagnostics"].items()}})
+                                                        in r["diagnostics"].items()},
+                                        "recompute": "server-side（D72——BLIND 演示池分位）"})
             return self._json(404, {"error": "not found"})
 
     return Handler

@@ -212,25 +212,46 @@ def test_settle_missing_key_400(srv_url):
     assert code == 400 and "client_claim" in obj["error"]
 
 
-RANK_BODY = {"blind_percentile": 0.75, "synth_alpha": 0.12, "live_alpha": 0.05}
+# ---------- D72：rank 服务端重算（B040 的 body 传 blind_percentile 口径废止——证人随动） ----------
 
 
-def test_rank_200_blind_source(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/rank", RANK_BODY)
+def _expected_percentile():
+    """独立复算对照（⛔ import server 实现——双实现对照防复制漂移；B033 season_e2e 池语义同构）。"""
+    import numpy as np
+    px = {"B4A71EB8E": [10.0, 11.0, 12.0], "BAAAA1111": [20.0, 22.0, 25.0]}
+    closes = [px["B4A71EB8E"], px["BAAAA1111"]]
+    R = [[closes[j][i + 1] / closes[j][i] - 1.0 for j in range(2)] for i in range(2)]
+
+    def sharpe_of(w):
+        r = [sum(w[j] / len(w) * R[i][j] for j in range(2)) for i in range(2)]
+        sd = float(np.std(r))
+        return float(np.mean(r) / sd * np.sqrt(len(r))) if sd > 0 else 0.0
+
+    main = sharpe_of([1.0, 1.0])
+    bench = [sharpe_of(np.random.default_rng(33000 + k).uniform(0.2, 1.8, 2)) for k in range(4)]
+    below = sum(1 for v in bench if v < main)
+    return round(min(max(below / len(bench), 0.0), 1.0), 4)
+
+
+def test_rank_recompute_200(srv_url):
+    exp = _expected_percentile()                               # 独立复算（⛔ 复制 server 实现）
+    body = {"synth_alpha": 0.12, "live_alpha": 0.05}
+    code, obj = _post(srv_url + "/season/S2026Q1/rank", body)
     assert code == 200
     assert obj["official"]["source"] == "BLIND"                # G047：主分 ⛔ 非 BLIND
-    assert obj["official"]["value"] == "0.75"
+    assert obj["official"]["value"] == str(exp)                # percentile = 服务端重算（D72）
     assert obj["diagnostics"]["synth_alpha"] == "0.12"         # α ⛔ 混入 official
+    assert obj["recompute"].startswith("server-side")          # D72 口径标记
 
 
-def test_rank_out_of_range_400(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/rank",
-                      dict(RANK_BODY, blind_percentile=1.5))
-    assert code == 400                                         # official_rank 值域 raise → 400
+def test_rank_missing_key_400(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/rank", {})
+    assert code == 400 and "synth_alpha" in obj["error"]
 
 
 def test_rank_requires_secret(srv_url):
-    code, _ = _post(srv_url + "/season/S2026Q1/rank", RANK_BODY, secret="")
+    code, _ = _post(srv_url + "/season/S2026Q1/rank",
+                    {"synth_alpha": 0.12, "live_alpha": 0.05}, secret="")
     assert code == 401
 
 
