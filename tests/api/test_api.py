@@ -21,9 +21,21 @@ def _write_probes(root: Path):
     good.mkdir(parents=True)
     (good / "snapshot.json").write_text(json.dumps({
         "season_id": "S2026Q1",
-        "blind_bars": [{"symbol_id": "B4A71EB8E", "ts": "B-0001", "open": "11.5700",
-                        "high": "11.8700", "low": "11.5400", "close": "11.7800",
-                        "volume": 1481686}],
+        "blind_bars": [
+            # D71：2 symbols × 3 ts（settle 服务端重算可算——等权组合两日收益非退化）
+            {"symbol_id": "B4A71EB8E", "ts": "B-0001", "open": "9.8000",
+             "high": "10.1000", "low": "9.7000", "close": "10.0000", "volume": 100},
+            {"symbol_id": "B4A71EB8E", "ts": "B-0002", "open": "10.0000",
+             "high": "11.2000", "low": "10.9000", "close": "11.0000", "volume": 110},
+            {"symbol_id": "B4A71EB8E", "ts": "B-0003", "open": "11.0000",
+             "high": "12.3000", "low": "11.8000", "close": "12.0000", "volume": 120},
+            {"symbol_id": "BAAAA1111", "ts": "B-0001", "open": "19.0000",
+             "high": "20.2000", "low": "19.5000", "close": "20.0000", "volume": 200},
+            {"symbol_id": "BAAAA1111", "ts": "B-0002", "open": "20.0000",
+             "high": "22.5000", "low": "21.8000", "close": "22.0000", "volume": 220},
+            {"symbol_id": "BAAAA1111", "ts": "B-0003", "open": "22.0000",
+             "high": "25.6000", "low": "24.9000", "close": "25.0000", "volume": 250},
+        ],
         "reveal_schedule": [["B-0001", 1], ["B-0002", 2]],
     }), encoding="utf-8")
     (good / "audit.json").write_text(json.dumps(
@@ -149,38 +161,55 @@ def test_secret_env_missing_raises(monkeypatch):
     with pytest.raises(RuntimeError):
         server_secret()                                        # D55：⛔ 硬编码——env 缺失拒起
 
-# ---------- D67：settle/rank 端点（M4 续刀） ----------
-
-SETTLE_BODY = {
-    "client_claim": {"sharpe": 1.23, "cum_ret": 0.05, "max_dd": -0.08},
-    "server_rerun": {"sharpe": 1.23, "cum_ret": 0.05, "max_dd": -0.08},
-}
+# ---------- D71：settle 服务端重算（B040 的 body 传 server_rerun 口径废止——证人随动改造） ----------
 
 
-def test_settle_200_same_path(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/settle", SETTLE_BODY)
+def _expected_metrics():
+    """独立复算对照（⛔ import server 实现——双实现对照防复制漂移；等权组合口径）。"""
+    import numpy as np
+    px = {"B4A71EB8E": [10.0, 11.0, 12.0], "BAAAA1111": [20.0, 22.0, 25.0]}
+    closes = [px["B4A71EB8E"], px["BAAAA1111"]]
+    R = [[closes[j][i + 1] / closes[j][i] - 1.0 for j in range(2)] for i in range(2)]
+    r = [(R[0][0] + R[0][1]) / 2.0, (R[1][0] + R[1][1]) / 2.0]
+    sd = float(np.std(r))
+    sharpe = float(np.mean(r) / sd * np.sqrt(len(r))) if sd > 0 else 0.0
+    cum = float(np.prod([1.0 + x for x in r]) - 1.0)
+    eq = np.cumprod([1.0 + x for x in r])
+    peak = np.maximum.accumulate(eq)
+    mdd = float(((eq - peak) / peak).min())
+    return {"sharpe": round(sharpe, 6), "cum_ret": round(cum, 6), "max_dd": round(mdd, 6)}
+
+
+def test_settle_recompute_200(srv_url):
+    exp = _expected_metrics()                                  # 独立复算（⛔ 复制 server 实现）
+    claim = {k: float(v) for k, v in exp.items()}
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", {"client_claim": claim})
     assert code == 200 and obj["diverged"] is False
-    assert obj["official"]["sharpe"] == "1.23"                 # official 恒 = server_rerun（I4）
-    assert obj["official"]["cum_ret"] == "0.05"
+    assert obj["official"]["sharpe"] == str(exp["sharpe"])     # official = 服务端重算（I4）
+    assert obj["official"]["cum_ret"] == str(exp["cum_ret"])
+    assert obj["official"]["max_dd"] == str(exp["max_dd"])
+    assert obj["recompute"].startswith("server-side")          # D71 口径标记
 
 
-def test_settle_200_diverged_path(srv_url):
-    body = json.loads(json.dumps(SETTLE_BODY))
-    body["client_claim"]["cum_ret"] = 0.06                     # 自报偏差 0.01
-    code, obj = _post(srv_url + "/season/S2026Q1/settle", body)
+def test_settle_recompute_diverged(srv_url):
+    exp = _expected_metrics()
+    claim = {k: float(v) for k, v in exp.items()}
+    claim["cum_ret"] = claim["cum_ret"] + 0.01                 # 自报偏差
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", {"client_claim": claim})
     assert code == 200 and obj["diverged"] is True
     assert "cum_ret" in obj["divergence"]
-    assert obj["official"]["cum_ret"] == "0.05"                # official ⛔ 采纳自报（I4）
+    assert obj["official"]["cum_ret"] == str(exp["cum_ret"])   # official ⛔ 采纳自报（I4）
 
 
 def test_settle_requires_secret(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/settle", SETTLE_BODY, secret="")
+    body = {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}}
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", body, secret="")
     assert code == 401 and SECRET not in json.dumps(obj)
 
 
 def test_settle_missing_key_400(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/settle", {"client_claim": {}})
-    assert code == 400 and "server_rerun" in obj["error"]
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", {})
+    assert code == 400 and "client_claim" in obj["error"]
 
 
 RANK_BODY = {"blind_percentile": 0.75, "synth_alpha": 0.12, "live_alpha": 0.05}

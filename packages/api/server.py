@@ -52,6 +52,34 @@ def _load_snapshot(probes_root: Path, season_id: str) -> dict:
     raise LookupError(f"season {season_id} ⛔ 无快照")
 
 
+def _recompute_metrics(blind_bars):
+    """D71 服务端重算：等权组合日收益 → sharpe/cum_ret/max_dd（Decimal 原生——D39 ⛔ float 污染）。
+    数据源 = BLIND 混淆面快照（I6 服务面——rand_id ⛔ 原始 symbol；等权收益对 rand_id 排序不敏感）。
+    与 B033 season_e2e._metrics 同构（等权组合口径——⛔ 另立第二套策略口径）。"""
+    import numpy as np
+    from decimal import Decimal as _D
+    tss = sorted({str(b["ts"]) for b in blind_bars})
+    syms = sorted({str(b["symbol_id"]) for b in blind_bars})
+    tp = {t: i for i, t in enumerate(tss)}
+    sp = {s: j for j, s in enumerate(syms)}
+    px = np.full((len(tss), len(syms)), np.nan)
+    for b in blind_bars:
+        px[tp[str(b["ts"])], sp[str(b["symbol_id"])]] = float(b["close"])
+    if np.isnan(px).any():
+        raise ValueError("快照 ⛔ 缺格（每 symbol×ts 必须齐——重算前提）")
+    R = px[1:] / px[:-1] - 1.0
+    r = R.mean(axis=1)                                   # 等权组合日收益
+    sd = float(r.std())
+    sharpe = float(r.mean() / sd * np.sqrt(len(r))) if sd > 0 else 0.0
+    cum = float(np.prod(1.0 + r) - 1.0)
+    eq = np.cumprod(1.0 + r)
+    peak = np.maximum.accumulate(eq)
+    mdd = float(((eq - peak) / peak).min())
+    return {"sharpe": _D(str(round(sharpe, 6))),
+            "cum_ret": _D(str(round(cum, 6))),
+            "max_dd": _D(str(round(mdd, 6)))}
+
+
 def make_handler(*, probes_root: Path, db_path: Path, secret: str):
     """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。"""
 
@@ -151,21 +179,26 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                     return self._json(200, {"idempotent": False, "season_id": sid,
                                             "frozen_at": frozen_at})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
-                # D67：MVP 端点接 body 值转 Decimal(str())——⛔ 当生产口径（生产 = 服务端重算
-                # 产生原生 Decimal，B018 D39 float 污染教训；重算接线 = 回测层 M4 续）
-                from decimal import Decimal as _D
+                # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
+                #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
                 from season.settlement import settle
-                for k in ("client_claim", "server_rerun"):
-                    if k not in body or not isinstance(body[k], dict):
-                        return self._json(400, {"error": f"body ⛔ 缺 {k}（dict）"})
+                if "client_claim" not in body or not isinstance(body["client_claim"], dict):
+                    return self._json(400, {"error": "body ⛔ 缺 client_claim（dict）"})
                 try:
-                    sr = {str(k2): _D(str(v2)) for k2, v2 in body["server_rerun"].items()}
-                    r = settle(body["client_claim"], sr)
+                    snap = _load_snapshot(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(503, {"error": str(e)})
+                try:
+                    server_rerun = _recompute_metrics(snap["blind_bars"])
+                    r = settle(body["client_claim"], server_rerun)
                 except Exception as e:
                     return self._json(400, {"error": f"settle ⛔ {str(e)[:120]}"})
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
                                         "divergence": r["divergence"],
-                                        "diverged": r["diverged"]})
+                                        "diverged": r["diverged"],
+                                        "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
                 from season.rank import assert_rank_purity, official_rank
                 for k in ("blind_percentile", "synth_alpha", "live_alpha"):
