@@ -1,11 +1,16 @@
 # pipelines/ingest_us_eq.py —— B022 US_EQ 真水：D17 双市场另一半（E022）
-# 宇宙 = 20 只真实大盘股（道指/Dow 现役成分，清单硬编码；扩容随赛季层，O2 美股 50 的 MVP 切片）。
+# **B034 扩容（D61）**：UNIVERSE 20 → 50（O2 美股 50 完整清单）——道指 30（现 20 + 补 10）
+#   + 标普/纳指龙头 20；⚠ vintage 2026-11-10 演示清单 ⛔ 实时成分（成分调整随赛季层）。
+#   复验段（G023–G027 US 段真水复验）：扩容后全量 US 库内数据再过 gate_bars（应 0 rejected——
+#   幂等质量）+ per-symbol 读回非零 + suspect 计数——真水复验非 pytest。
+# 宇宙 = 50 只真实大盘股（清单硬编码；O2 美股 50 的兑现）。
 # 主源 = ak.stock_us_daily(symbol, adjust="")（sina，B005 实测长历史单请求 1254ms）；
 # 备源 = ak.stock_us_hist("105.{sym}", ...)（东财 105. 前缀，579ms）——瞬断互备（K013 教训）。
 # ⚠ K011 防线 US 形（D49 诚实定形）：US 端点盘中行为 ⛔ 未实测 ⇒ 数据全保留 + 审计标注
 #   「最新 ts 可能为盘中快照 ⛔ 当终值引用」——⛔ 盲搬 CN_A 的 DELETE 防线（那是实测驱动）。
 # adj_factor 恒 1（未复权口径 ⛔ 编造，与 CN_A B011 同）；symbol_id = US.{TICKER}。
-# ⛔ 进 pytest（真网络只在 pipelines/）；审计 JSON 落 probes/b022-us-eq/（⛔ 真数据进版本库）。
+# ⛔ 进 pytest（真网络只在 pipelines/）；审计 JSON 落 probes/b034-us-expand/（⛔ 真数据进版本库——
+#   B022 历史 report.json probes/b022-us-eq/ 保留 ⛔ 覆盖）。
 import datetime as dt
 import json
 import sys
@@ -20,8 +25,16 @@ from store import Store  # noqa: E402
 
 from ingest_cn_a import DATA, START  # noqa: E402
 
-UNIVERSE = ["AAPL", "MSFT", "JPM", "V", "WMT", "PG", "KO", "DIS", "NFLX", "AMZN",
-            "GOOGL", "META", "NVDA", "AMD", "INTC", "TSLA", "BA", "MCD", "NKE", "XOM"]
+UNIVERSE = [
+    # 道指现役（B022 首批 20）
+    "AAPL", "MSFT", "JPM", "V", "WMT", "PG", "KO", "DIS", "NFLX", "AMZN",
+    "GOOGL", "META", "NVDA", "AMD", "INTC", "TSLA", "BA", "MCD", "NKE", "XOM",
+    # 道指补 10（B034/D61）
+    "HON", "CAT", "UNH", "CRM", "AXP", "HD", "IBM", "JNJ", "TRV", "MRK",
+    # 标普/纳指龙头补 20（B034/D61——大盘流动性 ⛔ 小票）
+    "ORCL", "ADBE", "CSCO", "QCOM", "TXN", "AVGO", "PEP", "ABBV", "COST", "PFE",
+    "WFC", "BAC", "SPGI", "T", "MO", "PM", "CMCSA", "SBUX", "BKNG", "ISRG",
+]
 
 SOURCE_SINA = "akshare-us-sina"
 SOURCE_EAST = "akshare-us-east"
@@ -111,6 +124,28 @@ def run() -> dict:
         "SELECT count(*) FROM bars WHERE symbol_id LIKE 'US.%'").fetchone()[0]
     rep["store_bars_total"] = store.con.execute(
         "SELECT count(*) FROM bars").fetchone()[0]
+
+    # B034 复验段（G023–G027 US 段真水复验——扩容后全量 US 库内数据直调数据层闸）
+    ok_syms = [f"US.{r['ticker']}" for r in rep["results"] if not r.get("error")]
+    ver = {"symbols_checked": 0, "zero_row_symbols": [], "rows_resubmitted": 0,
+           "resubmit_rejected": 0, "resubmit_suspect": 0}
+    for sid in ok_syms:
+        rows = store.read_bars("LIVE", sid, START, "9999-12-31")
+        if not rows:
+            ver["zero_row_symbols"].append(sid)
+            continue
+        ver["symbols_checked"] += 1
+        raw = [RawBar(str(r["symbol_id"]), str(r["ts"]), r["open"], r["high"],
+                      r["low"], r["close"], int(r["volume"]), None, r["adj_factor"])
+               for r in rows]
+        rg = gate_bars(raw)
+        ver["rows_resubmitted"] += len(raw)
+        ver["resubmit_rejected"] += len(rg.rejected)
+        ver["resubmit_suspect"] += len(rg.suspect)
+    if ver["resubmit_rejected"] > 0:
+        raise ValueError(f"复验 ⛔ 已入库数据再过闸出现拒绝 {ver['resubmit_rejected']}")
+    rep["verification_g023_g027_us"] = ver
+
     rep["elapsed_s"] = round(time.time() - t0, 1)
     store.close()
     return rep
@@ -123,7 +158,7 @@ def Decimal_like(x):
 
 if __name__ == "__main__":
     r = run()
-    out = ROOT / "probes" / "b022-us-eq"
+    out = ROOT / "probes" / "b034-us-expand"   # B034 扩容审计（⛔ 覆盖 b022 历史证据）
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "report.json", "w", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, indent=1, default=str)
