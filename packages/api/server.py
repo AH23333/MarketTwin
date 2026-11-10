@@ -121,8 +121,19 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            # D73 CORS（MVP 本地演示口径——⛔ 生产 CORS 策略随 M4 收紧：白名单 origin/凭证语义）
+            self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            # D73 CORS 预检：跨源 POST 的 X-Server-Secret/Content-Type 头需预检放行
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Server-Secret")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def _check_secret(self) -> bool:
             return self.headers.get("X-Server-Secret", "") == secret

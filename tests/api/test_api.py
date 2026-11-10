@@ -273,6 +273,29 @@ def test_teaching_demo_missing_404(srv_url2):
     assert code == 404 and "teaching_demo" in obj["error"]
 
 
+# ---------- D73：CORS 头 + 预检（api 模式跨源——浏览器实测留用户，本刀自动化部分） ----------
+
+
+def test_cors_headers_on_get(srv_url):
+    req = urllib.request.Request(srv_url + "/health",
+                                 headers={"Origin": "http://127.0.0.1:5173"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.status == 200
+        assert r.headers.get("Access-Control-Allow-Origin") == "*"   # D73 MVP 通配——生产随 M4 收紧
+
+
+def test_cors_preflight_options(srv_url):
+    req = urllib.request.Request(srv_url + "/season/S2026Q1/settle", method="OPTIONS",
+                                 headers={"Origin": "http://127.0.0.1:5173",
+                                          "Access-Control-Request-Method": "POST",
+                                          "Access-Control-Request-Headers": "content-type,x-server-secret"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.status == 204
+        assert r.headers.get("Access-Control-Allow-Origin") == "*"
+        assert "X-Server-Secret" in r.headers.get("Access-Control-Allow-Headers", "")   # 预检放行 secret 头
+        assert "POST" in r.headers.get("Access-Control-Allow-Methods", "")
+
+
 def test_make_server_accepts_non_local_with_tls_paths(tmp_path):
     # TLS 路径加载失败（无证书文件）⇒ ssl 层 raise 而非绑定防线 raise——证明分支可达
     from ssl import SSLError
