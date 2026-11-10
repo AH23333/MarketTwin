@@ -108,7 +108,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                 n = 0
             raw_body = self.rfile.read(n) if n else b""   # 先消费 body（⛔ 未读即响应 ⇒ 连接重置）
             parts = [p for p in self.path.split("/") if p]
-            if len(parts) == 3 and parts[0] == "season" and parts[2] == "freeze":
+            if len(parts) == 3 and parts[0] == "season" and parts[2] in ("freeze", "settle", "rank"):
                 if not self._check_secret():
                     return self._json(401, {"error": "⛔ secret 校验失败"})   # ⛔回显 secret 值
                 sid = parts[1]
@@ -118,48 +118,99 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                     body = json.loads(raw_body or b"{}")
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
-                for k in ("strategy_hash", "params_hash", "feature_versions", "experiment_N"):
+                if parts[2] == "freeze":
+                    for k in ("strategy_hash", "params_hash", "feature_versions",
+                              "experiment_N"):
+                        if k not in body:
+                            return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                    import datetime as dt
+                    con = sqlite3.connect(str(db_path))
+                    con.execute(_DDL)
+                    row = con.execute(
+                        "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
+                        " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
+                                             sid)).fetchone()
+                    frozen_at = dt.datetime.now(dt.timezone.utc).isoformat()   # 服务端权威（I4）
+                    if row is not None:
+                        con.close()
+                        return self._json(200, {"idempotent": True,
+                                                "experiment_N": row[0],
+                                                "season_id": sid})             # N 继承（G045）
+                    con.execute("INSERT INTO models VALUES (?,?,?,?,?,?)",
+                                (str(body["strategy_hash"]), str(body["params_hash"]), sid,
+                                 json.dumps(body["feature_versions"], sort_keys=True),
+                                 int(body["experiment_N"]), frozen_at))
+                    con.commit()
+                    con.close()
+                    return self._json(200, {"idempotent": False, "season_id": sid,
+                                            "frozen_at": frozen_at})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
+                # D67：MVP 端点接 body 值转 Decimal(str())——⛔ 当生产口径（生产 = 服务端重算
+                # 产生原生 Decimal，B018 D39 float 污染教训；重算接线 = 回测层 M4 续）
+                from decimal import Decimal as _D
+                from season.settlement import settle
+                for k in ("client_claim", "server_rerun"):
+                    if k not in body or not isinstance(body[k], dict):
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}（dict）"})
+                try:
+                    sr = {str(k2): _D(str(v2)) for k2, v2 in body["server_rerun"].items()}
+                    r = settle(body["client_claim"], sr)
+                except Exception as e:
+                    return self._json(400, {"error": f"settle ⛔ {str(e)[:120]}"})
+                return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
+                                        "divergence": r["divergence"],
+                                        "diverged": r["diverged"]})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
+                from season.rank import assert_rank_purity, official_rank
+                for k in ("blind_percentile", "synth_alpha", "live_alpha"):
                     if k not in body:
                         return self._json(400, {"error": f"body ⛔ 缺 {k}"})
-                import datetime as dt
-                con = sqlite3.connect(str(db_path))
-                con.execute(_DDL)
-                row = con.execute(
-                    "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
-                    " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
-                                         sid)).fetchone()
-                frozen_at = dt.datetime.now(dt.timezone.utc).isoformat()   # 服务端权威（I4）
-                if row is not None:
-                    con.close()
-                    return self._json(200, {"idempotent": True,
-                                            "experiment_N": row[0],
-                                            "season_id": sid})             # N 继承（G045）
-                con.execute("INSERT INTO models VALUES (?,?,?,?,?,?)",
-                            (str(body["strategy_hash"]), str(body["params_hash"]), sid,
-                             json.dumps(body["feature_versions"], sort_keys=True),
-                             int(body["experiment_N"]), frozen_at))
-                con.commit()
-                con.close()
-                return self._json(200, {"idempotent": False, "season_id": sid,
-                                        "frozen_at": frozen_at})
+                try:
+                    r = official_rank(body["blind_percentile"], body["synth_alpha"],
+                                      body["live_alpha"])
+                    assert_rank_purity(r)                    # G047 purity 服务面复验
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)})
+                return self._json(200, {"official": {"value": str(r["official"]["value"]),
+                                                     "source": r["official"]["source"]},
+                                        "diagnostics": {k2: str(v2) for k2, v2
+                                                        in r["diagnostics"].items()}})
             return self._json(404, {"error": "not found"})
 
     return Handler
 
 
-def make_server(*, probes_root: Path, db_path: Path, secret: str):
+def make_server(*, probes_root: Path, db_path: Path, secret: str,
+                host: str = "127.0.0.1", tls_cert: str | None = None,
+                tls_key: str | None = None):
+    """D67 绑定口径：⛔ 非 127.0.0.1 绑定 ⛔ 无 TLS（生产防线）——TLS 证书经参数/env 注入。"""
     handler = make_handler(probes_root=probes_root, db_path=db_path, secret=secret)
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv = ThreadingHTTPServer((host, 0), handler)
+    if tls_cert and tls_key:
+        import ssl
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(tls_cert, tls_key)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    elif host != "127.0.0.1":
+        srv.server_close()
+        raise ValueError(
+            f"⛔ 绑定 {host} ⛔ 无 TLS（D67 生产防线——MARKETTWIN_TLS_CERT/KEY 注入或回退 127.0.0.1）")
     return srv
 
 
 def main():
     sec = server_secret()                                # ⛔ env 缺失即拒起（D55）
     root = Path(__file__).resolve().parents[2]
+    cert = os.environ.get("MARKETTWIN_TLS_CERT") or None
+    key = os.environ.get("MARKETTWIN_TLS_KEY") or None
     srv = make_server(probes_root=root / "probes",
-                      db_path=root / "data" / "api_models.db", secret=sec)
+                      db_path=root / "data" / "api_models.db", secret=sec,
+                      host=os.environ.get("MARKETTWIN_BIND", "127.0.0.1"),
+                      tls_cert=cert, tls_key=key)
     port = srv.server_address[1]
-    print(f"markettwin-api MVP listening on 127.0.0.1:{port}（D65——⛔ 生产绑定/TLS 随 M4）",
+    scheme = "https" if (cert and key) else "http"
+    print(f"markettwin-api MVP listening on {scheme}://127.0.0.1:{port}（D67——"
+          f"TLS {'ON' if scheme == 'https' else 'OFF（⛔ 仅 127.0.0.1）'}；生产部署口径随 M4）",
           flush=True)
     srv.serve_forever()
 

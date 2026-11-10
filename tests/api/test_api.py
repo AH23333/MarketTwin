@@ -124,3 +124,73 @@ def test_secret_env_missing_raises(monkeypatch):
     monkeypatch.delenv("MARKETTWIN_SERVER_SECRET", raising=False)
     with pytest.raises(RuntimeError):
         server_secret()                                        # D55：⛔ 硬编码——env 缺失拒起
+
+# ---------- D67：settle/rank 端点（M4 续刀） ----------
+
+SETTLE_BODY = {
+    "client_claim": {"sharpe": 1.23, "cum_ret": 0.05, "max_dd": -0.08},
+    "server_rerun": {"sharpe": 1.23, "cum_ret": 0.05, "max_dd": -0.08},
+}
+
+
+def test_settle_200_same_path(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", SETTLE_BODY)
+    assert code == 200 and obj["diverged"] is False
+    assert obj["official"]["sharpe"] == "1.23"                 # official 恒 = server_rerun（I4）
+    assert obj["official"]["cum_ret"] == "0.05"
+
+
+def test_settle_200_diverged_path(srv_url):
+    body = json.loads(json.dumps(SETTLE_BODY))
+    body["client_claim"]["cum_ret"] = 0.06                     # 自报偏差 0.01
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", body)
+    assert code == 200 and obj["diverged"] is True
+    assert "cum_ret" in obj["divergence"]
+    assert obj["official"]["cum_ret"] == "0.05"                # official ⛔ 采纳自报（I4）
+
+
+def test_settle_requires_secret(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", SETTLE_BODY, secret="")
+    assert code == 401 and SECRET not in json.dumps(obj)
+
+
+def test_settle_missing_key_400(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/settle", {"client_claim": {}})
+    assert code == 400 and "server_rerun" in obj["error"]
+
+
+RANK_BODY = {"blind_percentile": 0.75, "synth_alpha": 0.12, "live_alpha": 0.05}
+
+
+def test_rank_200_blind_source(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/rank", RANK_BODY)
+    assert code == 200
+    assert obj["official"]["source"] == "BLIND"                # G047：主分 ⛔ 非 BLIND
+    assert obj["official"]["value"] == "0.75"
+    assert obj["diagnostics"]["synth_alpha"] == "0.12"         # α ⛔ 混入 official
+
+
+def test_rank_out_of_range_400(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/rank",
+                      dict(RANK_BODY, blind_percentile=1.5))
+    assert code == 400                                         # official_rank 值域 raise → 400
+
+
+def test_rank_requires_secret(srv_url):
+    code, _ = _post(srv_url + "/season/S2026Q1/rank", RANK_BODY, secret="")
+    assert code == 401
+
+
+def test_make_server_refuses_non_local_without_tls(tmp_path):
+    with pytest.raises(ValueError, match="⛔ 无 TLS"):
+        make_server(probes_root=tmp_path, db_path=tmp_path / "m.db",
+                    secret=SECRET, host="0.0.0.0")             # D67 生产防线
+
+
+def test_make_server_accepts_non_local_with_tls_paths(tmp_path):
+    # TLS 路径加载失败（无证书文件）⇒ ssl 层 raise 而非绑定防线 raise——证明分支可达
+    from ssl import SSLError
+    with pytest.raises((SSLError, OSError, FileNotFoundError)):
+        make_server(probes_root=tmp_path, db_path=tmp_path / "m.db",
+                    secret=SECRET, host="0.0.0.0",
+                    tls_cert=str(tmp_path / "no.pem"), tls_key=str(tmp_path / "no.key"))
