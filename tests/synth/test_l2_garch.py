@@ -27,7 +27,7 @@ def test_l2_reproducible():
     assert rows_sha(a) == rows_sha(b)                       # 同 season+seed ⇒ 逐字节
 
 
-@pytest.mark.xfail(reason="D51 裁决：F2 逼近目标撤回（锚点单批 0.47=抽样点 ⛔ 追逐）——L2 验收口径重定形移交（分布对分布比较，锚点因子层分解实验先行）",
+@pytest.mark.xfail(reason="D52 裁决：分布中心分离 0.196 为真实差距（L2 中心 0.214 vs 锚点 0.410，排除 NaN 干扰后裁决）——L2 逼近路径=参数化机制升级（杠杆机制重设计/校准目标含分布矩）",
                    strict=False)
 def test_l2_vol_clustering_retained():
     # F2：L2 批波动聚集显著（GARCH 参数化核心价值）且 > IID 对照（区分度实证）
@@ -54,7 +54,7 @@ def test_l2_fat_tail_and_cross_section():
     assert 0.40 <= st["F8_regime"] <= 0.60
 
 
-@pytest.mark.xfail(reason="D51 裁决：F2 逼近目标撤回——L2 验收口径重定形移交（分布对分布比较）", strict=False)
+@pytest.mark.xfail(reason="D52 裁决：分布中心分离 0.196 真实差距——L2 逼近路径=机制升级（同上）", strict=False)
 def test_calibration_approaches_target():
     # 闭环校准（D50 落地定形）：网格上生成完整 L2 批（组合层统计量），err = 组合层
     # F2 与锚点组合层 F2 的距离——idio 稀释两侧同发生 ⇒ 抵消。
@@ -64,7 +64,7 @@ def test_calibration_approaches_target():
     assert set(cal) >= {"omega", "alpha", "gamma", "beta", "err"}
 
 
-@pytest.mark.xfail(reason="D51 裁决：F2 逼近目标撤回——L2 验收口径重定形移交（分布对分布比较）", strict=False)
+@pytest.mark.xfail(reason="D52 裁决：分布中心分离 0.196 真实差距——L2 逼近路径=机制升级（同上）", strict=False)
 def test_mutation_arm_iid_contrast_on_f2():
     # IID 对照：逐行独立重采样批 F2 ≈ 0 vs L2 批 F2 显著——参数化价值实证
     R, V = _garch_anchor(42)
