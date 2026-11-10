@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -45,11 +46,49 @@ def _load_snapshot(probes_root: Path, season_id: str) -> dict:
             audit_p = d.parent / "audit.json"
             if audit_p.exists():
                 audit = json.loads(audit_p.read_text(encoding="utf-8"))
-                if audit.get("leak_clean") is not True:
+                # B055 兼容修复：audit 两种形态等价读数（B043 重产版 = 嵌套 leak_scan.clean——
+                # 管道产物形态演进，服务面适配 ⛔ 改产物迁就；防线语义不变 = 泄漏扫描必须通过）
+                clean = audit.get("leak_clean") is True or \
+                    audit.get("leak_scan", {}).get("clean") is True
+                if not clean:
                     raise ValueError(
                         f"{d.parent.name} ⛔ leak_clean≠True——脏快照 ⛔ 服务（I6）")
             return snap
     raise LookupError(f"season {season_id} ⛔ 无快照")
+
+
+def _load_synth_snapshot(probes_root: Path, season_id: str) -> dict:
+    """D83：SYNTH 盘快照注册口径（probes 扫描——与 _load_snapshot 同构）。合成数据
+    ⛔ I6 语义（合成盘无原始 symbol 泄漏概念——audit 不强制）；synth_bars = synth
+    生成器产物（pipelines/alpha_scan.py 落盘——演示口径 ⛔ 当实时成分）。"""
+    for d in sorted(probes_root.glob("*/synth_snapshot.json")):
+        try:
+            snap = json.loads(d.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if snap.get("season_id") == season_id:
+            return snap
+    raise LookupError(f"season {season_id} ⛔ 无 SYNTH 快照"
+                      f"（synth_snapshot.json——先跑 pipelines/alpha_scan.py）")
+
+
+def _load_live_scan(probes_root: Path, season_id: str) -> dict:
+    """D83：LIVE 盘窗口注册口径（probes 扫描——window + symbols 元数据 ⛔ bars 本体，
+    真数据只进 data/）；bars 服务端从 live_store 现读重算（⛔ 读注册文件里的预计算 α）。"""
+    for d in sorted(probes_root.glob("*/live_scan.json")):
+        try:
+            scan = json.loads(d.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if scan.get("season_id") == season_id:
+            w = scan.get("window")
+            if not (isinstance(w, list) and len(w) == 2
+                    and isinstance(scan.get("symbols"), list) and scan["symbols"]):
+                raise ValueError(
+                    f"{d.parent.name} live_scan ⛔ 结构（window[2] + symbols 非空）")
+            return scan
+    raise LookupError(f"season {season_id} ⛔ 无 live_scan 注册"
+                      f"（先跑 pipelines/alpha_scan.py）")
 
 
 def _recompute_metrics(blind_bars):
@@ -109,8 +148,10 @@ def _recompute_percentile(blind_bars):
     return _D(str(round(min(max(pct, 0.0), 1.0), 4)))
 
 
-def make_handler(*, probes_root: Path, db_path: Path, secret: str):
-    """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。"""
+def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=None):
+    """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。
+    live_store = LIVE 盘只读 Store（D83——rank 端点 live_alpha 服务端重算数据源；
+    None ⇒ rank 503——生产 main() 注入 market.duckdb，⛔ rank 走无 live_store 实例）。"""
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):        # ⛔ secret 进日志（MVP 静默访问日志）
@@ -240,13 +281,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                                         "diverged": r["diverged"],
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
-                # D72：**blind_percentile = 服务端重算**（B040 的 body 传 percentile 口径废止——
-                #      BLIND 盘演示池分位（B033 season_e2e 同构）；synth/live α 维持 body 传入
-                #      ⛔ 演示口径注记——实验层接线（SYNTH/LIVE 盘策略跑分）M4 续）
+                # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；
+                # D83：**synth/live α = 服务端重算**（B045 注记的 body ⛔ 演示口径废止——
+                #      口径 = 各盘等权组合 sharpe（_recompute_metrics 同构复用 ⛔ 另立第二套）；
+                #      数据源 = probes 注册口径：synth_snapshot.json（合成盘 bars）+
+                #      live_scan.json（LIVE 盘窗口注册）+ live_store 只读现读重算）。
                 from season.rank import assert_rank_purity, official_rank
-                for k in ("synth_alpha", "live_alpha"):
-                    if k not in body:
-                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
                 try:
                     snap = _load_snapshot(Path(probes_root), sid)
                 except LookupError as e:
@@ -254,8 +294,32 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                 except ValueError as e:
                     return self._json(503, {"error": str(e)})
                 try:
+                    synth_snap = _load_synth_snapshot(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(503, {"error": str(e)})
+                try:
+                    scan = _load_live_scan(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(503, {"error": str(e)})
+                if live_store is None:
+                    return self._json(503, {"error": "live_store ⛔ 未注入"
+                                             "（D83——live_alpha 服务端重算需要）"})
+                try:
                     pct = _recompute_percentile(snap["blind_bars"])
-                    r = official_rank(pct, body["synth_alpha"], body["live_alpha"])
+                    sa = _recompute_metrics(synth_snap["synth_bars"])["sharpe"]
+                    rows = []
+                    for s in scan["symbols"]:
+                        rows.extend(live_store.read_bars("LIVE", s,
+                                                         scan["window"][0],
+                                                         scan["window"][1]))
+                    la = _recompute_metrics([
+                        {"symbol_id": str(r["symbol_id"]), "ts": str(r["ts"]),
+                         "close": r["close"]} for r in rows])["sharpe"]
+                    r = official_rank(pct, sa, la)
                     assert_rank_purity(r)                    # G047 purity 服务面复验
                 except ValueError as e:
                     return self._json(400, {"error": str(e)})
@@ -263,7 +327,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
                                                      "source": r["official"]["source"]},
                                         "diagnostics": {k2: str(v2) for k2, v2
                                                         in r["diagnostics"].items()},
-                                        "recompute": "server-side（D72——BLIND 演示池分位）"})
+                                        "recompute": "server-side（D72——BLIND 演示池分位；"
+                                                     "D83——SYNTH/LIVE 盘等权 sharpe）"})
             return self._json(404, {"error": "not found"})
 
     return Handler
@@ -271,9 +336,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str):
 
 def make_server(*, probes_root: Path, db_path: Path, secret: str,
                 host: str = "127.0.0.1", tls_cert: str | None = None,
-                tls_key: str | None = None):
+                tls_key: str | None = None, live_store=None):
     """D67 绑定口径：⛔ 非 127.0.0.1 绑定 ⛔ 无 TLS（生产防线）——TLS 证书经参数/env 注入。"""
-    handler = make_handler(probes_root=probes_root, db_path=db_path, secret=secret)
+    handler = make_handler(probes_root=probes_root, db_path=db_path, secret=secret,
+                           live_store=live_store)
     srv = ThreadingHTTPServer((host, 0), handler)
     if tls_cert and tls_key:
         import ssl
@@ -290,12 +356,15 @@ def make_server(*, probes_root: Path, db_path: Path, secret: str,
 def main():
     sec = server_secret()                                # ⛔ env 缺失即拒起（D55）
     root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root / "packages"))           # 直跑场景 ⛔ 假设 path（B055）
+    from store import Store
+    live = Store(root / "data" / "market.duckdb")        # D83：live_alpha 数据源（只读实底）
     cert = os.environ.get("MARKETTWIN_TLS_CERT") or None
     key = os.environ.get("MARKETTWIN_TLS_KEY") or None
     srv = make_server(probes_root=root / "probes",
                       db_path=root / "data" / "api_models.db", secret=sec,
                       host=os.environ.get("MARKETTWIN_BIND", "127.0.0.1"),
-                      tls_cert=cert, tls_key=key)
+                      tls_cert=cert, tls_key=key, live_store=live)
     port = srv.server_address[1]
     scheme = "https" if (cert and key) else "http"
     print(f"markettwin-api MVP listening on {scheme}://127.0.0.1:{port}（D67——"

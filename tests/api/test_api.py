@@ -16,7 +16,7 @@ from api.server import make_server, server_secret
 SECRET = "witness-secret-D65"
 
 
-def _write_probes(root: Path):
+def _write_probes(root: Path, synth: bool = True):
     good = root / "b028-blind-snapshot"
     good.mkdir(parents=True)
     (good / "snapshot.json").write_text(json.dumps({
@@ -46,6 +46,13 @@ def _write_probes(root: Path):
         "season_id": "S2026Q4", "blind_bars": [], "reveal_schedule": []}), encoding="utf-8")
     (dirty / "audit.json").write_text(json.dumps(
         {"leak_clean": False, "hits": ["raw-symbol"]}), encoding="utf-8")
+    nested = root / "b055-nested-audit"                       # B055：嵌套 leak_scan 形态兼容
+    nested.mkdir()
+    (nested / "snapshot.json").write_text(json.dumps({
+        "season_id": "S2026Q3", "blind_bars": [], "reveal_schedule": []}), encoding="utf-8")
+    (nested / "audit.json").write_text(json.dumps(
+        {"season_id": "S2026Q3", "leak_scan": {"clean": True, "hits": []}}),
+        encoding="utf-8")
     teach = root / "b037-teaching-demo"                      # B041：teaching 端点 fixture
     teach.mkdir(parents=True)
     (teach / "audit.json").write_text(json.dumps({
@@ -60,6 +67,48 @@ def _write_probes(root: Path):
         ],
         "verdict": "ALL-SCENARIOS-MATCH",
     }), encoding="utf-8")
+    if synth:                                                  # D83：α 服务端重算注册面
+        scan = root / "b055-alpha-scan"
+        scan.mkdir()
+        (scan / "synth_snapshot.json").write_text(json.dumps({
+            "season_id": "S2026Q1",
+            "synth_bars": [
+                {"symbol_id": "SY0001", "ts": "SYNTH-0001", "close": "10.0"},
+                {"symbol_id": "SY0001", "ts": "SYNTH-0002", "close": "10.5"},
+                {"symbol_id": "SY0001", "ts": "SYNTH-0003", "close": "11.0"},
+                {"symbol_id": "SY0002", "ts": "SYNTH-0001", "close": "20.0"},
+                {"symbol_id": "SY0002", "ts": "SYNTH-0002", "close": "19.0"},
+                {"symbol_id": "SY0002", "ts": "SYNTH-0003", "close": "21.0"},
+            ],
+        }), encoding="utf-8")
+        (scan / "live_scan.json").write_text(json.dumps({
+            "season_id": "S2026Q1",
+            "window": ["2026-01-05", "2026-01-07"],
+            "symbols": ["0000001", "0000002"],
+        }), encoding="utf-8")
+
+
+def _live_store(tmp_path):
+    """D83：LIVE 盘只读数据源（tmp Store——2 syms × 3 ts ISO 日期，齐格非退化）。"""
+    import datetime as dt
+    from decimal import Decimal as D
+
+    from store import Store
+    st = Store(tmp_path / "live.duckdb")
+    px = {"0000001": [10.0, 11.0, 12.0], "0000002": [20.0, 22.0, 25.0]}
+    tss = ["2026-01-05", "2026-01-06", "2026-01-07"]
+    rows = []
+    for sym, closes in sorted(px.items()):
+        for i, ts in enumerate(tss):
+            c = closes[i]
+            rows.append(dict(board="LIVE", season_id=None, symbol_id=sym, ts=ts,
+                             open=D(str(c)), high=D(str(c)), low=D(str(c)), close=D(str(c)),
+                             volume=100, amount=None, adj_factor=D("1"), halted=False,
+                             limit_up=D("0"), limit_down=D("0"), source_id="witness",
+                             as_of=None, ingested_at=dt.datetime.now(dt.timezone.utc),
+                             freshness="DELAYED"))
+    st.upsert_bars(rows)
+    return st
 
 
 @pytest.fixture()
@@ -73,10 +122,22 @@ def srv_url2(tmp_path):
 
 
 @pytest.fixture()
+def srv_url_nosynth(tmp_path):
+    """有 BLIND 快照 ⛔ 无 SYNTH 快照（D83 404 路径——⛔ 与 srv_url 共用 tmp 隔离）。"""
+    _write_probes(tmp_path, synth=False)
+    srv = make_server(probes_root=tmp_path, db_path=tmp_path / "m3.db", secret=SECRET)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+@pytest.fixture()
 def srv_url(tmp_path):
     _write_probes(tmp_path)
+    st = _live_store(tmp_path)                                 # D83：live_alpha 数据源
     srv = make_server(probes_root=tmp_path, db_path=tmp_path / "api_models.db",
-                      secret=SECRET)
+                      secret=SECRET, live_store=st)
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
@@ -123,6 +184,12 @@ def test_snapshot_dirty_503(srv_url):
 def test_snapshot_missing_404(srv_url):
     code, _ = _get(srv_url + "/season/S2026Q2/snapshot")
     assert code == 404
+
+
+def test_snapshot_nested_leak_scan_200(srv_url):
+    # B055：audit 嵌套形态（B043 重产版 leak_scan.clean）兼容——生产实测 503 咬点暴露
+    code, obj = _get(srv_url + "/season/S2026Q3/snapshot")
+    assert code == 200 and obj["season_id"] == "S2026Q3"
 
 
 def test_snapshot_bad_format_400(srv_url):
@@ -233,25 +300,37 @@ def _expected_percentile():
     return round(min(max(below / len(bench), 0.0), 1.0), 4)
 
 
-def test_rank_recompute_200(srv_url):
-    exp = _expected_percentile()                               # 独立复算（⛔ 复制 server 实现）
-    body = {"synth_alpha": 0.12, "live_alpha": 0.05}
-    code, obj = _post(srv_url + "/season/S2026Q1/rank", body)
+def _sharpe(px):
+    """独立复算对照（⛔ import server 实现——等权组合 sharpe；D83 α 口径双实现对照）。"""
+    import numpy as np
+    cols = [px[s] for s in sorted(px)]
+    R = [[cols[j][i + 1] / cols[j][i] - 1.0 for j in range(len(cols))]
+         for i in range(len(cols[0]) - 1)]
+    r = [sum(row) / len(row) for row in R]
+    sd = float(np.std(r))
+    return round(float(np.mean(r) / sd * np.sqrt(len(r))), 6) if sd > 0 else 0.0
+
+
+def test_rank_alpha_recompute_200(srv_url):
+    exp_pct = _expected_percentile()                           # 独立复算（⛔ 复制 server 实现）
+    exp_sa = _sharpe({"SY0001": [10.0, 10.5, 11.0], "SY0002": [20.0, 19.0, 21.0]})
+    exp_la = _sharpe({"0000001": [10.0, 11.0, 12.0], "0000002": [20.0, 22.0, 25.0]})
+    code, obj = _post(srv_url + "/season/S2026Q1/rank", {})    # D83：body α 口径废止
     assert code == 200
     assert obj["official"]["source"] == "BLIND"                # G047：主分 ⛔ 非 BLIND
-    assert obj["official"]["value"] == str(exp)                # percentile = 服务端重算（D72）
-    assert obj["diagnostics"]["synth_alpha"] == "0.12"         # α ⛔ 混入 official
-    assert obj["recompute"].startswith("server-side")          # D72 口径标记
+    assert obj["official"]["value"] == str(exp_pct)            # percentile = 服务端重算（D72）
+    assert obj["diagnostics"]["synth_alpha"] == str(exp_sa)    # α = 服务端重算（D83）
+    assert obj["diagnostics"]["live_alpha"] == str(exp_la)
+    assert obj["recompute"].startswith("server-side")          # D72+D83 口径标记
 
 
-def test_rank_missing_key_400(srv_url):
-    code, obj = _post(srv_url + "/season/S2026Q1/rank", {})
-    assert code == 400 and "synth_alpha" in obj["error"]
+def test_rank_synth_missing_404(srv_url_nosynth):
+    code, obj = _post(srv_url_nosynth + "/season/S2026Q1/rank", {})
+    assert code == 404 and "SYNTH" in obj["error"]
 
 
-def test_rank_requires_secret(srv_url):
-    code, _ = _post(srv_url + "/season/S2026Q1/rank",
-                    {"synth_alpha": 0.12, "live_alpha": 0.05}, secret="")
+def test_rank_alpha_requires_secret(srv_url):
+    code, _ = _post(srv_url + "/season/S2026Q1/rank", {}, secret="")
     assert code == 401
 
 

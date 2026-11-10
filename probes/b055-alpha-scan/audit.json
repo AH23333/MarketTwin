@@ -1,0 +1,20 @@
+{
+ "season_id": "S2026Q1",
+ "synth_bars": 690,
+ "seed": "S2026Q1-alpha-scan",
+ "anchor_syms": 30,
+ "anchor_window": [
+  "2026-04-01",
+  "2026-06-30"
+ ],
+ "live_window": [
+  "2026-10-06",
+  "2026-11-09"
+ ],
+ "live_symbols": 517,
+ "live_bars": 11891,
+ "sharpe_synth_audit": -1.246501,
+ "sharpe_live_audit": -0.897368,
+ "sharpe_live_note": "ok",
+ "note": "audit 对照面——服务端 rank 运行时重算为准（D83 ⛔ 读预计算 α）"
+}
