@@ -5,8 +5,16 @@
 #   ② 成交量分布：volume=0 行 / 分位数
 #   ③ 退化行：open==close==high==low（一字板 vs 数据异常——只计数）
 #   ④ US_EQ 同款扫描（sina 源——美股无涨跌停，跳变阈值同款只统计 ⛔ 判定）
+#   ⑤ physical_limit 全库扫描（B057/D85——gate D82/D84 段位防线的存量全库面）：主板 ±10.5% +
+#      创业板/科创板 ±20.5%（deep_scan 独立定义段位表——⛔ import gate 实现同错——双实现互为
+#      对照，漂移时两侧读数不一致即暴露）；US_EQ 无涨跌停 ⛔ 检查；超限日对照 actions 表
+#      （on_action = 除权预期 / off_action = 未对照超限（数据异常候选 ⛔ 定罪——600165 已 D82
+#      翻案为真实特殊交易日的人工解释先例））
+#   ⑥ ohlc_bad 全库复验（B057/D85——gate OHLC_INCONSISTENT 的存量面）：low ≤ min(o,c) ≤
+#      max(o,c) ≤ high 自洽复验（K016 修复后预期零——读数对照 gate 修复历史）
 # ⛔ 进 pytest（管道形态）；审计 probes/b047-deep-scan/audit.json（摘要口径——⛔ 真数据进版本库）。
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -18,12 +26,26 @@ from store import Store  # noqa: E402
 DATA = ROOT / "data"
 OUT = ROOT / "probes" / "b047-deep-scan"
 JUMP_THRESHOLD = 0.21
+# D85：段位→阈值映射（与 gate ingest._LIMIT_BY_BOARD 同口径的独立实现——对照双证 ⛔ import 同错；
+# 漂移风险注记：gate 段位/阈值变更时本表必须同步现读对账）
+_DLIMITS = (
+    (re.compile(r"^(60|000|001)"), 0.105),
+    (re.compile(r"^(300|301|302|688|689)"), 0.205),
+)
+
+
+def _limit_of(sym):
+    return next((t for pat, t in _DLIMITS if pat.match(sym)), None)
 
 
 def scan_symbol(rows, actions_dates, is_us):
-    """rows = 按 ts 排序的库内行 dict；返回该 symbol 的统计增量。"""
+    """rows = 按 ts 排序的库内行 dict；返回该 symbol 的统计增量。
+    limit = 该 symbol 段位阈值（None = 段位外/US——physical_limit 面 ⛔ 检查）。"""
+    limit = None if is_us else _limit_of(str(rows[0]["symbol_id"])) if rows else None
     st = {"rows": len(rows), "jumps": 0, "jump_on_action": 0, "jump_off_action": 0,
-          "jump_samples": [], "zero_vol": 0, "flat": 0}
+          "jump_samples": [], "zero_vol": 0, "flat": 0,
+          "physical_limit": 0, "pl_on_action": 0, "pl_off_action": 0, "pl_samples": [],
+          "ohlc_bad": 0, "ohlc_samples": []}
     for prev, cur in zip(rows, rows[1:]):
         pc, cc = prev["close"], cur["close"]
         if pc and cc and float(pc) > 0:
@@ -39,17 +61,46 @@ def scan_symbol(rows, actions_dates, is_us):
                         st["jump_samples"].append(
                             {"symbol": str(cur["symbol_id"]), "ts": str(cur["ts"]),
                              "chg": round(chg, 4), "prev_close": str(pc), "close": str(cc)})
+            if limit is not None and abs(chg) > limit:
+                st["physical_limit"] += 1
+                key = (str(cur["symbol_id"]), str(cur["ts"]))
+                if key in actions_dates:
+                    st["pl_on_action"] += 1
+                else:
+                    st["pl_off_action"] += 1
+                    if len(st["pl_samples"]) < 8:
+                        st["pl_samples"].append(
+                            {"symbol": str(cur["symbol_id"]), "ts": str(cur["ts"]),
+                             "chg": round(chg, 4), "prev_close": str(pc), "close": str(cc)})
         if int(cur["volume"]) == 0:
             st["zero_vol"] += 1
         if cur["open"] == cur["high"] == cur["low"] == cur["close"]:
             st["flat"] += 1
+        o, h, l, c = (float(cur["open"]), float(cur["high"]),
+                      float(cur["low"]), float(cur["close"]))
+        if not (l <= min(o, c) and max(o, c) <= h and l <= h):
+            st["ohlc_bad"] += 1
+            if len(st["ohlc_samples"]) < 8:
+                st["ohlc_samples"].append(
+                    {"symbol": str(cur["symbol_id"]), "ts": str(cur["ts"]),
+                     "open": str(cur["open"]), "high": str(cur["high"]),
+                     "low": str(cur["low"]), "close": str(cur["close"])})
     return st
 
 
 def merge(acc, st):
-    for k in ("rows", "jumps", "jump_on_action", "jump_off_action", "zero_vol", "flat"):
+    for k in ("rows", "jumps", "jump_on_action", "jump_off_action", "zero_vol", "flat",
+              "physical_limit", "pl_on_action", "pl_off_action", "ohlc_bad"):
         acc[k] += st[k]
-    acc["jump_samples"].extend(st["jump_samples"])
+    for k in ("jump_samples", "pl_samples", "ohlc_samples"):
+        acc[k].extend(st[k])
+
+
+def _acc():
+    return {"rows": 0, "jumps": 0, "jump_on_action": 0, "jump_off_action": 0,
+            "jump_samples": [], "zero_vol": 0, "flat": 0,
+            "physical_limit": 0, "pl_on_action": 0, "pl_off_action": 0, "pl_samples": [],
+            "ohlc_bad": 0, "ohlc_samples": []}
 
 
 def main():
@@ -62,11 +113,8 @@ def main():
 
     actions_dates = {(str(r[0]), str(r[1])) for r in s.con.execute(
         "SELECT symbol_id, ts FROM corporate_actions").fetchall()}
-    acc_cn = {"rows": 0, "jumps": 0, "jump_on_action": 0, "jump_off_action": 0,
-              "jump_samples": [], "zero_vol": 0, "flat": 0}
-    acc_us = dict(acc_cn)
-    acc_us["jump_samples"] = []   # ⛔ 浅拷贝陷阱：dict() 后 jump_samples 仍共享同一 list——
-                                  #    首跑 US 段样本混入 CN 样本且 8 上限已满致丢失，重置独立
+    acc_cn = _acc()
+    acc_us = _acc()   # B057：独立构造（⛔ dict(acc_cn) 浅拷贝陷阱——三样本列共享引用）
     for sid in cn_syms:
         rows = s.read_bars("LIVE", sid, "2024-01-01", "2026-12-31")
         merge(acc_cn, scan_symbol(rows, actions_dates, is_us=False))
@@ -77,6 +125,7 @@ def main():
 
     audit = {
         "threshold": JUMP_THRESHOLD,
+        "dlimit": [[p.pattern, t] for p, t in _DLIMITS],
         "cn_a": {"symbols": len(cn_syms), **acc_cn,
                  "jump_rate": round(acc_cn["jumps"] / max(acc_cn["rows"] - len(cn_syms), 1), 6)},
         "us_eq": {"symbols": len(us_syms), **acc_us,
@@ -86,12 +135,17 @@ def main():
             "jump_off_action = 未对照跳变（数据异常候选——⛔ 定罪，只报事实）",
             "US_EQ 无涨跌停——跳变阈值同款只统计（美股财报日极端日真实可能）",
             "flat 行 = 一字板或数据异常——只计数不判定",
+            "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 "
+            "同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——"
+            "600165 已 D82 翻案真实特殊交易日人工解释先例）；US ⛔ 检查",
+            "ohlc_bad = OHLC 自洽存量复验（gate OHLC_INCONSISTENT 存量面——K016 修复后预期零）",
         ],
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "audit.json").write_text(
         json.dumps(audit, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    print(json.dumps(audit, ensure_ascii=False, indent=1)[:1200])
+    print(json.dumps({k: v for k, v in audit.items() if k != "notes"},
+                     ensure_ascii=False, indent=1, default=str)[:1600])
 
 
 if __name__ == "__main__":
