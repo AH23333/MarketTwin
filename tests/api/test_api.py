@@ -441,3 +441,64 @@ def test_loan_get_default_200(srv_url):
     assert code == 200
     assert obj["loan_principal"] == "0" and obj["interest_accrued"] == "0"
     assert obj["daily_rate"] == "0.0005" and obj["updated_at"] is None
+
+@pytest.fixture()
+def srv_db(tmp_path):
+    """D102：srv_url + db_path 暴露（强平触发态测试基建——直改 DB 构造触发态——
+    ⛔ API 无法构造亏损路径（无交易端点——positions 空态 nav = cash））。"""
+    _write_probes(tmp_path)
+    st = _live_store(tmp_path)
+    srv = make_server(probes_root=tmp_path, db_path=tmp_path / "api_models.db",
+                      secret=SECRET, live_store=st)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield {"url": f"http://127.0.0.1:{srv.server_address[1]}",
+           "db": tmp_path / "api_models.db"}
+    srv.shutdown()
+
+
+def test_account_get_default_200(srv_url):
+    """D102：GET /account 读端点（无行 = 默认初始态 cash 100 万/loan 零——D102 裁决）。"""
+    from decimal import Decimal as D
+    code, obj = _get(srv_url + "/season/S2026Q1/account")
+    assert code == 200
+    assert obj["cash"] == "1000000"                       # 默认初始态（AccountState 默认）
+    assert obj["loan_principal"] == "0"
+    assert D(obj["nav"]) == D("1000000")                  # nav 走 money() 精度（D20——尾零）
+    assert obj["positions"] == []
+
+
+def test_loan_borrow_cash_linkage_200(srv_url):
+    """D102：borrow cash 真联动（D98 cash 占位 bypass 收缩注记兑现——D102 真联动）。"""
+    from decimal import Decimal as D
+    code, obj = _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "500000"})
+    assert code == 200
+    assert obj["cash"] == str(D("1500000"))               # 100 万初始 + 50 万贷款
+    code, obj = _get(srv_url + "/season/S2026Q1/account")
+    assert obj["cash"] == str(D("1500000"))               # 持久化联动（独立读端点对照）
+    assert obj["loan_principal"] == str(D("500000"))
+
+
+def test_loan_repay_cash_linkage_200(srv_url):
+    from decimal import Decimal as D
+    _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    code, obj = _post(srv_url + "/season/S2026Q1/loan/repay", {"amount": "600"})
+    assert code == 200
+    assert obj["cash"] == str(D("1999400"))               # 200 万 - 600（cash 真扣款——D102）
+
+
+def test_loan_settle_margin_call_200(srv_db):
+    """D102：settle 强平检查接线（margin_call True——测试基建直改 DB 构造触发态——
+    ⚠ 自动强平执行留交易端点后（D102 注记）——margin_call = 警告字段）。"""
+    import sqlite3
+    from decimal import Decimal as D
+    _post(srv_db["url"] + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    con = sqlite3.connect(str(srv_db["db"]))
+    con.execute("UPDATE account_states SET cash='50000' WHERE season_id='S2026Q1'")
+    con.commit()
+    con.close()
+    code, obj = _post(srv_db["url"] + "/season/S2026Q1/settle",
+                      {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
+    assert code == 200
+    assert obj["margin_call"] is True                     # ratio ≈ 0.05 < 0.30 强平报警
+    assert D(obj["loan"]["interest_accrued"]) == D("500")   # 计息接线（D98 语义不变——money 精度）
