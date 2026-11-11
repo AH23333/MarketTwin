@@ -53,6 +53,42 @@ def _all_syms() -> list:
     return [c for c in codes if c.startswith("92")]
 
 
+def _sina_row_to_raw(code: str, r) -> RawBar:
+    """新浪日 K 行 → RawBar（英文列名映射钉——K016 适配器纪律——⛔ 位置索引；
+    volume 单位 = 股原生（sina 口径——与库内主口径（baostock 股）一致——B084 东财 hist
+    手单位事故修正后统一——B086 UPDATE 先例）；outstanding_share/turnover 列忽略）。"""
+    return RawBar(
+        symbol_id=code,
+        ts=str(r["date"]),
+        open=D(str(r["open"])), high=D(str(r["high"])),
+        low=D(str(r["low"])), close=D(str(r["close"])),
+        volume=int(r["volume"]), amount=D(str(r["amount"])),
+        adj_factor=D("1"), halted=False,
+        limit_up=False, limit_down=False,
+    )
+
+
+def _sina_all_bars(start: str, end: str) -> dict:
+    """全量清单+K 线合一探源（920000-920999 段号动态发现——G051 302 同族教训 ⛔ 硬编码——
+    非现役段号 ERR 快速返回（新浪「没有历史行情」）——现役返回日 K——清单与 K 线一次完成）。
+    sina 域 = finance.sina.com.cn（⛔ 东财 push2 限流域——B085 全量限流受阻——K013 对策
+    备源切换先例第三次：B042 baostock/B034 sina/B086 sina 接管）——source_id='sina'。"""
+    out: dict = {}
+    scanned = 0
+    for seq in range(920000, 921000):
+        code = str(seq)
+        scanned += 1
+        try:
+            df = ak.stock_zh_a_daily(symbol=f"bj{code}", start_date=start.replace("-", ""),
+                                     end_date=end.replace("-", ""), adjust="")
+            if df is not None and len(df):
+                out[code] = [_sina_row_to_raw(code, r) for _, r in df.iterrows()]
+        except Exception:
+            continue   # 非现役段号 ERR 快速返回——枚举发现式语义（扫描数落账——⛔ 静默丢真错误——cnt 对账）
+    print(f"[sina] scanned={scanned} active={len(out)}", flush=True)
+    return out
+
+
 def _row_to_raw(code: str, r) -> RawBar:
     """东财 hist 行 → RawBar（中文列映射钉——⛔ 位置索引——K016 适配器纪律）。"""
     return RawBar(
@@ -143,6 +179,84 @@ def run(start=None, end=None, out_name="b084-bjb-expand", scope="pilot") -> dict
           f"upserted={agg['upserted']} err={agg['errors']}", flush=True)
 
     # ④ 收口读数
+    inlib = store.con.execute(
+        "SELECT COUNT(DISTINCT symbol_id) FROM bars WHERE board='LIVE'").fetchone()[0]
+    rep["live_distinct_after"] = inlib
+    rep["store_bars_total"] = store.con.execute("SELECT count(*) FROM bars").fetchone()[0]
+    per_sym = store.con.execute(
+        "SELECT symbol_id, COUNT(*) FROM bars WHERE board='LIVE' AND symbol_id IN (%s)"
+        " GROUP BY symbol_id ORDER BY symbol_id" % ",".join("'%s'" % c for c in syms)
+    ).fetchall() if syms else []
+    rep["new_syms_bars"] = {str(r[0]): r[1] for r in per_sym}
+    rep["elapsed_s"] = round((dt.datetime.now(dt.timezone.utc) - t0).total_seconds(), 1)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "report.json").write_text(
+        json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print(f"[done] LIVE distinct={inlib} bars_total={rep['store_bars_total']} "
+          f"elapsed={rep['elapsed_s']}s", flush=True)
+    store.close()
+    return rep
+
+
+def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
+    """B086 全量扩容·sina 模式（D121——东财 push2 限流对策——备源切换 K013 对策先例第三次
+    （B042 baostock/B034 sina/B086 sina 接管）——volume 股单位原生（B086 UPDATE 先例统一）——
+    self-contained（⛔ 与 run() 并行共存——B067 形态——CLI ⛔ 复杂化——python -c 调用）。"""
+    out_dir = ROOT / "probes" / out_name
+    store = Store(DATA / "market.duckdb")
+    t0 = dt.datetime.now(dt.timezone.utc)
+    rep: dict = {"started_iso": t0.isoformat(), "totals": {}, "source": "sina"}
+    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    w0 = start or CN_START
+    w1 = end or yesterday
+    rep["window"] = [w0, w1]
+    print(f"[1] window: [{w0},{w1}]", flush=True)
+
+    all_bars = _sina_all_bars(w0, w1)
+    have_sina = {str(r[0]) for r in store.con.execute(
+        "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE' AND source_id='sina'").fetchall()}
+    syms = [c for c in sorted(all_bars.keys()) if c not in have_sina]   # 续跑差集（B086 部分入库 177——剩余 ~180 续拉——⛔ 已入库重拉浪费）
+    rep["active_n"] = len(syms)
+    rep["active_syms"] = syms
+    print(f"[2] sina 现役发现: {len(syms)} 只", flush=True)
+
+    agg = {"fetched": 0, "gate_rejected": 0, "gate_suspect": 0, "upserted": 0,
+           "errors": 0, "per_sym_fetched": {}}
+    ing = dt.datetime.now(dt.timezone.utc)
+    for code in syms:
+        try:
+            raws = all_bars[code]
+            agg["per_sym_fetched"][code] = len(raws)
+            agg["fetched"] += len(raws)
+            if not raws:
+                rep.setdefault("empty_syms", []).append(code)
+                continue
+            rg = gate_bars(raws)
+            agg["gate_rejected"] += len(rg.rejected)
+            agg["gate_suspect"] += len(rg.suspect)
+            if rg.suspect:
+                rep.setdefault("suspect_detail", []).extend(
+                    [f"{s}@{c}" for s, c in rg.suspect][:5])
+            agg["upserted"] += store.upsert_bars([
+                dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
+                     open=x.open, high=x.high, low=x.low, close=x.close,
+                     volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
+                     halted=x.halted, limit_up=x.limit_up, limit_down=x.limit_down,
+                     source_id="sina", as_of=None, ingested_at=ing,
+                     freshness="DELAYED") for x in rg.accepted])
+        except Exception as e:
+            agg["errors"] += 1
+            rep.setdefault("errors_detail", []).append(f"{code}: {str(e)[:150]}")
+        time.sleep(0.3)   # sina 轻间隔（新浪较宽松——B054 先例——⛔ 零间隔 brute）
+    rate = agg["gate_suspect"] / max(agg["fetched"], 1)
+    agg["suspect_rate"] = round(rate, 6)
+    if rate > 0.01:
+        agg["suspect_rate_alarm"] = True   # K016 对策：真水首跑 suspect 率 >1% 事故级处置
+    rep["totals"] = agg
+    print(f"[3] fetched={agg['fetched']} rejected={agg['gate_rejected']} "
+          f"suspect={agg['gate_suspect']}（rate={agg['suspect_rate']}） "
+          f"upserted={agg['upserted']} err={agg['errors']}", flush=True)
+
     inlib = store.con.execute(
         "SELECT COUNT(DISTINCT symbol_id) FROM bars WHERE board='LIVE'").fetchone()[0]
     rep["live_distinct_after"] = inlib
