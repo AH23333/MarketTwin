@@ -194,6 +194,7 @@ async function postJson(apiPath: string, body: Record<string, string>,
 
 function renderLoan(state: LoanState): void {
   const holder = document.getElementById('loan') as HTMLDivElement;
+  holder.innerHTML = '';    // D107：叠层瑕疵处置（B072 append 形态——loadLoan 刷新叠层——renderTrade 清空渲染对照先立）
   const principal = Number(state.loan_principal);
   const pct = Math.min(Math.round(principal / BORROW_LIMIT_FRONTEND * 100), 100);
 
