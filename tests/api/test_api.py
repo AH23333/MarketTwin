@@ -88,8 +88,10 @@ def _write_probes(root: Path, synth: bool = True):
         }), encoding="utf-8")
 
 
-def _live_store(tmp_path):
-    """D83：LIVE 盘只读数据源（tmp Store——2 syms × 3 ts ISO 日期，齐格非退化）。"""
+def _live_store(tmp_path, extended: bool = False):
+    """D83：LIVE 盘只读数据源（tmp Store——2 syms × 3 ts ISO 日期，齐格非退化）。
+    D104：extended=True 时 0000001 追加 01-08 bar（@13.0——挂单 advance 成交链
+    推进目标——rank 用例走默认 False 零影响）。"""
     import datetime as dt
     from decimal import Decimal as D
 
@@ -107,6 +109,14 @@ def _live_store(tmp_path):
                              limit_up=D("0"), limit_down=D("0"), source_id="witness",
                              as_of=None, ingested_at=dt.datetime.now(dt.timezone.utc),
                              freshness="DELAYED"))
+    if extended:
+        rows.append(dict(board="LIVE", season_id=None, symbol_id="0000001",
+                         ts="2026-01-08",
+                         open=D("13.0"), high=D("13.0"), low=D("13.0"), close=D("13.0"),
+                         volume=10000, amount=None, adj_factor=D("1"), halted=False,
+                         limit_up=D("0"), limit_down=D("0"), source_id="witness",
+                         as_of=None, ingested_at=dt.datetime.now(dt.timezone.utc),
+                         freshness="DELAYED"))
     st.upsert_bars(rows)
     return st
 
@@ -457,6 +467,38 @@ def srv_db(tmp_path):
     srv.shutdown()
 
 
+@pytest.fixture()
+def srv_ext(tmp_path):
+    """D104：extended store（0000001 追加 01-08 bar @13.0——挂单 advance 成交链
+    推进目标）+ db_path 暴露——⛔ rank 用例走默认 fixture 零影响。"""
+    _write_probes(tmp_path)
+    st = _live_store(tmp_path, extended=True)
+    srv = make_server(probes_root=tmp_path, db_path=tmp_path / "api_models.db",
+                      secret=SECRET, live_store=st)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield {"url": f"http://127.0.0.1:{srv.server_address[1]}",
+           "db": tmp_path / "api_models.db"}
+    srv.shutdown()
+
+
+@pytest.fixture()
+def srv_liq(tmp_path):
+    """D104：强平 auto_repay=False 配置注入（liq_config_path tmp——⛔ 全局副作用——
+    D101 config_path 先例——用户拍板「做成开关」的关闭态证人）。"""
+    _write_probes(tmp_path)
+    st = _live_store(tmp_path)
+    cfg = tmp_path / "liq.json"
+    cfg.write_text(json.dumps({"auto_repay": False}), encoding="utf-8")
+    srv = make_server(probes_root=tmp_path, db_path=tmp_path / "api_models.db",
+                      secret=SECRET, live_store=st, liq_config_path=cfg)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    yield {"url": f"http://127.0.0.1:{srv.server_address[1]}",
+           "db": tmp_path / "api_models.db"}
+    srv.shutdown()
+
+
 def test_account_get_default_200(srv_url):
     """D102：GET /account 读端点（无行 = 默认初始态 cash 100 万/loan 零——D102 裁决）。"""
     from decimal import Decimal as D
@@ -591,3 +633,135 @@ def test_trade_secret_401(srv_url):
                     {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"},
                     secret="")
     assert code == 401                                    # 写端点 secret 防线（loan 分支同款）
+
+# ---------- D104：交易端点二期（B076——限价/挂单 pending_orders + 完整强平自动变现） ----------
+
+
+def test_trade_limit_gtc_pending_200(srv_url):
+    """D104：LIMIT GTC 买单未触发（01-06 low 11 > 10.50）→ 挂单持久化（pending 响应可见）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                       "type": "LIMIT", "tif": "GTC", "limit_price": "10.50"})
+    assert code == 200 and obj["fills"] == []
+    assert obj["pending"][0]["type"] == "LIMIT"
+    assert obj["pending"][0]["limit_price"] == "10.50"
+    assert obj["pending"][0]["tif"] == "GTC"
+    assert obj["cash"] == "1000000"                       # 未成交现金不动
+
+
+def test_trade_pending_persist_account(srv_url):
+    """D104：挂单跨请求持久化（trade 挂 → 独立 GET /account 对照读——pending_orders 字段）。"""
+    _post(srv_url + "/season/S2026Q1/trade/buy",
+          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+           "type": "LIMIT", "tif": "GTC", "limit_price": "10.50"})
+    code, obj = _get(srv_url + "/season/S2026Q1/account")
+    assert code == 200
+    assert obj["pending_orders"][0]["type"] == "LIMIT"
+    assert obj["pending_orders"][0]["qty"] == 100
+
+
+def test_trade_stop_advance_fill_200(srv_url):
+    """D104：STOP 买单挂单 → advance 推进触发成交（01-07 high 12 ≥ stop 11.5 →
+    max(open 12, sp 11.5) = 12.00——kernel _trigger_price 语义——默认 3 bar 链）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                       "type": "STOP", "tif": "GTC", "stop_price": "11.50"})
+    assert code == 200 and obj["fills"] == []             # 01-06 high 11 < 11.5 未触发
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/advance",
+                      {"trade_date": "2026-01-07"})
+    assert code == 200
+    assert obj["fills"][0]["price"] == "12.00"
+    assert obj["fills"][0]["qty"] == 100
+    assert obj["pending"] == []                           # 成交后挂单清
+
+
+def test_trade_limit_advance_fill_200(srv_ext):
+    """D104：SELL GTC 限价挂单 → advance 推进成交（01-08 high 13 > 12.5 → 以 lp 12.50
+    成交——extended fixture 第 4 根 bar——GTC 完整链路）。"""
+    _post(srv_ext["url"] + "/season/S2026Q1/trade/buy",
+          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+    code, obj = _post(srv_ext["url"] + "/season/S2026Q1/trade/sell",
+                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-06",
+                       "type": "LIMIT", "tif": "GTC", "limit_price": "12.50"})
+    assert code == 200 and obj["fills"] == []             # 01-07 high 12 < 12.5 未触发
+    assert obj["pending"][0]["side"] == "SELL"
+    code, obj = _post(srv_ext["url"] + "/season/S2026Q1/trade/advance",
+                      {"trade_date": "2026-01-08"})
+    assert code == 200
+    assert obj["fills"][0]["price"] == "12.50"            # SELL 触发 → 以限价成交（G019）
+    assert obj["positions"][0]["qty"] == 0
+
+
+def test_trade_advance_no_pending_200(srv_url):
+    """D104：无挂单 advance = 空推进（幂等——无请求语义下挂单面为空）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/advance",
+                      {"trade_date": "2026-01-06"})
+    assert code == 200 and obj["fills"] == [] and obj["pending"] == []
+
+
+def test_trade_bad_type_400(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                       "type": "FOO"})
+    assert code == 400 and "type" in obj["error"]
+
+
+def test_trade_limit_missing_price_400(srv_url):
+    """D104：LIMIT ⛔ 缺 limit_price（type 语义必填——⛔ 静默 0 价）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                       "type": "LIMIT"})
+    assert code == 400 and "limit_price" in obj["error"]
+
+
+def test_settle_liquidation_200(srv_db):
+    """D104：完整强平自动变现（D102 注记兑现——直改 DB 构造触发态——B074 先例）：
+    执行价 = live_store 最新 bar close（用户拍板）+ auto_repay 缺省 True（卖券还款专项）。"""
+    import sqlite3
+    from decimal import Decimal as D
+    _post(srv_db["url"] + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    con = sqlite3.connect(str(srv_db["db"]))
+    con.execute("UPDATE account_states SET cash=?, positions=?, loan_principal=?"
+                " WHERE season_id='S2026Q1'",
+                ("40000", json.dumps([{"symbol_id": "0000001", "qty": 100,
+                                       "avail_qty": 100, "bought_today": 0,
+                                       "cost_basis": "10.00"}]), "150000"))
+    con.commit()
+    con.close()
+    code, obj = _post(srv_db["url"] + "/season/S2026Q1/settle",
+                      {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
+    assert code == 200
+    liq = obj["liquidation"]
+    assert liq["triggered"] is True                       # ratio ≈ 0.273 < 0.30
+    assert liq["sold"][0]["price"] == "12.00"             # 01-07 最新 close（用户拍板口径）
+    assert liq["sold"][0]["costs_total"] == "5.61"        # 佣金 5 + 印花 0.60 + 过户 0.01
+    assert liq["auto_repay"] is True                      # 缺省（无 config 文件）
+    assert liq["repaid"]["amount"] == "1194.39"           # 1200 − 5.61（卖券还款专项）
+    assert D(obj["loan"]["loan_principal"]) == D("148880.61")   # 150000 − (1194.39 − 75 利息)
+    assert D(obj["loan"]["interest_accrued"]) == D("0")   # 利息优先已清（D20 尾零——B074 断言精度先例）
+    assert liq["ratio_after"] is not None
+    assert obj["margin_call"] is True                     # ratio ≈ 0.269 仍触发——如实暴露
+
+
+def test_settle_liquidation_no_repay_200(srv_liq):
+    """D104：auto_repay=False（用户拍板「做成开关」——config 注入关闭态）——只变现负债不动。"""
+    import sqlite3
+    from decimal import Decimal as D
+    _post(srv_liq["url"] + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    con = sqlite3.connect(str(srv_liq["db"]))
+    con.execute("UPDATE account_states SET cash=?, positions=?, loan_principal=?"
+                " WHERE season_id='S2026Q1'",
+                ("40000", json.dumps([{"symbol_id": "0000001", "qty": 100,
+                                       "avail_qty": 100, "bought_today": 0,
+                                       "cost_basis": "10.00"}]), "150000"))
+    con.commit()
+    con.close()
+    code, obj = _post(srv_liq["url"] + "/season/S2026Q1/settle",
+                      {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
+    assert code == 200
+    liq = obj["liquidation"]
+    assert liq["triggered"] is True and liq["auto_repay"] is False
+    assert liq["repaid"] is None                          # 只变现负债不动
+    assert liq["sold"][0]["price"] == "12.00"
+    assert D(obj["loan"]["loan_principal"]) == D("150000")   # ⛔ 未自动还贷
+    assert D(obj["loan"]["interest_accrued"]) == D("75")     # 计息照常（150000 × 0.0005）

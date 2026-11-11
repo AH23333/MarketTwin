@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS account_states (
   loan_principal TEXT NOT NULL, loan_interest_accrued TEXT NOT NULL,
   last_trade_date TEXT NOT NULL DEFAULT '',
   last_price TEXT NOT NULL DEFAULT '',
+  pending_orders TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 """
@@ -43,12 +44,16 @@ def _load_account(con: sqlite3.Connection, sid: str):
     """D102：账户状态加载（account_states 表——无行 = 默认初始态 cash 100 万/loan 零——
     D102 裁决）。positions = JSON 序列化反解（Decimal→str D39 精度语义）。
     D103 扩列：last_trade_date（T+1 解锁锚——⛔ 不持久化则跨请求 bought_today 过早
-    解锁——T+1 语义破坏）+ last_price（JSON dict——nav/强平比例估值——成本估兜底收窄）。"""
+    解锁——T+1 语义破坏）+ last_price（JSON dict——nav/强平比例估值——成本估兜底收窄）。
+    D104 扩列：pending_orders（GTC 挂单持久化——OrderIntent JSON 反解——⛔ 不持久化则
+    挂单跨请求丢失——advance 推进前提）。"""
     from decimal import Decimal as _D
-    from kernel.types import AccountState, Position
+    from kernel.types import (AccountState, OrderIntent, OrderType, Position,
+                              Side, Tif)
     row = con.execute("SELECT account_id, cash, positions, loan_principal,"
-                      " loan_interest_accrued, last_trade_date, last_price"
-                      " FROM account_states WHERE season_id=?", (sid,)).fetchone()
+                      " loan_interest_accrued, last_trade_date, last_price,"
+                      " pending_orders FROM account_states WHERE season_id=?",
+                      (sid,)).fetchone()
     if row is None:
         return AccountState(account_id="acct-" + sid, season_id=sid)   # 默认初始态
     positions = tuple(Position(symbol_id=p["symbol_id"], qty=int(p["qty"]),
@@ -58,17 +63,24 @@ def _load_account(con: sqlite3.Connection, sid: str):
                       for p in json.loads(row[2]))
     last_price = tuple((k, _D(v)) for k, v in json.loads(row[6]).items()) \
         if row[6] else ()
+    pending = tuple(OrderIntent(
+        order_id=o["order_id"], symbol_id=o["symbol_id"], side=Side(o["side"]),
+        type=OrderType(o["type"]), qty=int(o["qty"]), tif=Tif(o["tif"]),
+        limit_price=_D(o["limit_price"]) if o.get("limit_price") else None,
+        stop_price=_D(o["stop_price"]) if o.get("stop_price") else None,
+        strategy_id=o.get("strategy_id", ""))
+        for o in json.loads(row[7])) if row[7] else ()
     return AccountState(account_id=row[0], season_id=sid, cash=_D(row[1]),
                         positions=positions, loan_principal=_D(row[3]),
                         loan_interest_accrued=_D(row[4]),
                         last_trade_date=row[5] or "",
-                        last_price=last_price)
+                        last_price=last_price, pending_orders=pending)
 
 
 def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
     """D102：账户状态保存（Decimal→str D39 精度语义 + positions JSON 序列化——
     B041/B070 教训：写后回读由调用方负责）。D103：显式列名（⛔ 占位符对齐漂移）
-    + last_trade_date/last_price 扩列写回。"""
+    + last_trade_date/last_price 扩列写回。D104：pending_orders 序列化写回。"""
     import datetime as _dt
     positions_json = json.dumps(
         [{"symbol_id": p.symbol_id, "qty": p.qty, "avail_qty": p.avail_qty,
@@ -76,19 +88,28 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
          for p in st.positions], sort_keys=True)
     last_price_json = json.dumps({s: str(v) for s, v in st.last_price},
                                  sort_keys=True) if st.last_price else ""
+    pending_json = json.dumps(
+        [{"order_id": o.order_id, "symbol_id": o.symbol_id, "side": o.side.value,
+          "type": o.type.value, "qty": o.qty, "tif": o.tif.value,
+          "limit_price": str(o.limit_price) if o.limit_price is not None else None,
+          "stop_price": str(o.stop_price) if o.stop_price is not None else None,
+          "strategy_id": o.strategy_id} for o in st.pending_orders],
+        sort_keys=True) if st.pending_orders else ""
     con.execute("INSERT OR REPLACE INTO account_states"
                 " (season_id, account_id, cash, positions, loan_principal,"
-                "  loan_interest_accrued, last_trade_date, last_price, updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?)",
+                "  loan_interest_accrued, last_trade_date, last_price,"
+                "  pending_orders, updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (sid, st.account_id, str(st.cash), positions_json,
                  str(st.loan_principal), str(st.loan_interest_accrued),
-                 st.last_trade_date, last_price_json,
+                 st.last_trade_date, last_price_json, pending_json,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
 
 
 def _ensure_schema(con: sqlite3.Connection) -> None:
     """建表 + 幂等迁移（D103：account_states 加 last_trade_date/last_price——
-    CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——PRAGMA table_info 检查 + ALTER）。"""
+    D104：加 pending_orders——CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——
+    PRAGMA table_info 检查 + ALTER）。"""
     con.executescript(_DDL)
     cols = [r[1] for r in con.execute("PRAGMA table_info(account_states)").fetchall()]
     if cols and "last_trade_date" not in cols:
@@ -97,6 +118,40 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "last_price" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " last_price TEXT NOT NULL DEFAULT ''")
+    if cols and "pending_orders" not in cols:
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " pending_orders TEXT NOT NULL DEFAULT ''")
+
+
+DEFAULT_LIQ_CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / \
+    "liquidation_config.json"
+
+
+def _read_liq_config(path) -> bool:
+    """D104：强平自动还贷开关（用户拍板「做成开关」——data/liquidation_config.json
+    {"auto_repay": bool}——gitignored 用户设置——真配置 ⛔ 进版本库）。文件不存在 ⇒
+    True 缺省（两融卖券还款专项语义——变现回款全额还贷 ⛔ 吞原有 cash——D104 裁决
+    注记可翻案）；解析失败/形态非 bool ⇒ raise（⛔ 静默照收——K016/D101 先例）。"""
+    p = Path(path)
+    if not p.exists():
+        return True
+    try:
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        raise ValueError(f"liquidation_config ⛔ 解析失败（{e}）")
+    v = cfg.get("auto_repay")
+    if not isinstance(v, bool):
+        raise ValueError("liquidation_config ⛔ auto_repay 非 bool")
+    return v
+
+
+def _pending_view(st) -> list:
+    """D104：挂单 JSON 视图（trade/advance/account 响应共用——⛔ 三处漂移）。"""
+    return [{"order_id": o.order_id, "symbol_id": o.symbol_id, "side": o.side.value,
+             "type": o.type.value, "qty": o.qty, "tif": o.tif.value,
+             "limit_price": str(o.limit_price) if o.limit_price is not None else None,
+             "stop_price": str(o.stop_price) if o.stop_price is not None else None}
+            for o in st.pending_orders]
 
 
 def server_secret() -> str:
@@ -222,10 +277,13 @@ def _recompute_percentile(blind_bars):
     return _D(str(round(min(max(pct, 0.0), 1.0), 4)))
 
 
-def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=None):
+def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=None,
+                 liq_config_path=None):
     """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。
     live_store = LIVE 盘只读 Store（D83——rank 端点 live_alpha 服务端重算数据源；
-    None ⇒ rank 503——生产 main() 注入 market.duckdb，⛔ rank 走无 live_store 实例）。"""
+    None ⇒ rank 503——生产 main() 注入 market.duckdb，⛔ rank 走无 live_store 实例）。
+    liq_config_path = 强平自动还贷开关配置（D104——None ⇒ DEFAULT_LIQ_CONFIG_PATH——
+    证人 tmp 注入 ⛔ 全局副作用——D101 config_path 先例）。"""
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):        # ⛔ secret 进日志（MVP 静默访问日志）
@@ -294,6 +352,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                       for p in st.positions],
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
+                        "pending_orders": _pending_view(st),
                         "nav": str(st.nav())})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "loan":
                     # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；
@@ -448,7 +507,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": f"⛔ 信号日 {sig_day} 无次日 bar"
                                              f"（{symbol_id} 无行情或已至最新——D103）"})
                 from kernel.matching import step as kernel_step
-                from kernel.types import Bar, OrderIntent, OrderType, Side
+                from kernel.types import Bar, OrderIntent, OrderType, Side, Tif
                 from profiles.cn_a import cn_a_profile
                 r0 = rows[0]
                 bar = Bar(symbol_id=symbol_id, ts=str(r0["ts"]),
@@ -460,9 +519,31 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 action = parts[3]
                 oid = str(body.get("order_id") or
                           f"{sid}:{action}:{symbol_id}:{body['trade_date']}:{qty}")
+                otype_s = str(body.get("type", "MARKET")).upper()
+                tif_s = str(body.get("tif", "DAY")).upper()
+                if otype_s not in ("MARKET", "LIMIT", "STOP", "STOP_LIMIT"):
+                    return self._json(400, {"error": f"type ⛔ {otype_s}"
+                                             "（MARKET/LIMIT/STOP/STOP_LIMIT——D104）"})
+                if tif_s not in ("DAY", "GTC"):
+                    return self._json(400, {"error": f"tif ⛔ {tif_s}"
+                                             "（DAY/GTC——IOC/FOK 留注记——D104）"})
+                limit_price = stop_price = None
+                try:
+                    if otype_s in ("LIMIT", "STOP_LIMIT"):
+                        limit_price = _D(str(body.get("limit_price", "")))
+                        if limit_price <= 0:
+                            raise ValueError
+                    if otype_s in ("STOP", "STOP_LIMIT"):
+                        stop_price = _D(str(body.get("stop_price", "")))
+                        if stop_price <= 0:
+                            raise ValueError
+                except (ValueError, ArithmeticError):
+                    return self._json(400, {"error": "limit_price/stop_price ⛔ 缺失或非正数"
+                                             "（type 语义必填——D104）"})
                 intent = OrderIntent(order_id=oid, symbol_id=symbol_id,
                                      side=Side.BUY if action == "buy" else Side.SELL,
-                                     type=OrderType.MARKET, qty=qty)
+                                     type=OrderType(otype_s), qty=qty, tif=Tif(tif_s),
+                                     limit_price=limit_price, stop_price=stop_price)
                 segment = "star" if symbol_id.startswith("688") else "main"
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
@@ -481,11 +562,85 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
                                  "attempted_qty": rj.attempted_qty}
                                 for rj in res.rejects],
+                    "pending": _pending_view(res.new_state),
                     "cash": str(res.new_state.cash), "nav": str(res.nav),
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
                                   for p in res.new_state.positions]})
+            if len(parts) == 4 and parts[0] == "season" and parts[2] == "trade" \
+                    and parts[3] == "advance":
+                # D104 二期：时间推进端点（挂单成交机制——请求驱动：用户声明推进到
+                # trade_date——对每个挂单 symbol 读该日 bar 逐 symbol 调 kernel.step
+                #（orders 空——只处理 pending）——⛔ 后台自动推进（无请求不推进——
+                # I4 服务端权威 + 确定性 I2：symbol 字典序）；GTC 挂单在 bar 上依
+                # _trigger_price 触发；无该日 bar（停牌/无数据）⇒ 挂单保留。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "trade_date" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 trade_date"})
+                if live_store is None:
+                    return self._json(503, {"error": "live_store ⛔ 未注入"
+                                             "（D104——推进 bar 现读需要）"})
+                import datetime as _dt
+                from decimal import Decimal as _D
+                try:
+                    adv_day = _dt.datetime.strptime(str(body["trade_date"]),
+                                                    "%Y-%m-%d").date()
+                except ValueError:
+                    return self._json(400, {"error": "trade_date ⛔ 格式（YYYY-MM-DD）"})
+                from kernel.matching import step as kernel_step
+                from kernel.types import Bar
+                from profiles.cn_a import cn_a_profile
+                prof = cn_a_profile()
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                st = _load_account(con, sid)
+                fills_all: list = []
+                rejects_all: list = []
+                for sym in sorted({o.symbol_id for o in st.pending_orders}):
+                    rows = live_store.read_bars("LIVE", sym, adv_day.isoformat(),
+                                                adv_day.isoformat())
+                    if not rows:
+                        continue                       # 无该日 bar ⇒ 挂单保留（如实）
+                    r0 = rows[0]
+                    bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
+                              open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                              low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                              volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                              limit_up=bool(r0["limit_up"]),
+                              limit_down=bool(r0["limit_down"]))
+                    segment = "star" if sym.startswith("688") else "main"
+                    res = kernel_step(st, bar, (), prof, segment)
+                    st = res.new_state
+                    fills_all.extend({"order_id": f.order_id, "qty": f.qty,
+                                      "price": str(f.price),
+                                      "costs_total": str(f.costs.total),
+                                      "symbol_id": sym} for f in res.fills)
+                    rejects_all.extend({"order_id": rj.order_id,
+                                        "reason": rj.reason.value,
+                                        "attempted_qty": rj.attempted_qty}
+                                       for rj in res.rejects)
+                _save_account(con, sid, st)
+                con.commit()
+                con.close()
+                return self._json(200, {
+                    "season_id": sid, "action": "advance",
+                    "trade_date": str(body["trade_date"]),
+                    "fills": fills_all, "rejects": rejects_all,
+                    "pending": _pending_view(st),
+                    "cash": str(st.cash), "nav": str(st.nav()),
+                    "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                   "avail_qty": p.avail_qty,
+                                   "cost_basis": str(p.cost_basis)}
+                                  for p in st.positions]})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
@@ -514,16 +669,68 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 #      字段 ⛔ 自动强平执行）。
                 loan_note = None
                 margin_call = None
+                liquidation = None
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)               # D102：账户状态真加载
                 if st.loan_principal + st.loan_interest_accrued > 0:
-                    from kernel.loan import accrue_interest, check_margin_call
+                    from kernel.loan import (accrue_interest, apply_repay,
+                                             check_margin_call, margin_ratio)
                     st2 = accrue_interest(st)              # 默认 DAILY_RATE（D97 签名）
-                    _save_account(con, sid, st2)
-                    loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
-                                 "loan_principal": str(st2.loan_principal)}
+
                     margin_call = check_margin_call(st2)   # D98 收缩注记兑现——检查接线
+                    if margin_call and live_store is not None:
+                        # D104 二期：完整强平自动变现（D102 注记兑现——用户拍板：执行价 =
+                        # live_store 现读最新 bar close；强平 = 账户清算行为非市场撮合——
+                        # ⛔ 不走 kernel.step 常规交易路径（费用仍复用 compute_costs——G010）
+                        # ；auto_repay 开关（用户拍板「做成开关」——变现回款专项还贷——
+                        # ⛔ 吞原有 cash）；强平同时撤销全部挂单（清算语义）；
+                        # ratio_after 可能仍 < 0.30（深度穿仓态如实暴露 ⛔ 掩盖）。
+                        from dataclasses import replace as _replace
+                        from decimal import Decimal as _D
+                        from kernel.fees import compute_costs
+                        from kernel.types import Side, money
+                        from profiles.cn_a import cn_a_profile
+                        st3 = _replace(st2, pending_orders=())   # 强平撤销全部挂单
+                        sold = []
+                        proceeds = _D("0")
+                        for p in sorted(st3.positions, key=lambda x: x.symbol_id):
+                            if p.qty <= 0:
+                                continue
+                            rows = live_store.read_bars("LIVE", p.symbol_id,
+                                                        "1900-01-01", "2999-12-31")
+                            if not rows:
+                                continue                   # 无行情 ⇒ 如实跳过（⛔ 假装卖出）
+                            px = money(_D(str(rows[-1]["close"])))   # 最新 bar close（用户拍板——money D20 精度语义 ⛔ 裸 Decimal str "12.0000"）
+                            notional = money(px * _D(p.qty))
+                            costs = compute_costs(notional, p.qty, Side.SELL,
+                                                  cn_a_profile())
+                            proceeds += notional - costs.total
+                            st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0))
+                            sold.append({"symbol_id": p.symbol_id, "qty": p.qty,
+                                         "price": str(px),
+                                         "costs_total": str(costs.total)})
+                        st3 = _replace(st3, cash=st3.cash + proceeds)
+                        auto_repay = _read_liq_config(
+                            liq_config_path or DEFAULT_LIQ_CONFIG_PATH)
+                        repaid = None
+                        if auto_repay and sold:
+                            pre = st3.cash
+                            st3 = apply_repay(st3, proceeds)   # 卖券还款专项（利息优先——D97）
+                            repaid = {"amount": str(pre - st3.cash)}
+                        _save_account(con, sid, st3)
+                        margin_call = check_margin_call(st3)   # 强平后重算（如实）
+                        ratio_after = margin_ratio(st3)
+                        liquidation = {"triggered": True, "sold": sold,
+                                       "auto_repay": auto_repay, "repaid": repaid,
+                                       "ratio_after": str(ratio_after)
+                                       if ratio_after is not None else None}
+                        loan_note = {"interest_accrued": str(st3.loan_interest_accrued),
+                                     "loan_principal": str(st3.loan_principal)}
+                    else:
+                        _save_account(con, sid, st2)
+                        loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
+                                     "loan_principal": str(st2.loan_principal)}
                 con.commit()
                 con.close()
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
@@ -531,6 +738,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "diverged": r["diverged"],
                                         "loan": loan_note,
                                         "margin_call": margin_call,
+                                        "liquidation": liquidation,
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
                 # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；
@@ -588,10 +796,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
 
 def make_server(*, probes_root: Path, db_path: Path, secret: str,
                 host: str = "127.0.0.1", tls_cert: str | None = None,
-                tls_key: str | None = None, live_store=None):
-    """D67 绑定口径：⛔ 非 127.0.0.1 绑定 ⛔ 无 TLS（生产防线）——TLS 证书经参数/env 注入。"""
+                tls_key: str | None = None, live_store=None, liq_config_path=None):
+    """D67 绑定口径：⛔ 非 127.0.0.1 绑定 ⛔ 无 TLS（生产防线）——TLS 证书经参数/env 注入。
+    liq_config_path 透传 make_handler（D104——强平 auto_repay 开关配置）。"""
     handler = make_handler(probes_root=probes_root, db_path=db_path, secret=secret,
-                           live_store=live_store)
+                           live_store=live_store, liq_config_path=liq_config_path)
     srv = ThreadingHTTPServer((host, 0), handler)
     if tls_cert and tls_key:
         import ssl
