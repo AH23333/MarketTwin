@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS account_states (
   account_id TEXT NOT NULL, cash TEXT NOT NULL,
   positions TEXT NOT NULL,
   loan_principal TEXT NOT NULL, loan_interest_accrued TEXT NOT NULL,
+  last_trade_date TEXT NOT NULL DEFAULT '',
+  last_price TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 """
@@ -39,12 +41,14 @@ CREATE TABLE IF NOT EXISTS account_states (
 
 def _load_account(con: sqlite3.Connection, sid: str):
     """D102：账户状态加载（account_states 表——无行 = 默认初始态 cash 100 万/loan 零——
-    D102 裁决）。positions = JSON 序列化反解（Decimal→str D39 精度语义）。"""
+    D102 裁决）。positions = JSON 序列化反解（Decimal→str D39 精度语义）。
+    D103 扩列：last_trade_date（T+1 解锁锚——⛔ 不持久化则跨请求 bought_today 过早
+    解锁——T+1 语义破坏）+ last_price（JSON dict——nav/强平比例估值——成本估兜底收窄）。"""
     from decimal import Decimal as _D
     from kernel.types import AccountState, Position
     row = con.execute("SELECT account_id, cash, positions, loan_principal,"
-                      " loan_interest_accrued FROM account_states"
-                      " WHERE season_id=?", (sid,)).fetchone()
+                      " loan_interest_accrued, last_trade_date, last_price"
+                      " FROM account_states WHERE season_id=?", (sid,)).fetchone()
     if row is None:
         return AccountState(account_id="acct-" + sid, season_id=sid)   # 默认初始态
     positions = tuple(Position(symbol_id=p["symbol_id"], qty=int(p["qty"]),
@@ -52,23 +56,47 @@ def _load_account(con: sqlite3.Connection, sid: str):
                                bought_today=int(p["bought_today"]),
                                cost_basis=_D(p["cost_basis"]))
                       for p in json.loads(row[2]))
+    last_price = tuple((k, _D(v)) for k, v in json.loads(row[6]).items()) \
+        if row[6] else ()
     return AccountState(account_id=row[0], season_id=sid, cash=_D(row[1]),
                         positions=positions, loan_principal=_D(row[3]),
-                        loan_interest_accrued=_D(row[4]))
+                        loan_interest_accrued=_D(row[4]),
+                        last_trade_date=row[5] or "",
+                        last_price=last_price)
 
 
 def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
     """D102：账户状态保存（Decimal→str D39 精度语义 + positions JSON 序列化——
-    B041/B070 教训：写后回读由调用方负责）。"""
+    B041/B070 教训：写后回读由调用方负责）。D103：显式列名（⛔ 占位符对齐漂移）
+    + last_trade_date/last_price 扩列写回。"""
     import datetime as _dt
     positions_json = json.dumps(
         [{"symbol_id": p.symbol_id, "qty": p.qty, "avail_qty": p.avail_qty,
           "bought_today": p.bought_today, "cost_basis": str(p.cost_basis)}
          for p in st.positions], sort_keys=True)
-    con.execute("INSERT OR REPLACE INTO account_states VALUES (?,?,?,?,?,?,?)",
+    last_price_json = json.dumps({s: str(v) for s, v in st.last_price},
+                                 sort_keys=True) if st.last_price else ""
+    con.execute("INSERT OR REPLACE INTO account_states"
+                " (season_id, account_id, cash, positions, loan_principal,"
+                "  loan_interest_accrued, last_trade_date, last_price, updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
                 (sid, st.account_id, str(st.cash), positions_json,
                  str(st.loan_principal), str(st.loan_interest_accrued),
+                 st.last_trade_date, last_price_json,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
+
+
+def _ensure_schema(con: sqlite3.Connection) -> None:
+    """建表 + 幂等迁移（D103：account_states 加 last_trade_date/last_price——
+    CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——PRAGMA table_info 检查 + ALTER）。"""
+    con.executescript(_DDL)
+    cols = [r[1] for r in con.execute("PRAGMA table_info(account_states)").fetchall()]
+    if cols and "last_trade_date" not in cols:
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " last_trade_date TEXT NOT NULL DEFAULT ''")
+    if cols and "last_price" not in cols:
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " last_price TEXT NOT NULL DEFAULT ''")
 
 
 def server_secret() -> str:
@@ -255,7 +283,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                     con = sqlite3.connect(str(db_path))
-                    con.executescript(_DDL)
+                    _ensure_schema(con)
                     st = _load_account(con, sid)
                     con.close()
                     return self._json(200, {
@@ -277,7 +305,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                     con = sqlite3.connect(str(db_path))
-                    con.executescript(_DDL)
+                    _ensure_schema(con)
                     st = _load_account(con, sid)
                     con.close()
                     return self._json(200, {"season_id": sid,
@@ -323,7 +351,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             return self._json(400, {"error": f"body ⛔ 缺 {k}"})
                     import datetime as dt
                     con = sqlite3.connect(str(db_path))
-                    con.executescript(_DDL)
+                    _ensure_schema(con)
                     row = con.execute(
                         "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
                         " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
@@ -362,7 +390,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "body ⛔ 缺 amount"})
                 from kernel.loan import apply_borrow, apply_repay
                 con = sqlite3.connect(str(db_path))
-                con.executescript(_DDL)
+                _ensure_schema(con)
                 st = _load_account(con, sid)               # D102：账户状态真加载（cash 联动 ✓）
                 try:
                     st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
@@ -378,6 +406,86 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "cash": str(st2.cash),           # D98 收缩注记兑现
                                         "loan_principal": str(st2.loan_principal),
                                         "interest_accrued": str(st2.loan_interest_accrued)})
+            if len(parts) == 4 and parts[0] == "season" and parts[2] == "trade" \
+                    and parts[3] in ("buy", "sell"):
+                # D103 一期（四期分期——用户拍板）：市价单 MVP——成交价 = 信号日次日 bar
+                # open（G019 前视防线标准语义——用户拍板——⛔ 用信号 bar close 成交）。
+                # 撮合复用 kernel.step（⛔ 第二套口径——G015–G019 全继承）；价格源 =
+                # live_store.read_bars("LIVE", ...) 现读（服务端权威 D71/D72/D83 同族——
+                # ⛔ body 传价）；完整强平自动变现留二期（D102 注记延续）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:                                       # len==4 分支自带 body 解析（B070）
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                for k in ("symbol_id", "qty", "trade_date"):
+                    if k not in body:
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                if live_store is None:
+                    return self._json(503, {"error": "live_store ⛔ 未注入"
+                                             "（D103——成交 bar 现读需要）"})
+                import datetime as _dt
+                from decimal import Decimal as _D
+                try:
+                    sig_day = _dt.datetime.strptime(str(body["trade_date"]),
+                                                    "%Y-%m-%d").date()   # ⛔ fromisoformat（3.11+ 宽松收 "20260105"——B075 咬点）
+                except ValueError:
+                    return self._json(400, {"error": "trade_date ⛔ 格式（YYYY-MM-DD）"})
+                try:
+                    qty = int(body["qty"])
+                except (TypeError, ValueError):
+                    return self._json(400, {"error": "qty ⛔ 非整数"})
+                if qty <= 0:
+                    return self._json(400, {"error": "qty ⛔ ≤ 0"})
+                symbol_id = str(body["symbol_id"])
+                start = (sig_day + _dt.timedelta(days=1)).isoformat()
+                rows = live_store.read_bars("LIVE", symbol_id, start, "2999-12-31")
+                if not rows:
+                    return self._json(400, {"error": f"⛔ 信号日 {sig_day} 无次日 bar"
+                                             f"（{symbol_id} 无行情或已至最新——D103）"})
+                from kernel.matching import step as kernel_step
+                from kernel.types import Bar, OrderIntent, OrderType, Side
+                from profiles.cn_a import cn_a_profile
+                r0 = rows[0]
+                bar = Bar(symbol_id=symbol_id, ts=str(r0["ts"]),
+                          open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                          low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                          volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                          limit_up=bool(r0["limit_up"]),
+                          limit_down=bool(r0["limit_down"]))
+                action = parts[3]
+                oid = str(body.get("order_id") or
+                          f"{sid}:{action}:{symbol_id}:{body['trade_date']}:{qty}")
+                intent = OrderIntent(order_id=oid, symbol_id=symbol_id,
+                                     side=Side.BUY if action == "buy" else Side.SELL,
+                                     type=OrderType.MARKET, qty=qty)
+                segment = "star" if symbol_id.startswith("688") else "main"
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                st = _load_account(con, sid)
+                res = kernel_step(st, bar, (intent,), cn_a_profile(), segment)
+                # 画像复用 profiles.cn_a（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
+                _save_account(con, sid, res.new_state)
+                con.commit()
+                con.close()
+                return self._json(200, {
+                    "season_id": sid, "action": action, "symbol_id": symbol_id,
+                    "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
+                    "fills": [{"order_id": f.order_id, "qty": f.qty,
+                               "price": str(f.price),
+                               "costs_total": str(f.costs.total)} for f in res.fills],
+                    "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
+                                 "attempted_qty": rj.attempted_qty}
+                                for rj in res.rejects],
+                    "cash": str(res.new_state.cash), "nav": str(res.nav),
+                    "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                   "avail_qty": p.avail_qty,
+                                   "cost_basis": str(p.cost_basis)}
+                                  for p in res.new_state.positions]})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
@@ -407,7 +515,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 loan_note = None
                 margin_call = None
                 con = sqlite3.connect(str(db_path))
-                con.executescript(_DDL)
+                _ensure_schema(con)
                 st = _load_account(con, sid)               # D102：账户状态真加载
                 if st.loan_principal + st.loan_interest_accrued > 0:
                     from kernel.loan import accrue_interest, check_margin_call
