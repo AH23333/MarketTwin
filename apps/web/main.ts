@@ -258,6 +258,169 @@ async function loadLoan(): Promise<void> {
   renderLoan(state);
 }
 
+// 交易面板（D106 四期——D103「前端交易面板」兑现——D100 renderLoan 先例照抄）。
+// ⛔ margin_ratio 仪表 = 真接线（D104 完整强平已实现——ratio 从 GET /account 服务端读
+//    ⛔ 前端重算——⛔ 第二套净值口径纪律——D100 假接线注记兑现）。
+// ⛔ secret 输入框 = 本地演示口径（127.0.0.1——用户自输 ⛔ 存储/硬编码/⛔ 生产——
+//    生产 secret ⛔ 进浏览器——生产形态需会话/令牌机制——D100 同款注记）。
+interface TradeState {
+  season_id: string;
+  cash: string;
+  positions: Array<{ symbol_id: string; qty: number; avail_qty: number;
+                     cost_basis: string }>;
+  pending_orders: Array<{
+    order_id: string; symbol_id: string; side: string; type: string; qty: number;
+    tif: string; limit_price: string | null; stop_price: string | null;
+  }>;
+  loan_principal: string;
+  loan_interest_accrued: string;
+  margin_ratio: string | null;
+  nav: string;
+}
+
+// 强平线（与服务端 kernel.loan.MARGIN_CALL_RATIO 同值——⛔ 双写漂移风险——前端展示用
+// ——漂移时警示阈值失真 ⛔ 静默——注记义务在面板提示——BORROW_LIMIT_FRONTEND 同款）。
+const MARGIN_CALL_RATIO_FRONTEND = 0.30;
+
+function renderTrade(state: TradeState): void {
+  const holder = document.getElementById('trade') as HTMLDivElement;
+  holder.innerHTML = '';                                   // ⛔ append 叠层（loadTrade 刷新语义）
+
+  const ratio = state.margin_ratio === null ? null : Number(state.margin_ratio);
+  const ratioAlert = ratio !== null && ratio < MARGIN_CALL_RATIO_FRONTEND;
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+  const rows: Array<[string, string]> = [
+    ['cash', state.cash],
+    ['nav', state.nav],
+    ['loan_principal', state.loan_principal],
+    ['loan_interest_accrued', state.loan_interest_accrued],
+    ['margin_ratio', ratio === null ? '无负债'
+      : `${state.margin_ratio}${ratioAlert
+        ? ` ⚠ 低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}（settle 将自动强平——D104）` : ''}`],
+  ];
+  for (const [label, value] of rows) {
+    const card = el('div', '') as HTMLDivElement;
+    card.className = 'card';
+    const k = el('div', label) as HTMLDivElement; k.className = 'card-k';
+    const v = el('div', value) as HTMLDivElement; v.className = 'card-v';
+    card.append(k, v);
+    cards.append(card);
+  }
+  holder.append(cards);
+
+  const posHead = el('p', `持仓（${state.positions.length}）`);
+  posHead.className = 'hint';
+  holder.append(posHead);
+  const posTable = document.createElement('table');
+  const ptr = el('tr') as HTMLTableRowElement;
+  for (const h of ['symbol', 'qty', 'avail（T+1）', 'cost_basis']) ptr.append(el('th', h));
+  posTable.append(ptr);
+  for (const p of state.positions) {
+    const tr = el('tr') as HTMLTableRowElement;
+    const locked = p.avail_qty < p.qty ? '（锁定）' : '';
+    tr.append(el('td', p.symbol_id), el('td', String(p.qty)),
+              el('td', `${p.avail_qty}${locked}`), el('td', p.cost_basis));
+    posTable.append(tr);
+  }
+  holder.append(posTable);
+
+  const pendHead = el('p', `挂单（${state.pending_orders.length}——advance 推进成交）`);
+  pendHead.className = 'hint';
+  holder.append(pendHead);
+  const pendTable = document.createElement('table');
+  const hd = el('tr') as HTMLTableRowElement;
+  for (const h of ['order_id', 'symbol', 'side', 'type', 'qty', 'tif',
+                   'limit', 'stop']) hd.append(el('th', h));
+  pendTable.append(hd);
+  for (const o of state.pending_orders) {
+    const tr = el('tr') as HTMLTableRowElement;
+    tr.append(el('td', o.order_id), el('td', o.symbol_id), el('td', o.side),
+              el('td', o.type), el('td', String(o.qty)), el('td', o.tif),
+              el('td', o.limit_price ?? '—'), el('td', o.stop_price ?? '—'));
+    pendTable.append(tr);
+  }
+  holder.append(pendTable);
+
+  const hint = el('p', '⛔ 交互需 secret（本地演示口径——api 模式——用户自输 ⛔ 存储/⛔ 生产）；'
+    + '⛔ margin_ratio 仪表 = 真接线（服务端 GET /account——⛔ 前端重算净值口径）；'
+    + '⛔ MARGIN_CALL_RATIO_FRONTEND 与服务端 kernel.loan.MARGIN_CALL_RATIO 同值——'
+    + '⛔ 双写漂移风险（漂移时警示阈值失真 ⛔ 静默）');
+  hint.className = 'hint';
+  holder.append(hint);
+
+  const secretIn = el('input') as HTMLInputElement;
+  secretIn.type = 'password';
+  secretIn.placeholder = 'X-Server-Secret（本地演示）';
+  const symIn = el('input') as HTMLInputElement;
+  symIn.placeholder = 'symbol_id（如 0000001）';
+  const qtyIn = el('input') as HTMLInputElement;
+  qtyIn.placeholder = 'qty（整数——100 整数倍/科创板 200 起）';
+  const dayIn = el('input') as HTMLInputElement;
+  dayIn.placeholder = 'trade_date（信号日 YYYY-MM-DD——次日 open 成交——G019）';
+  const typeSel = document.createElement('select') as HTMLSelectElement;
+  for (const t of ['MARKET', 'LIMIT', 'STOP', 'STOP_LIMIT']) {
+    const opt = document.createElement('option') as HTMLOptionElement;
+    opt.value = t; opt.textContent = t; typeSel.append(opt);
+  }
+  const tifSel = document.createElement('select') as HTMLSelectElement;
+  for (const t of ['DAY', 'GTC']) {
+    const opt = document.createElement('option') as HTMLOptionElement;
+    opt.value = t; opt.textContent = t; tifSel.append(opt);
+  }
+  const limitIn = el('input') as HTMLInputElement;
+  limitIn.placeholder = 'limit_price（LIMIT/STOP_LIMIT 必填）';
+  const stopIn = el('input') as HTMLInputElement;
+  stopIn.placeholder = 'stop_price（STOP/STOP_LIMIT 必填）';
+  const statusP = el('p', '') as HTMLParagraphElement;
+  statusP.className = 'hint';
+
+  async function trade(action: 'buy' | 'sell'): Promise<void> {
+    try {
+      const body: Record<string, string> = {
+        symbol_id: symIn.value, qty: qtyIn.value, trade_date: dayIn.value,
+      };
+      if (typeSel.value !== 'MARKET') body['type'] = typeSel.value;
+      if (tifSel.value !== 'DAY') body['tif'] = tifSel.value;
+      if (limitIn.value) body['limit_price'] = limitIn.value;
+      if (stopIn.value) body['stop_price'] = stopIn.value;
+      const out = await postJson(`/season/${SEASON}/trade/${action}`,
+        body, secretIn.value);
+      statusP.textContent = `${action} ✓ cash=${out['cash']} nav=${out['nav']}`;
+      await loadTrade();
+    } catch (e) {
+      statusP.textContent = `⛔ ${action} 失败：${String(e)}`;
+    }
+  }
+
+  const buyBtn = el('button', '买入（POST /trade/buy）');
+  buyBtn.onclick = () => void trade('buy');
+  const sellBtn = el('button', '卖出（POST /trade/sell）');
+  sellBtn.onclick = () => void trade('sell');
+
+  const advDayIn = el('input') as HTMLInputElement;
+  advDayIn.placeholder = 'advance trade_date（YYYY-MM-DD——挂单推进）';
+  const advBtn = el('button', '推进挂单（POST /trade/advance）');
+  advBtn.onclick = () => void (async () => {
+    try {
+      const out = await postJson(`/season/${SEASON}/trade/advance`,
+        { trade_date: advDayIn.value }, secretIn.value);
+      statusP.textContent = `advance ✓ cash=${out['cash']} nav=${out['nav']}`;
+      await loadTrade();
+    } catch (e) {
+      statusP.textContent = `⛔ advance 失败：${String(e)}`;
+    }
+  })();
+
+  holder.append(secretIn, symIn, qtyIn, dayIn, typeSel, tifSel, limitIn, stopIn,
+                buyBtn, sellBtn, advDayIn, advBtn, statusP);
+}
+
+async function loadTrade(): Promise<void> {
+  const state = (await fetchJson(`/season/${SEASON}/account`)) as TradeState;
+  renderTrade(state);
+}
+
 async function main(): Promise<void> {
   const modeP = el('p', SRC === 'api'
     ? `数据源：API http://127.0.0.1:${PORT}（B040——season=${SEASON}）`
@@ -287,6 +450,18 @@ async function main(): Promise<void> {
   } else {
     loanHolder.append(el('p',
       '贷款面板 api 模式可用（?src=api&port=NNNN——⛔ file 模式无交互——⛔ 假交互禁用）'));
+  }
+
+  const tradeHolder = document.getElementById('trade') as HTMLDivElement;
+  if (SRC === 'api') {
+    try {
+      await loadTrade();                                  // D106：GET /account 交易面板（⛔ secret 端点）
+    } catch (e) {
+      tradeHolder.append(el('p', `交易面板未加载（${String(e)}）——api 模式需 /account 端点可达`));
+    }
+  } else {
+    tradeHolder.append(el('p',
+      '交易面板 api 模式可用（?src=api&port=NNNN——⛔ file 模式无交互——⛔ 假交互禁用）'));
   }
 }
 

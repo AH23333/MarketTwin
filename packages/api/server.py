@@ -343,6 +343,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con = sqlite3.connect(str(db_path))
                     _ensure_schema(con)
                     st = _load_account(con, sid)
+                    from kernel.loan import margin_ratio
+                    _ratio = margin_ratio(st)              # D106：服务端权威（前端 ⛔ 重算净值口径）
                     con.close()
                     return self._json(200, {
                         "season_id": sid, "account_id": st.account_id,
@@ -353,6 +355,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
                         "pending_orders": _pending_view(st),
+                        "margin_ratio": str(_ratio) if _ratio is not None else None,
                         "nav": str(st.nav())})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "loan":
                     # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；

@@ -784,3 +784,14 @@ def test_check_13_trade_cost_drag():
     # turnover ≤ 0 ⇒ raise（⛔ 静默除零/假装通过——D97 borrow 同族显式拒绝）
     with pytest.raises(ValueError):
         check_13_trade_cost_drag(turnover="0", costs="100")
+
+def test_account_margin_ratio_200(srv_url):
+    """D106：GET /account margin_ratio 字段（服务端权威——前端 ⛔ 重算净值口径——
+    D100 强平仪表假接线注记兑现基础——负债 0 ⇒ None（D97 语义）。"""
+    from decimal import Decimal as D
+    code, obj = _get(srv_url + "/season/S2026Q1/account")
+    assert code == 200 and obj["margin_ratio"] is None       # 无负债 ⇒ None
+    _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    code, obj = _get(srv_url + "/season/S2026Q1/account")
+    assert code == 200
+    assert D(obj["margin_ratio"]) == D("2.00")               # nav 200 万/负债 100 万（D20 尾零）
