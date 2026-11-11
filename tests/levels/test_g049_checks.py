@@ -102,7 +102,7 @@ def test_run_level_check_dispatch_and_undefined():
     with pytest.raises(ValueError):
         run_level_check(9, whatever=1)                                 # 关 9 ⛔ 机检范围
     with pytest.raises(ValueError):
-        run_level_check(11, whatever=1)                                # 未定义关卡
+        run_level_check(14, whatever=1)   # 未定义关卡（B063/B071/B077 注册 11/12/13 后随动——原 11 已定义——B080 全量回归暴露）
 
 
 def test_mutation_arm_no_self_assessment_params():
@@ -117,6 +117,7 @@ def test_mutation_arm_no_self_assessment_params():
 
 
 def test_registry_covers_g049_scope():
-    # G049 判据清单：关 1–6/7/8/10（关 9 诊断展示 ⛔ 机检范围）
-    assert sorted(LEVELS.keys()) == [1, 2, 3, 4, 5, 6, 7, 8, 10]
+    # G049 判据清单：关 1–6/7/8/10/11/12/13（B063/B071/B077 注册演进随动——
+    # 关 9 诊断展示 ⛔ 机检范围——原断言 [1..8,10] 潜伏失配自 B063——B080 全量回归暴露）
+    assert sorted(LEVELS.keys()) == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]
     assert 9 not in LEVELS

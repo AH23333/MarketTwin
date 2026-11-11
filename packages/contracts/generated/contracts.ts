@@ -75,6 +75,8 @@ export interface AccountState {
   last_price?: [string, string][];
   pending_orders?: OrderIntent[];
   last_trade_date?: string;
+  loan_principal?: string;
+  loan_interest_accrued?: string;
 }
 
 export interface StepResult {

@@ -100,6 +100,8 @@ class AccountState(_Wire):
     last_price: list[tuple[str, Decimal]] = []
     pending_orders: list[OrderIntent] = []
     last_trade_date: str = ""
+    loan_principal: Decimal = Decimal("0")           # D109：契约欠账补齐（B069 kernel 加字段未随动——B080 全量回归暴露——潜伏 10 批）
+    loan_interest_accrued: Decimal = Decimal("0")    # D109：同上（G008 字段集对拍 assert_fields_aligned）
 
 
 class StepResult(_Wire):
