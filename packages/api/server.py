@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS models (
   feature_versions TEXT NOT NULL, experiment_N INTEGER NOT NULL, frozen_at TEXT NOT NULL,
   PRIMARY KEY (strategy_hash, params_hash, season_id)
 );
+CREATE TABLE IF NOT EXISTS loans (
+  season_id TEXT NOT NULL PRIMARY KEY,
+  loan_principal TEXT NOT NULL, interest_accrued TEXT NOT NULL, daily_rate TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 """
 
 
@@ -240,7 +245,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             return self._json(400, {"error": f"body ⛔ 缺 {k}"})
                     import datetime as dt
                     con = sqlite3.connect(str(db_path))
-                    con.execute(_DDL)
+                    con.executescript(_DDL)
                     row = con.execute(
                         "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
                         " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
@@ -259,6 +264,51 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(200, {"idempotent": False, "season_id": sid,
                                             "frozen_at": frozen_at})
+            if len(parts) == 4 and parts[0] == "season" and parts[2] == "loan" \
+                    and parts[3] in ("borrow", "repay"):
+                # D98 二期（D96 兑现）：贷款负债账本端点——kernel.loan 复用 ⛔ 第二套口径
+                # （D97 语义同源：borrow 累计额度显式拒绝 / repay 利息优先）；⛔ cash 联动
+                # 与强平检查 = 交易层/账户状态整合留三期/四期（D98 范围收缩注记 ⛔ 假接线）。
+                # ⚠ repay 的 cash 约束 = 交易层语义（玩家现金扣款）——负债账本端点构造
+                # cash 占位值 bypass（账本语义 vs 账户语义边界——D98 注记）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:                                       # ⛔ len==4 分支不进 freeze 入口块
+                    body = json.loads(raw_body or b"{}")   #    ——自带 body 解析（B070 诊断实锤）
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "amount" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 amount"})
+                from decimal import Decimal as _D
+                from kernel.loan import DAILY_RATE, apply_borrow, apply_repay
+                from kernel.types import AccountState
+                con = sqlite3.connect(str(db_path))
+                con.executescript(_DDL)
+                row = con.execute("SELECT loan_principal, interest_accrued FROM loans"
+                                  " WHERE season_id=?", (sid,)).fetchone()
+                st = AccountState(account_id=sid, season_id=sid,
+                                  cash=_D("999999999"),   # repay cash 约束 bypass（账本语义——D98 注记）
+                                  loan_principal=_D(row[0]) if row else _D("0"),
+                                  loan_interest_accrued=_D(row[1]) if row else _D("0"))
+                try:
+                    st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
+                        st, body["amount"])
+                except ValueError as e:
+                    con.close()
+                    return self._json(400, {"error": f"loan {parts[3]} ⛔ {str(e)[:120]}"})
+                import datetime as _dt
+                con.execute("INSERT OR REPLACE INTO loans VALUES (?,?,?,?,?)",
+                            (sid, str(st2.loan_principal), str(st2.loan_interest_accrued),
+                             str(DAILY_RATE), _dt.datetime.now(_dt.timezone.utc).isoformat()))
+                con.commit()
+                con.close()
+                return self._json(200, {"season_id": sid,
+                                        "action": parts[3],
+                                        "loan_principal": str(st2.loan_principal),
+                                        "interest_accrued": str(st2.loan_interest_accrued)})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
@@ -276,9 +326,36 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     r = settle(body["client_claim"], server_rerun)
                 except Exception as e:
                     return self._json(400, {"error": f"settle ⛔ {str(e)[:120]}"})
+                # D98 二期：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——
+                #      ⛔ body 传利息；强平检查 = check_margin_call 需完整 AccountState nav
+                #      上下文（持仓/价格）——负债账本无持仓——留三期/四期账户状态整合
+                #      （D98 范围收缩注记 ⛔ 假接线））。
+                loan_note = None
+                con = sqlite3.connect(str(db_path))
+                con.executescript(_DDL)
+                lrow = con.execute("SELECT loan_principal, interest_accrued, daily_rate"
+                                   " FROM loans WHERE season_id=?", (sid,)).fetchone()
+                if lrow is not None:
+                    from decimal import Decimal as _D
+                    from kernel.loan import accrue_interest
+                    from kernel.types import AccountState
+                    import datetime as _dt
+                    st = AccountState(account_id=sid, season_id=sid, cash=_D("0"),
+                                      loan_principal=_D(lrow[0]),
+                                      loan_interest_accrued=_D(lrow[1]))
+                    st2 = accrue_interest(st, _D(lrow[2]))
+                    con.execute("UPDATE loans SET interest_accrued=?, updated_at=?"
+                                " WHERE season_id=?",
+                                (str(st2.loan_interest_accrued),
+                                 _dt.datetime.now(_dt.timezone.utc).isoformat(), sid))
+                    loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
+                                 "loan_principal": str(st2.loan_principal)}
+                con.commit()
+                con.close()
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
                                         "divergence": r["divergence"],
                                         "diverged": r["diverged"],
+                                        "loan": loan_note,
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
                 # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；

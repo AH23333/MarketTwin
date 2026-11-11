@@ -382,3 +382,46 @@ def test_make_server_accepts_non_local_with_tls_paths(tmp_path):
         make_server(probes_root=tmp_path, db_path=tmp_path / "m.db",
                     secret=SECRET, host="0.0.0.0",
                     tls_cert=str(tmp_path / "no.pem"), tls_key=str(tmp_path / "no.key"))
+
+# ---------- D98：贷款负债账本端点（B070 二期——kernel.loan 复用 ⛔ 第二套口径） ----------
+
+
+def test_loan_borrow_200(srv_url):
+    from decimal import Decimal as D
+    code, obj = _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "500000"})
+    assert code == 200
+    assert obj["loan_principal"] == str(D("500000"))          # D98：负债账本（D39 Decimal→str）
+    assert obj["interest_accrued"] == str(D("0"))
+
+
+def test_loan_borrow_over_limit_400(srv_url):
+    code, obj = _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000001"})
+    assert code == 400 and "额度" in obj["error"]             # D97：累计额度显式拒绝
+
+
+def test_loan_repay_interest_first_200(srv_url):
+    from decimal import Decimal as D
+    _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    code, obj = _post(srv_url + "/season/S2026Q1/loan/repay", {"amount": "600"})
+    assert code == 200
+    assert obj["loan_principal"] == str(D("999400"))          # 无计息 → 还款全还本金
+
+
+def test_loan_amount_missing_400(srv_url):
+    code, _ = _post(srv_url + "/season/S2026Q1/loan/borrow", {})
+    assert code == 400
+
+
+def test_loan_borrow_401(srv_url):
+    code, _ = _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1"}, secret="")
+    assert code == 401
+
+
+def test_loan_settle_accrual_200(srv_url):
+    """D98：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——⛔ body 传利息）。"""
+    from decimal import Decimal as D
+    _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
+    code, obj = _post(srv_url + "/season/S2026Q1/settle",
+                      {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
+    assert code == 200 and obj["loan"] is not None
+    assert D(obj["loan"]["interest_accrued"]) == D("500")     # 0.05% × 100 万 = 500（money 精度）
