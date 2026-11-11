@@ -1,6 +1,6 @@
 {
- "n_scenarios": 22,
- "n_match": 22,
+ "n_scenarios": 24,
+ "n_match": 24,
  "n_failures": 0,
  "level9_raise_caught": true,
  "self_assessment_clean": true,
@@ -15,7 +15,8 @@
   8,
   10,
   11,
-  12
+  12,
+  13
  ],
  "results": [
   {
@@ -268,6 +269,30 @@
     "margin_ratio": "0.2500",
     "threshold": "0.30",
     "risk": "margin-call"
+   }
+  },
+  {
+   "level": 13,
+   "scenario": "trade-cost-healthy",
+   "expected_passed": true,
+   "passed": true,
+   "match": true,
+   "evidence_echo": {
+    "cost_ratio": "0.0015",
+    "threshold": "0.02",
+    "verdict": "healthy"
+   }
+  },
+  {
+   "level": 13,
+   "scenario": "trade-cost-drag",
+   "expected_passed": false,
+   "passed": false,
+   "match": true,
+   "evidence_echo": {
+    "cost_ratio": "0.0500",
+    "threshold": "0.02",
+    "verdict": "cost-drag"
    }
   }
  ],

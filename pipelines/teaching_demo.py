@@ -60,6 +60,8 @@ DEMOS = [
         as_of="2026-01-05T15:00:00"), False),
     (12, "loan-margin-healthy", dict(nav="500000", loan_debt="1000000"), True),
     (12, "loan-margin-call-triggered", dict(nav="250000", loan_debt="1000000"), False),
+    (13, "trade-cost-healthy", dict(turnover="1000000", costs="1500"), True),
+    (13, "trade-cost-drag", dict(turnover="20000", costs="1000"), False),
 ]
 
 

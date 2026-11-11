@@ -149,6 +149,30 @@ def check_12_loan_risk(*, nav, loan_debt, threshold="0.30") -> CheckResult:
                                     "risk": "healthy" if passed else "margin-call"})
 
 
+# ---------- 关 13：交易成本侵蚀（D105——B077 三期——D103「交易风险教学关」） ----------
+
+def check_13_trade_cost_drag(*, turnover, costs, threshold="0.02") -> CheckResult:
+    """交易成本侵蚀检查：cost_ratio = costs/turnover——ratio > threshold ⇒ 成本侵蚀
+    过度（passed=False——机检正确报警）。教学背景：佣金 5 元最低下限对小额交易侵蚀
+    （G012——万 2.5 名义费率下 1100 元成交单笔佣金占比 0.45%）+ 印花税卖出单边——
+    高频小额交易成本拖累实证（B075 fixture 背景）。threshold 显式传参（教学面数值
+    显式 ⛔ 魔法数——默认 0.02 = 2% 成本占比警示线——产品假设注记可调）；独立实现
+    （⛔ import kernel.fees 同错——纯比率判定双实现对照防复制漂移——D91/D99 先例）；
+    turnover ≤ 0 ⇒ raise（⛔ 静默除零/假装通过——D97 borrow 同族显式拒绝）。"""
+    from decimal import Decimal
+    turn_d, cost_d = Decimal(str(turnover)), Decimal(str(costs))
+    thr = Decimal(str(threshold))
+    if turn_d <= 0:
+        raise ValueError("turnover ⛔ ≤ 0（无交易 ⛔ 进成本检查——显式拒绝）")
+    if cost_d < 0:
+        raise ValueError("costs ⛔ < 0")
+    ratio = cost_d / turn_d
+    passed = ratio <= thr
+    return CheckResult(13, passed, {"cost_ratio": str(round(ratio, 4)),
+                                    "threshold": str(thr),
+                                    "verdict": "healthy" if passed else "cost-drag"})
+
+
 # ---------- 注册表与统一入口 ----------
 
 LEVELS = {
@@ -163,6 +187,7 @@ LEVELS = {
     10: check_10_gap_attribution,
     11: check_11_sentiment_lookahead,
     12: check_12_loan_risk,
+    13: check_13_trade_cost_drag,
 }
 
 

@@ -765,3 +765,22 @@ def test_settle_liquidation_no_repay_200(srv_liq):
     assert liq["sold"][0]["price"] == "12.00"
     assert D(obj["loan"]["loan_principal"]) == D("150000")   # ⛔ 未自动还贷
     assert D(obj["loan"]["interest_accrued"]) == D("75")     # 计息照常（150000 × 0.0005）
+
+def test_check_13_trade_cost_drag():
+    """D105：关 13 机检（交易成本侵蚀——B077 三期——D99 关 12 先例照抄——证人归域
+    B071 先例：交易机检归 api 域）。"""
+    from decimal import Decimal as D
+    from levels.checks import check_13_trade_cost_drag
+    ok = check_13_trade_cost_drag(turnover="1000000", costs="1500")
+    assert ok.passed is True and ok.level == 13         # ratio 0.0015 ≤ 0.02 健康
+    bad = check_13_trade_cost_drag(turnover="20000", costs="1000")
+    assert bad.passed is False                          # ratio 0.05 > 0.02 成本侵蚀报警
+    # 独立对照（⛔ import kernel.fees 同错——双实现语义一致——手算 1000/20000 = 0.05）
+    assert D("1000") / D("20000") > D("0.02")
+    # threshold 显式传参（教学面数值显式 ⛔ 魔法数）
+    strict = check_13_trade_cost_drag(turnover="1000000", costs="1500",
+                                      threshold="0.001")
+    assert strict.passed is False                       # 0.0015 > 0.001 ⇒ 报警
+    # turnover ≤ 0 ⇒ raise（⛔ 静默除零/假装通过——D97 borrow 同族显式拒绝）
+    with pytest.raises(ValueError):
+        check_13_trade_cost_drag(turnover="0", costs="100")
