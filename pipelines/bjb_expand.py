@@ -16,6 +16,7 @@
 #   成交额→amount（元）；adjust=""（不复权——库内 adj_factor 恒 1 口径 D49/B011）；halted 全 False
 #   （东财 hist 停牌日无行——gaps 语义——B054 先例）；limit_up/limit_down=False（gate 段位在 ingest 侧）。
 import datetime as dt
+import time
 import json
 import sys
 from decimal import Decimal as D
@@ -37,6 +38,21 @@ PILOT = ["920001", "920002", "920003", "920005", "920006", "920007", "920008",
 CN_START = "2024-11-04"     # 2y 窗口起点（与库内 CN_A 口径一致——B042 先例）
 
 
+def _pilot_syms() -> list:
+    return list(PILOT)
+
+
+def _all_syms() -> list:
+    """全量清单 = spot_em 现读 920xxx 主段（D119——试点端到端验证后放大——B067 先例）。
+    ⛔ iloc[:,0] 是序号列非代码列（K016 族「列名现读 ⛔ 假设」——D117 三发现读钉）——
+    代码列定位「代码」；83x 老段 hist 零数据（D117 四发——832317 空）⛔ 进全量（B084 口径延续）；
+    810x 定转债券段 ⛔ 天然避开（startswith("92") 过滤）。"""
+    df = ak.stock_bj_a_spot_em()
+    code_col = next(c for c in df.columns if "代码" in str(c))
+    codes = sorted(df[code_col].astype(str).tolist())
+    return [c for c in codes if c.startswith("92")]
+
+
 def _row_to_raw(code: str, r) -> RawBar:
     """东财 hist 行 → RawBar（中文列映射钉——⛔ 位置索引——K016 适配器纪律）。"""
     return RawBar(
@@ -51,16 +67,19 @@ def _row_to_raw(code: str, r) -> RawBar:
     )
 
 
-def run(start=None, end=None, out_name="b084-bjb-expand") -> dict:
+def run(start=None, end=None, out_name="b084-bjb-expand", scope="pilot") -> dict:   # D119：scope=pilot|all（试点端到端验证后全量放大——B067 先例）
     out_dir = ROOT / "probes" / out_name
     store = Store(DATA / "market.duckdb")
     t0 = dt.datetime.now(dt.timezone.utc)
     rep: dict = {"started_iso": t0.isoformat(), "totals": {}, "pilot_syms": PILOT}
 
-    # ① 库内已有（差集防御——北交所 920xxx 库内预期零行——如实落账）
+    # ① 库内已有（差集防御——北交所 920xxx 库内零行预期——B085 全量后差集 = 增量只）
     have = {str(r[0]) for r in store.con.execute(
         "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE'").fetchall()}
-    syms = [c for c in PILOT if c not in have]
+    src = _pilot_syms() if scope == "pilot" else _all_syms()
+    rep["scope"] = scope
+    rep["src_n"] = len(src)
+    syms = [c for c in src if c not in have]
     rep["already_in_lib"] = sorted(set(PILOT) & have)
     rep["expand_n"] = len(syms)
     rep["expand_syms"] = syms
@@ -113,6 +132,7 @@ def run(start=None, end=None, out_name="b084-bjb-expand") -> dict:
         except Exception as e:
             agg["errors"] += 1
             rep.setdefault("errors_detail", []).append(f"{code}: {str(e)[:150]}")
+        time.sleep(1.5)   # K013 对策：东财 push2 限流——逐只间隔（B085 全量限流受阻实证——359 只连续调用触发——⛔ 限流期立即重试会延长）
     rate = agg["gate_suspect"] / max(agg["fetched"], 1)
     agg["suspect_rate"] = round(rate, 6)
     if rate > 0.01:
@@ -146,4 +166,5 @@ if __name__ == "__main__":
     _s = sys.argv[1] if len(sys.argv) > 1 else None
     _e = sys.argv[2] if len(sys.argv) > 2 else None
     _o = sys.argv[3] if len(sys.argv) > 3 else "b084-bjb-expand"
-    run(start=_s, end=_e, out_name=_o)
+    _sc = sys.argv[4] if len(sys.argv) > 4 else "pilot"
+    run(start=_s, end=_e, out_name=_o, scope=_sc)

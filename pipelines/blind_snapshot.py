@@ -30,7 +30,8 @@ SEASON_ID = "S2026Q1"
 SECRET = "demo-server-secret-B028"   # MVP 演示值（⛔ 生产——生产=环境变量随 M4 API 层）
 
 
-def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
+def run(season_id=SEASON_ID, out_name="b028-blind-snapshot",
+        news_signals=None) -> dict:   # D120：LIVE 信号源接线骨架（None = 现状空信号零变更——D53 闸门防线同款——⛔ 破坏复现性——显式注入时生效——B064 同款张力解法）
     store = Store(DATA / "market.duckdb")
     rep: dict = {"season_id": season_id, "steps": [], "audit": {}}
 
@@ -100,7 +101,7 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
         "leak_clean": len(hits) == 0, "roundtrip_ok": roundtrip_ok,
         "secret_map_serialized_in_snapshot": False,   # I6：⛔ secret_map 进快照
         "sentiment_enabled": sentiment_enabled(season_id),   # D89 一期骨架记录
-        "sentiment_signals": abstract_for_blind([], secret_map, season_id),   # D93 四期骨架（门控 false ⇒ []）
+        "sentiment_signals": abstract_for_blind(news_signals or [], secret_map, season_id),   # D120 接线骨架（news_signals=None ⇒ 现状 []——显式注入 + 门控 True ⇒ 真实映射）
     }
 
     # snapshot JSON（blind_bars ⛔ 含 secret_map——I6；审计摘要含计数口径）
@@ -109,7 +110,7 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot") -> dict:
     snapshot = {"blind_bars": blind_bars, "season_id": season_id,
                 "reveal_schedule": schedule,
                 "sentiment_enabled": sentiment_enabled(season_id),   # D89 一期骨架记录
-                "sentiment_signals": abstract_for_blind([], secret_map, season_id)}   # D93 四期骨架（门控 false ⇒ []）
+                "sentiment_signals": abstract_for_blind(news_signals or [], secret_map, season_id)}   # D120 接线骨架（None ⇒ 现状 []）
     with open(out / "snapshot.json", "w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False, default=str)
     with open(out / "audit.json", "w", encoding="utf-8") as f:
