@@ -795,3 +795,32 @@ def test_account_margin_ratio_200(srv_url):
     code, obj = _get(srv_url + "/season/S2026Q1/account")
     assert code == 200
     assert D(obj["margin_ratio"]) == D("2.00")               # nav 200 万/负债 100 万（D20 尾零）
+
+# ---------- D110：IOC/FOK 订单类型白名单兑现（B081——D104 注记——kernel TIF 语义全支持） ----------
+
+
+def test_trade_fok_reject(srv_url):
+    """D110：FOK 语义（全额成交或全部取消——G018 参与率 cap 切割 ⇒ NOT_FOK reject——
+    kernel matching FOK 分支语义端点实证）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 2000, "trade_date": "2026-01-05",
+                       "tif": "FOK"})
+    assert code == 200 and obj["fills"] == []
+    assert obj["rejects"][0]["reason"] == "NOT_FOK"       # filled 1000 < qty 2000 ⇒ 全单取消
+    assert obj["cash"] == "1000000"                       # 拒绝路径不扣款
+
+
+def test_trade_ioc_partial(srv_url):
+    """D110：IOC 语义（立即成交剩余取消——可成交部分立即成交 + NOT_IOC_REMAINDER——
+    kernel matching IOC 分支语义端点实证）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "0000001", "qty": 2000, "trade_date": "2026-01-05",
+                       "tif": "IOC"})
+    assert code == 200
+    assert obj["fills"][0]["qty"] == 1000                 # cap = int(0.10 × 10000) = 1000
+    assert obj["fills"][0]["price"] == "11.00"
+    assert obj["fills"][0]["costs_total"] == "5.11"       # 佣金 5 下限 + 过户 0.11
+    assert obj["rejects"][0]["reason"] == "NOT_IOC_REMAINDER"   # 剩余 1000 取消
+    assert obj["cash"] == "988994.89"                     # 100 万 − 11000 − 5.11
+    assert obj["nav"] == "999994.89"                      # cash + 1000 × close 11.0（D20）
+    assert obj["positions"][0]["avail_qty"] == 0          # T+1 锁定（bought_today=1000）

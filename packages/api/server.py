@@ -527,9 +527,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if otype_s not in ("MARKET", "LIMIT", "STOP", "STOP_LIMIT"):
                     return self._json(400, {"error": f"type ⛔ {otype_s}"
                                              "（MARKET/LIMIT/STOP/STOP_LIMIT——D104）"})
-                if tif_s not in ("DAY", "GTC"):
+                if tif_s not in ("DAY", "GTC", "IOC", "FOK"):
                     return self._json(400, {"error": f"tif ⛔ {tif_s}"
-                                             "（DAY/GTC——IOC/FOK 留注记——D104）"})
+                                             "（DAY/GTC/IOC/FOK——D110：IOC/FOK 白名单兑现——kernel TIF 语义全支持实锤）"})
                 limit_price = stop_price = None
                 try:
                     if otype_s in ("LIMIT", "STOP_LIMIT"):
