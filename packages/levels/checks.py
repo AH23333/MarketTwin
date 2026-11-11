@@ -130,6 +130,25 @@ def check_11_sentiment_lookahead(*, news_used, as_of) -> CheckResult:
                                     "lookahead_violations": len(viol)})
 
 
+# ---------- 关 12：贷款强平风险（D99——B071 三期——D96「贷款风险教学关」） ----------
+
+def check_12_loan_risk(*, nav, loan_debt, threshold="0.30") -> CheckResult:
+    """贷款强平风险检查：margin_ratio = nav/debt——ratio < threshold ⇒ 强平风险暴露
+    （passed=False——机检正确报警）；loan_debt ≤ 0 ⇒ 无负债（passed=True——无风险）。
+    threshold 显式传参（教学面数值显式 ⛔ 魔法数——默认 0.30 与 kernel.MARGIN_CALL_RATIO
+    同值但独立实现 ⛔ import kernel.loan 同错——双实现对照防复制漂移——D91 关 11 先例）。"""
+    from decimal import Decimal
+    nav_d, debt_d = Decimal(str(nav)), Decimal(str(loan_debt))
+    thr = Decimal(str(threshold))
+    if debt_d <= 0:
+        return CheckResult(12, True, {"margin_ratio": None, "risk": "no-debt"})
+    ratio = nav_d / debt_d
+    passed = ratio >= thr
+    return CheckResult(12, passed, {"margin_ratio": str(round(ratio, 4)),
+                                    "threshold": str(thr),
+                                    "risk": "healthy" if passed else "margin-call"})
+
+
 # ---------- 注册表与统一入口 ----------
 
 LEVELS = {
@@ -143,6 +162,7 @@ LEVELS = {
     8: check_8_canary_used,
     10: check_10_gap_attribution,
     11: check_11_sentiment_lookahead,
+    12: check_12_loan_risk,
 }
 
 

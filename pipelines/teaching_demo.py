@@ -3,6 +3,7 @@
 # ⛔ passed 必须 True——反例场景 expected_passed=False 是机检正确处置）：
 #   关 1 涨停不成交 / 2 T+1 / 3 拆股 NAV / 4 停牌挂起 / 5 价差佣金 / 6 容量 / 7 过拟合 / 8 金丝雀 / 10 落差
 #   / 11 舆情前视（D91——B063 二期：news_used 发布时间 > as_of = 前视违规）
+#   / 12 贷款强平风险（D99——B071 三期：margin_ratio = nav/debt < 0.30 = 强平报警）
 #   （关 9 = 诊断展示 ⛔ 机检范围——run_level_check(9) 应 raise，变异臂实跑捕获）。
 # 全函数 assert_no_self_assessment 复验（G049 变异臂主人——⛔ 玩家自评）。
 # 构造数据管道（非真水——场景 evidence 为教学示例值）；⛔ 进 pytest（管道形态）；
@@ -57,6 +58,8 @@ DEMOS = [
     (11, "sentiment-lookahead-violated", dict(
         news_used=[{"published": "2026-01-06T09:00:00", "title": "t+1-morning"}],
         as_of="2026-01-05T15:00:00"), False),
+    (12, "loan-margin-healthy", dict(nav="500000", loan_debt="1000000"), True),
+    (12, "loan-margin-call-triggered", dict(nav="250000", loan_debt="1000000"), False),
 ]
 
 

@@ -78,3 +78,21 @@ def test_borrow_limit_constant_pinned():
     assert DAILY_RATE == D("0.0005")
     assert BORROW_LIMIT == D("1000000")
     assert MARGIN_CALL_RATIO == D("0.30")
+
+# ---------- D99：关 12 贷款强平风险机检（B071 三期——D96「贷款风险教学关」） ----------
+
+
+def test_check_12_loan_risk():
+    from levels.checks import check_12_loan_risk
+    ok = check_12_loan_risk(nav="500000", loan_debt="1000000")
+    assert ok.passed is True and ok.level == 12        # ratio 0.5 ≥ 0.30 健康
+    bad = check_12_loan_risk(nav="250000", loan_debt="1000000")
+    assert bad.passed is False                          # ratio 0.25 < 0.30 强平报警
+    # 独立对照（⛔ import kernel.loan 同错——双实现语义一致——手算 250000/1000000 = 0.25）
+    assert D("250000") / D("1000000") < D("0.30")
+    # 无负债 ⇒ 无风险（no-debt 语义）
+    nod = check_12_loan_risk(nav="100", loan_debt="0")
+    assert nod.passed is True                           # 负债 0 恒安全（D97 margin_ratio None 同族）
+    # threshold 显式传参（教学面数值显式 ⛔ 魔法数）
+    strict = check_12_loan_risk(nav="500000", loan_debt="1000000", threshold="0.6")
+    assert strict.passed is False                       # 0.5 < 0.6 更严阈值下报警
