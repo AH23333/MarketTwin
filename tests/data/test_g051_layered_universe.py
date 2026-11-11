@@ -60,6 +60,20 @@ def test_unknown_codes_visible_not_in_universe():
     assert "830001" in u["unknown_codes"]
 
 
+def test_d114_bjb_board_of_recognized():
+    """D114：board_of 北交所识别（83x/43x/920xxx → 「北交所」——一期识别语义：
+    DEFAULT_QUOTAS ⛔ 不动——layered_universe 走 unknown 归档（外部行为零变化——
+    既有用例 830001 进 unknown_codes 零随动实证）——数据拉取留二期；
+    B 股 900x 仍 raise（⛔ 本宇宙语义不变）。"""
+    import pytest
+    from data.universe import board_of
+    assert board_of("830001") == "北交所"
+    assert board_of("430047") == "北交所"
+    assert board_of("920001") == "北交所"
+    with pytest.raises(ValueError):
+        board_of("900001")                                  # B 股 ⛔ 本宇宙（语义不变）
+
+
 def test_mutation_arm_empty_codes_red():
     with pytest.raises(ValueError):
         layered_universe([], 300)          # ⛔ 空宇宙假装分层成功（K013 同族）

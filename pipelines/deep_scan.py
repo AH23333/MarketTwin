@@ -27,10 +27,11 @@ DATA = ROOT / "data"
 OUT = ROOT / "probes" / "b047-deep-scan"
 JUMP_THRESHOLD = 0.21
 # D85：段位→阈值映射（与 gate ingest._LIMIT_BY_BOARD 同口径的独立实现——对照双证 ⛔ import 同错；
-# 漂移风险注记：gate 段位/阈值变更时本表必须同步现读对账）
+# 漂移风险注记：gate 段位/阈值变更时本表必须同步现读对账）——D114 北交所 bjb ±30.5% 同步（gate 同刀）：
 _DLIMITS = (
     (re.compile(r"^(60|000|001)"), 0.105),
     (re.compile(r"^(300|301|302|688|689)"), 0.205),
+    (re.compile(r"^(8|4|92)"), 0.305),
 )
 
 

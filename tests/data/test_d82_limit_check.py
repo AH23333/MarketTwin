@@ -56,3 +56,40 @@ def test_d82_deep_drop_real_case_600165():
     rep = gate_bars([_bar("600165", "2025-12-09", "4.04"),
                      _bar("600165", "2025-12-11", "2.98")])
     assert ("600165@2025-12-11", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
+
+# ---------- D114：北交所 bjb 段位（±30% + 0.5pt 容差——规则一期——数据拉取留二期） ----------
+
+
+def test_d114_bjb_within_limit_green():
+    """北交所 ±30% 段位内 ⇒ 不标 suspect（83x 段——D114 一期规则先行）。"""
+    rep = gate_bars([_bar("830001", "2025-12-09", "10.00"),
+                     _bar("830001", "2025-12-10", "12.90")])   # +29% ≤ 30.5% 容差内
+    assert rep.suspect == []
+
+
+def test_d114_bjb_over_limit_suspect():
+    rep = gate_bars([_bar("920001", "2025-12-09", "10.00"),
+                     _bar("920001", "2025-12-10", "13.10")])   # +31% > 30.5% ⇒ suspect
+    assert ("920001@2025-12-10", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
+
+
+def test_d114_bjb_negative_side():
+    rep = gate_bars([_bar("430047", "2025-12-09", "10.00"),
+                     _bar("430047", "2025-12-10", "6.90")])    # -31% ⇒ suspect（4xx 段）
+    assert ("430047@2025-12-10", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
+
+
+def test_d114_dlimits_mirror_gate():
+    """deep_scan._DLIMITS 与 gate._LIMIT_BY_BOARD 同口径对拍（D85 漂移风险注记的防漂移证人——
+    ⛔ deep_scan import gate 同错的对偶：测试 import 两者对拍恰是防漂移正确形态）。"""
+    import importlib.util
+    from pathlib import Path
+    from data import ingest
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "deep_scan_audit", root / "pipelines" / "deep_scan.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    g = {(p.pattern, t) for p, t in ingest._LIMIT_BY_BOARD}
+    d = {(p.pattern, t) for p, t in mod._DLIMITS}
+    assert g == d

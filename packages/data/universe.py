@@ -18,7 +18,9 @@ def board_of(code: str) -> str:
         return "创业板"
     if c.startswith("688"):
         return "科创板"
-    raise ValueError(f"code {code!r} ⛔ 非沪深 A 股主板/创业板/科创板编码（B 股/北交所 ⛔ 本宇宙）")
+    if c.startswith(("8", "4", "92")):   # 北交所（83x/87x/88x/43x/920xxx——D114 一期识别；
+        return "北交所"                   #  DEFAULT_QUOTAS ⛔ 不动——layered_universe 走 unknown 归档——数据拉取留二期）
+    raise ValueError(f"code {code!r} ⛔ 非沪深 A 股主板/创业板/科创板编码（B 股 ⛔ 本宇宙）")
 
 
 def layered_universe(codes, total: int = 300,

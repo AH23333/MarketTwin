@@ -547,7 +547,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                      side=Side.BUY if action == "buy" else Side.SELL,
                                      type=OrderType(otype_s), qty=qty, tif=Tif(tif_s),
                                      limit_price=limit_price, stop_price=stop_price)
-                segment = "star" if symbol_id.startswith("688") else "main"
+                segment = ("star" if symbol_id.startswith("688")
+                           else "bjb" if symbol_id.startswith(("8", "4", "92"))
+                           else "main")   # O8 板别判定先例 + D114 北交所 bjb（8xx/43x/920xxx）
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)
@@ -620,7 +622,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                               volume=int(r0["volume"]), halted=bool(r0["halted"]),
                               limit_up=bool(r0["limit_up"]),
                               limit_down=bool(r0["limit_down"]))
-                    segment = "star" if sym.startswith("688") else "main"
+                    segment = ("star" if sym.startswith("688")
+                               else "bjb" if sym.startswith(("8", "4", "92"))
+                               else "main")   # O8 板别判定先例 + D114 北交所 bjb
                     res = kernel_step(st, bar, (), prof, segment)
                     st = res.new_state
                     fills_all.extend({"order_id": f.order_id, "qty": f.qty,

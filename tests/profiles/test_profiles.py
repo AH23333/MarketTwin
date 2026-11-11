@@ -51,3 +51,13 @@ def test_zero_and_false_are_legal_not_missing():
 def test_gate_rejects_non_profile():
     with pytest.raises(ValueError, match="非 MarketProfile"):
         assert_rank_allowed({"market": "US_EQ"})    # ⛔ duck-typing 混入
+
+def test_d114_bjb_segment_profile():
+    """D114：cn_a_profile 北交所段位（limit 0.30 + lot 100——公开常识口径——
+    实施前需现读北交所《交易规则》核实注记——B007 时效教训）。"""
+    from decimal import Decimal
+    from profiles.cn_a import CN_A_SEGMENT_LIMITS, CN_A_SEGMENT_LOTS, cn_a_profile
+    p = cn_a_profile()
+    assert p.lot("bjb") == 100
+    assert ("bjb", Decimal("0.30")) in CN_A_SEGMENT_LIMITS
+    assert ("bjb", 100) in CN_A_SEGMENT_LOTS
