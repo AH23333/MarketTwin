@@ -139,6 +139,8 @@ class AccountState:
     last_price: tuple[tuple[str, Decimal], ...] = ()
     pending_orders: tuple[OrderIntent, ...] = ()
     last_trade_date: str = ""                 # T+1 解锁幂等锚（同 bar 多次 step ⛔ 重复解锁）
+    loan_principal: Decimal = ZERO            # 贷款未偿本金（D97 一期——Decimal 原生 D39）
+    loan_interest_accrued: Decimal = ZERO     # 贷款应计利息（单利——只对本金计息）
 
     # —— 便捷访问（不可变风格：一切返回新对象）——
     def pos(self, symbol_id: str) -> Position:
