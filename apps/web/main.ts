@@ -163,6 +163,101 @@ function renderTeaching(audit: DemoAudit): void {
   holder.append(table);
 }
 
+// 贷款面板（D100 四期——D96「前端贷款面板」兑现——负债账本维度展示 + api 模式交互）。
+// ⛔ 强平仪表 = 假接线（需完整 AccountState nav 上下文——D98 收缩注记延续——
+//    面板展示 = 负债账本维度：principal/accrued/额度进度——D100 范围注记）。
+// ⛔ secret 输入框 = 本地演示口径（127.0.0.1——用户自输 ⛔ 存储/硬编码/⛔ 生产——
+//    生产 secret ⛔ 进浏览器——生产形态需会话/令牌机制——D100 注记）。
+interface LoanState {
+  season_id: string;
+  loan_principal: string;
+  interest_accrued: string;
+  daily_rate: string;
+  updated_at: string | null;
+}
+
+// 额度上限（与服务端 kernel.loan.BORROW_LIMIT 同值——⛔ 双写漂移风险——前端展示用
+// ——漂移时进度条失真 ⛔ 静默——注记义务在面板提示）。
+const BORROW_LIMIT_FRONTEND = 1000000;
+
+async function postJson(apiPath: string, body: Record<string, string>,
+                        secret: string): Promise<Record<string, string>> {
+  const resp = await fetch(`http://127.0.0.1:${PORT}${apiPath}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Server-Secret': secret },
+    body: JSON.stringify(body),
+  });
+  const obj = (await resp.json()) as Record<string, string>;
+  if (!resp.ok) throw new Error(obj['error'] ?? `HTTP ${resp.status}`);
+  return obj;
+}
+
+function renderLoan(state: LoanState): void {
+  const holder = document.getElementById('loan') as HTMLDivElement;
+  const principal = Number(state.loan_principal);
+  const pct = Math.min(Math.round(principal / BORROW_LIMIT_FRONTEND * 100), 100);
+
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+  const rows: Array<[string, string]> = [
+    ['loan_principal', state.loan_principal],
+    ['interest_accrued', state.interest_accrued],
+    ['daily_rate', state.daily_rate],
+    ['updated_at', state.updated_at ?? '（无记录——零贷默认）'],
+    ['额度进度', `${pct}%（上限 ${BORROW_LIMIT_FRONTEND}——与服务端 kernel.loan.BORROW_LIMIT 同值）`],
+  ];
+  for (const [label, value] of rows) {
+    const card = el('div', '') as HTMLDivElement;
+    card.className = 'card';
+    const k = el('div', label) as HTMLDivElement; k.className = 'card-k';
+    const v = el('div', value) as HTMLDivElement; v.className = 'card-v';
+    card.append(k, v);
+    cards.append(card);
+  }
+  holder.append(cards);
+
+  const bar = document.createElement('progress');
+  bar.max = BORROW_LIMIT_FRONTEND;
+  bar.value = principal;
+  holder.append(bar);
+
+  const hint = el('p', '⛔ 交互需 secret（本地演示口径——api 模式——用户自输 ⛔ 存储/⛔ 生产）；'
+    + '⛔ 强平仪表 = 假接线（需完整 AccountState nav——D98 收缩注记——面板 = 负债账本维度）');
+  hint.className = 'hint';
+  holder.append(hint);
+
+  const secretIn = el('input') as HTMLInputElement;
+  secretIn.type = 'password';
+  secretIn.placeholder = 'X-Server-Secret（本地演示）';
+  const amountIn = el('input') as HTMLInputElement;
+  amountIn.placeholder = 'amount（Decimal 字符串）';
+  const statusP = el('p', '') as HTMLParagraphElement;
+  statusP.className = 'hint';
+
+  async function act(action: 'borrow' | 'repay'): Promise<void> {
+    try {
+      const out = await postJson(`/season/${SEASON}/loan/${action}`,
+        { amount: amountIn.value }, secretIn.value);
+      statusP.textContent = `${action} ✓ principal=${out['loan_principal']} `
+        + `accrued=${out['interest_accrued']}`;
+      await loadLoan();
+    } catch (e) {
+      statusP.textContent = `⛔ ${action} 失败：${String(e)}`;
+    }
+  }
+
+  const borrowBtn = el('button', '借入（POST /loan/borrow）');
+  borrowBtn.onclick = () => void act('borrow');
+  const repayBtn = el('button', '还款（POST /loan/repay）');
+  repayBtn.onclick = () => void act('repay');
+  holder.append(secretIn, amountIn, borrowBtn, repayBtn, statusP);
+}
+
+async function loadLoan(): Promise<void> {
+  const state = (await fetchJson(`/season/${SEASON}/loan`)) as LoanState;
+  renderLoan(state);
+}
+
 async function main(): Promise<void> {
   const modeP = el('p', SRC === 'api'
     ? `数据源：API http://127.0.0.1:${PORT}（B040——season=${SEASON}）`
@@ -180,6 +275,18 @@ async function main(): Promise<void> {
   } catch (e) {
     teachingHolder.append(el('p',
       `教学关演示数据未加载（${String(e)}）——file 模式需运行时拷贝 audit.json；api 模式需 API 端点可达`));
+  }
+
+  const loanHolder = document.getElementById('loan') as HTMLDivElement;
+  if (SRC === 'api') {
+    try {
+      await loadLoan();                                   // D100：GET /loan 状态展示（⛔ secret 端点）
+    } catch (e) {
+      loanHolder.append(el('p', `贷款面板未加载（${String(e)}）——api 模式需 /loan 端点可达`));
+    }
+  } else {
+    loanHolder.append(el('p',
+      '贷款面板 api 模式可用（?src=api&port=NNNN——⛔ file 模式无交互——⛔ 假交互禁用）'));
   }
 }
 

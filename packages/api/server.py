@@ -207,6 +207,29 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     except ValueError as e:
                         return self._json(503, {"error": str(e)})
                     return self._json(200, snap)
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "loan":
+                    # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；
+                    # 无行返回零贷默认（前端面板首载展示零贷——D100 裁决——⛔ 404 复杂化）；
+                    # 强平仪表 ⛔ 假接线（需完整 AccountState nav——D98 收缩注记延续——
+                    # 前端展示 = 负债账本维度（principal/accrued/额度）——D100 范围注记）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    con = sqlite3.connect(str(db_path))
+                    con.executescript(_DDL)
+                    row = con.execute("SELECT loan_principal, interest_accrued, daily_rate,"
+                                      " updated_at FROM loans WHERE season_id=?",
+                                      (sid,)).fetchone()
+                    con.close()
+                    if row is not None:
+                        return self._json(200, {"season_id": sid,
+                                                "loan_principal": row[0],
+                                                "interest_accrued": row[1],
+                                                "daily_rate": row[2],
+                                                "updated_at": row[3]})
+                    return self._json(200, {"season_id": sid, "loan_principal": "0",
+                                            "interest_accrued": "0", "daily_rate": "0.0005",
+                                            "updated_at": None})   # 零贷默认（D100）
                 if (len(parts) == 4 and parts[0] == "season" and parts[2] == "reveal"
                         and parts[3].isdigit()):
                     sid = parts[1]

@@ -425,3 +425,19 @@ def test_loan_settle_accrual_200(srv_url):
                       {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
     assert code == 200 and obj["loan"] is not None
     assert D(obj["loan"]["interest_accrued"]) == D("500")     # 0.05% × 100 万 = 500（money 精度）
+
+def test_loan_get_200(srv_url):
+    """D100：GET /loan 状态读端点（⛔ secret——快照同款公开语义——B072 前端面板数据源）。"""
+    _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "700000"})
+    code, obj = _get(srv_url + "/season/S2026Q1/loan")
+    assert code == 200
+    assert obj["loan_principal"] == "700000"                  # D39 Decimal→str 精度语义
+    assert obj["season_id"] == "S2026Q1"
+
+
+def test_loan_get_default_200(srv_url):
+    """D100：无行返回零贷默认（前端面板首载展示零贷——⛔ 404 复杂化——D100 裁决）。"""
+    code, obj = _get(srv_url + "/season/S2026Q1/loan")
+    assert code == 200
+    assert obj["loan_principal"] == "0" and obj["interest_accrued"] == "0"
+    assert obj["daily_rate"] == "0.0005" and obj["updated_at"] is None
