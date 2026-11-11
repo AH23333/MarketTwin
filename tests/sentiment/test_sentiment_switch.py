@@ -1,12 +1,13 @@
-# tests/sentiment/test_sentiment_switch.py —— D89 舆情开关骨架（B061 一期 false-only 新形态首跑）。
-# 判据：sentiment_enabled 恒 False（关路径现状全通——D89 false-only）；
-# 快照形状契约含 sentiment_enabled 布尔键（B048 一期定义——快照/账本记录开关状态）。
+# tests/sentiment/test_sentiment_switch.py —— 舆情开关证人（B061 一期骨架 + B071 三期场景 + B073
+# 设置驱动随动改造）。判据：**缺省 False**（无配置文件——D89 现状语义零破坏——D101 设置驱动演进：
+# 用户设置 data/sentiment_config.json {"enabled": bool}）；快照形状契约含 sentiment_enabled 布尔键
+# （B048 一期定义——快照/账本记录开关状态）。
 # ⛔ 联网：纯函数单元。
 from sentiment import sentiment_enabled
 
 
 def test_sentiment_disabled_by_default():
-    assert sentiment_enabled("S2026Q1") is False          # D89 false-only——恒 False
+    assert sentiment_enabled("S2026Q1") is False          # D101 缺省 False（无配置文件——现状零破坏）
 
 
 def test_sentiment_any_season_disabled():

@@ -35,9 +35,10 @@ def _map_signals(news_signals: list[dict], secret_map: dict) -> list[dict]:
 
 
 def abstract_for_blind(news_signals: list[dict], secret_map: dict,
-                       season_id: str) -> list[dict]:
-    """门控入口（D93 false-only——sentiment_enabled False ⇒ []——现状语义；
-    开启后 = _map_signals 映射输出——⛔ 输出无原始身份）。"""
-    if not sentiment_enabled(season_id):
+                       season_id: str, config_path=None) -> list[dict]:
+    """门控入口（D101 设置驱动——sentiment_enabled 读用户设置（缺省 False——D89 现状
+    语义零破坏）；开启后 = _map_signals 映射输出——⛔ 输出无原始身份；
+    config_path = 可测性参数（证人 tmp 注入——D101）。"""
+    if not sentiment_enabled(season_id, config_path=config_path):
         return []
     return _map_signals(news_signals, secret_map)
