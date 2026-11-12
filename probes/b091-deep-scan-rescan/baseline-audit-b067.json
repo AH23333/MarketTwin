@@ -1,0 +1,85 @@
+{
+ "threshold": 0.21,
+ "dlimit": [
+  [
+   "^(60|000|001)",
+   0.105
+  ],
+  [
+   "^(300|301|302|688|689)",
+   0.205
+  ]
+ ],
+ "cn_a": {
+  "symbols": 554,
+  "rows": 271460,
+  "jumps": 12,
+  "jump_on_action": 11,
+  "jump_off_action": 1,
+  "jump_samples": [
+   {
+    "symbol": "600165",
+    "ts": "2025-12-11",
+    "chg": -0.2624,
+    "prev_close": "4.0400",
+    "close": "2.9800"
+   }
+  ],
+  "zero_vol": 353,
+  "flat": 1011,
+  "physical_limit": 19,
+  "pl_on_action": 16,
+  "pl_off_action": 3,
+  "pl_samples": [
+   {
+    "symbol": "000615",
+    "ts": "2025-12-29",
+    "chg": -0.1124,
+    "prev_close": "4.1800",
+    "close": "3.7100"
+   },
+   {
+    "symbol": "000691",
+    "ts": "2026-01-05",
+    "chg": -0.1868,
+    "prev_close": "9.1000",
+    "close": "7.4000"
+   },
+   {
+    "symbol": "600165",
+    "ts": "2025-12-11",
+    "chg": -0.2624,
+    "prev_close": "4.0400",
+    "close": "2.9800"
+   }
+  ],
+  "ohlc_bad": 0,
+  "ohlc_samples": [],
+  "jump_rate": 4.4e-05
+ },
+ "us_eq": {
+  "symbols": 50,
+  "rows": 12800,
+  "jumps": 6,
+  "jump_on_action": 0,
+  "jump_off_action": 0,
+  "jump_samples": [],
+  "zero_vol": 0,
+  "flat": 0,
+  "physical_limit": 0,
+  "pl_on_action": 0,
+  "pl_off_action": 0,
+  "pl_samples": [],
+  "ohlc_bad": 0,
+  "ohlc_samples": [],
+  "jump_rate": 0.000471
+ },
+ "notes": [
+  "跳变日 ∈ actions 表 = 除权除息未复权预期（adj_factor 恒 1 口径——D49/B011）",
+  "jump_off_action = 未对照跳变（数据异常候选——⛔ 定罪，只报事实）",
+  "US_EQ 无涨跌停——跳变阈值同款只统计（美股财报日极端日真实可能）",
+  "flat 行 = 一字板或数据异常——只计数不判定",
+  "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——600165 已 D82 翻案真实特殊交易日人工解释先例）；US ⛔ 检查",
+  "ohlc_bad = OHLC 自洽存量复验（gate OHLC_INCONSISTENT 存量面——K016 修复后预期零）"
+ ]
+}
