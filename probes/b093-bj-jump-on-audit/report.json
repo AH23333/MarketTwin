@@ -1,0 +1,586 @@
+{
+ "scope": "bj jump on（|chg|>0.31 且 ts ∈ actions_dates）逐案抽样——B092 D129 段位化后 on 面语义核验",
+ "threshold": 0.31,
+ "cases_total": 24,
+ "with_split_leg": 24,
+ "dev_vs_ref_max": 0.0963,
+ "dev_vs_ref_over_10pct": 0,
+ "cases": [
+  {
+   "symbol": "920002",
+   "ts": "2026-05-27",
+   "chg": -0.3425,
+   "prev_close": 97.5,
+   "close": 64.11,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.1,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.1,
+   "ref_price": 69.5714,
+   "ref_chg": -0.2864,
+   "dev_vs_ref": -0.0785
+  },
+  {
+   "symbol": "920003",
+   "ts": "2026-07-08",
+   "chg": -0.3376,
+   "prev_close": 26.75,
+   "close": 17.72,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 1.0,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 1.0,
+   "ref_price": 18.3929,
+   "ref_chg": -0.3124,
+   "dev_vs_ref": -0.0366
+  },
+  {
+   "symbol": "920026",
+   "ts": "2026-06-10",
+   "chg": -0.3196,
+   "prev_close": 36.01,
+   "close": 24.5,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.3,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.3,
+   "ref_price": 25.5071,
+   "ref_chg": -0.2917,
+   "dev_vs_ref": -0.0395
+  },
+  {
+   "symbol": "920029",
+   "ts": "2026-05-29",
+   "chg": -0.3516,
+   "prev_close": 67.44,
+   "close": 43.73,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 1.6,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.49
+    }
+   ],
+   "split_ratio_max": 1.49,
+   "cash_sum": 1.6,
+   "ref_price": 44.1879,
+   "ref_chg": -0.3448,
+   "dev_vs_ref": -0.0104
+  },
+  {
+   "symbol": "920066",
+   "ts": "2025-05-30",
+   "chg": -0.3189,
+   "prev_close": 45.6,
+   "close": 31.06,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.1,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.1,
+   "ref_price": 32.5,
+   "ref_chg": -0.2873,
+   "dev_vs_ref": -0.0443
+  },
+  {
+   "symbol": "920082",
+   "ts": "2026-05-27",
+   "chg": -0.32,
+   "prev_close": 13.47,
+   "close": 9.16,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.13,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.13,
+   "ref_price": 9.5286,
+   "ref_chg": -0.2926,
+   "dev_vs_ref": -0.0387
+  },
+  {
+   "symbol": "920100",
+   "ts": "2026-05-27",
+   "chg": -0.3506,
+   "prev_close": 66.21,
+   "close": 43.0,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.28,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.28,
+   "ref_price": 47.0929,
+   "ref_chg": -0.2887,
+   "dev_vs_ref": -0.0869
+  },
+  {
+   "symbol": "920112",
+   "ts": "2026-06-24",
+   "chg": -0.331,
+   "prev_close": 25.59,
+   "close": 17.12,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.1,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.1,
+   "ref_price": 18.2071,
+   "ref_chg": -0.2885,
+   "dev_vs_ref": -0.0597
+  },
+  {
+   "symbol": "920158",
+   "ts": "2026-05-18",
+   "chg": -0.3256,
+   "prev_close": 17.35,
+   "close": 11.7,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.35,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.35,
+   "ref_price": 12.1429,
+   "ref_chg": -0.3001,
+   "dev_vs_ref": -0.0365
+  },
+  {
+   "symbol": "920187",
+   "ts": "2026-05-27",
+   "chg": -0.3563,
+   "prev_close": 33.68,
+   "close": 21.68,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.5,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.45
+    }
+   ],
+   "split_ratio_max": 1.45,
+   "cash_sum": 0.5,
+   "ref_price": 22.8828,
+   "ref_chg": -0.3206,
+   "dev_vs_ref": -0.0526
+  },
+  {
+   "symbol": "920208",
+   "ts": "2025-07-02",
+   "chg": -0.324,
+   "prev_close": 37.28,
+   "close": 25.2,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 1.0,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 1.0,
+   "ref_price": 25.9143,
+   "ref_chg": -0.3049,
+   "dev_vs_ref": -0.0276
+  },
+  {
+   "symbol": "920208",
+   "ts": "2026-06-15",
+   "chg": -0.3533,
+   "prev_close": 22.39,
+   "close": 14.48,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.8,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.8,
+   "ref_price": 15.4214,
+   "ref_chg": -0.3112,
+   "dev_vs_ref": -0.061
+  },
+  {
+   "symbol": "920242",
+   "ts": "2026-06-22",
+   "chg": -0.3153,
+   "prev_close": 23.06,
+   "close": 15.79,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.5,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.5,
+   "ref_price": 16.1143,
+   "ref_chg": -0.3012,
+   "dev_vs_ref": -0.0201
+  },
+  {
+   "symbol": "920273",
+   "ts": "2025-04-29",
+   "chg": -0.3283,
+   "prev_close": 58.88,
+   "close": 39.55,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.5,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.5,
+   "ref_price": 41.7,
+   "ref_chg": -0.2918,
+   "dev_vs_ref": -0.0516
+  },
+  {
+   "symbol": "920375",
+   "ts": "2026-06-03",
+   "chg": -0.3132,
+   "prev_close": 13.76,
+   "close": 9.45,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.05,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.05,
+   "ref_price": 9.7929,
+   "ref_chg": -0.2883,
+   "dev_vs_ref": -0.035
+  },
+  {
+   "symbol": "920403",
+   "ts": "2025-06-13",
+   "chg": -0.3199,
+   "prev_close": 36.17,
+   "close": 24.6,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.2,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.2,
+   "ref_price": 25.6929,
+   "ref_chg": -0.2897,
+   "dev_vs_ref": -0.0425
+  },
+  {
+   "symbol": "920425",
+   "ts": "2025-06-20",
+   "chg": -0.3581,
+   "prev_close": 35.69,
+   "close": 22.91,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.2,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.2,
+   "ref_price": 25.35,
+   "ref_chg": -0.2897,
+   "dev_vs_ref": -0.0963
+  },
+  {
+   "symbol": "920478",
+   "ts": "2026-05-20",
+   "chg": -0.3204,
+   "prev_close": 15.67,
+   "close": 10.65,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.15,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.15,
+   "ref_price": 11.0857,
+   "ref_chg": -0.2926,
+   "dev_vs_ref": -0.0393
+  },
+  {
+   "symbol": "920522",
+   "ts": "2025-05-28",
+   "chg": -0.3186,
+   "prev_close": 57.43,
+   "close": 39.13,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.3,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.3,
+   "ref_price": 40.8071,
+   "ref_chg": -0.2894,
+   "dev_vs_ref": -0.0411
+  },
+  {
+   "symbol": "920699",
+   "ts": "2026-07-10",
+   "chg": -0.3532,
+   "prev_close": 139.0,
+   "close": 89.9,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.38,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.38,
+   "ref_price": 99.0143,
+   "ref_chg": -0.2877,
+   "dev_vs_ref": -0.0921
+  },
+  {
+   "symbol": "920735",
+   "ts": "2025-05-29",
+   "chg": -0.3261,
+   "prev_close": 54.93,
+   "close": 37.02,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.46,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.5
+    }
+   ],
+   "split_ratio_max": 1.5,
+   "cash_sum": 0.46,
+   "ref_price": 36.3133,
+   "ref_chg": -0.3389,
+   "dev_vs_ref": 0.0195
+  },
+  {
+   "symbol": "920768",
+   "ts": "2026-05-26",
+   "chg": -0.3192,
+   "prev_close": 11.78,
+   "close": 8.02,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.15,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.15,
+   "ref_price": 8.3071,
+   "ref_chg": -0.2948,
+   "dev_vs_ref": -0.0346
+  },
+  {
+   "symbol": "920833",
+   "ts": "2026-06-30",
+   "chg": -0.3328,
+   "prev_close": 13.46,
+   "close": 8.98,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.1,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.4
+    }
+   ],
+   "split_ratio_max": 1.4,
+   "cash_sum": 0.1,
+   "ref_price": 9.5429,
+   "ref_chg": -0.291,
+   "dev_vs_ref": -0.059
+  },
+  {
+   "symbol": "920926",
+   "ts": "2025-05-28",
+   "chg": -0.3529,
+   "prev_close": 28.25,
+   "close": 18.28,
+   "actions": [
+    {
+     "type": "DIVIDEND",
+     "cash": 0.4,
+     "ratio": null
+    },
+    {
+     "type": "SPLIT",
+     "cash": 0.0,
+     "ratio": 1.46
+    }
+   ],
+   "split_ratio_max": 1.46,
+   "cash_sum": 0.4,
+   "ref_price": 19.0753,
+   "ref_chg": -0.3248,
+   "dev_vs_ref": -0.0417
+  }
+ ]
+}
