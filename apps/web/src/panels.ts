@@ -1,0 +1,870 @@
+// src/panels.ts —— 八大面板（B087 前端体验刀——网页游戏门面）。
+// 纪律延续：⛔ 假接线（数据不可得 ⇒ 显式空态/禁用态+原因）；⛔ file 假交互；
+// ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
+// ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
+
+import { api, SRC, PORT, SEASON, getSecret, setSecret } from "./api.js";
+import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
+import {
+  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
+  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
+} from "./ui.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult } from "./types.js";
+
+// ---------------- 缓存 ----------------
+let snap: Snapshot | null = null;
+const symSeries = new Map<string, CandleDatum[]>();
+const tsOrder: string[] = [];
+let acct: AccountStateView | null = null;
+let loan: LoanState | null = null;
+
+export function seasonLabel(): string { return snap?.season_id ?? SEASON; }
+
+async function ensureSnapshot(): Promise<Snapshot> {
+  if (!snap) {
+    snap = await api.snapshot();
+    indexSnapshot(snap);
+  }
+  return snap;
+}
+
+function indexSnapshot(s: Snapshot): void {
+  symSeries.clear();
+  const tset = new Set<string>();
+  for (const b of s.blind_bars) {
+    let arr = symSeries.get(b.symbol_id);
+    if (!arr) { arr = []; symSeries.set(b.symbol_id, arr); }
+    arr.push({ t: b.ts, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: b.volume });
+    tset.add(b.ts);
+  }
+  tsOrder.length = 0;
+  tsOrder.push(...[...tset].sort());
+  for (const arr of symSeries.values()) arr.sort((a, b) => (a.t < b.t ? -1 : 1));
+}
+
+function topMovers(limit: number): Array<{ sym: string; last: CandleDatum; chg: number; prev: CandleDatum | null }> {
+  const out: Array<{ sym: string; last: CandleDatum; chg: number; prev: CandleDatum | null }> = [];
+  for (const [sym, arr] of symSeries) {
+    if (arr.length < 2) continue;
+    const last = arr[arr.length - 1];
+    const prev = arr[0];
+    out.push({ sym, last, prev, chg: ((last.c - prev.c) / prev.c) * 100 });
+  }
+  out.sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg));
+  return out.slice(0, limit);
+}
+
+// ---------------- 小工具 ----------------
+function panelShell(title: string, hint: string): HTMLElement {
+  const head = el("div", { className: "panel-head" });
+  head.append(el("h2", { text: title }), el("span", { className: "hint", text: hint }));
+  return head;
+}
+
+function card(k: string, v: string, x?: string, big = false): HTMLElement {
+  const c = el("div", { className: "card" });
+  c.append(el("div", { className: "card-k", text: k }));
+  const vn = el("div", { className: "card-v" + (big ? " lg" : ""), text: v });
+  c.append(vn);
+  if (x !== undefined) c.append(el("div", { className: "card-x", text: x }));
+  return c;
+}
+
+function numCard(k: string, n: number, digits = 2, x?: string): HTMLElement {
+  const c = card(k, fmt.money(n), x, true);
+  const v = c.querySelector(".card-v") as HTMLElement;
+  countUp(v, n, digits);
+  return c;
+}
+function countUp(v: HTMLElement, n: number, digits: number): void {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || Math.abs(n) > 1e15) { v.textContent = fmt.money(n); return; }
+  const t0 = performance.now(), dur = 620;
+  const tick = (t: number): void => {
+    const k = Math.min(1, (t - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    v.textContent = fmt.money(n * e);
+    if (k < 1) requestAnimationFrame(tick);
+    else v.textContent = fmt.money(n);
+  };
+  requestAnimationFrame(tick);
+}
+
+function fileOnlyBadge(): HTMLElement {
+  return el("span", { className: "badge badge-warn", text: "file 模式——展示为主" });
+}
+
+// ============================================================
+// P1 双盘行情
+// ============================================================
+export async function renderMarket(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("盲盘行情",
+    "混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）"));
+  try {
+    const s = await ensureSnapshot();
+    if (SRC === "file") host.append(fileOnlyBadge());
+
+    // 主图区
+    const chart = el("div", { className: "chart-card" });
+    const head = el("div", { className: "chart-head" });
+    head.append(el("h3", { text: "行情主图" }));
+    const sel = el("select", { attrs: { "aria-label": "选择标的", style: "max-width:220px" } }) as HTMLSelectElement;
+    const chips = el("div", { className: "row" });
+    const metaRow = el("div", { className: "meta" });
+    head.append(sel, metaRow);
+    chart.append(head);
+
+    // 图例 chips（涨跌幅 Top）
+    const movers = topMovers(6);
+    for (const m of movers) {
+      const c = el("button", { className: "chip", text: m.sym.replace("B4", "…") });
+      c.title = `最近区间涨跌 ${fmt.pct(m.chg)}`;
+      c.classList.add(m.chg >= 0 ? "chip-up" : "chip-down");
+      c.addEventListener("click", () => { sel.value = m.sym; pick(m.sym); });
+      chips.append(c);
+    }
+
+    // 全池等权指数曲线（展示派生口径注记）
+    const hostMain = el("div", { className: "chart-host" });
+    chart.append(hostMain);
+    const foot = el("div", { className: "row", style: "padding:10px 16px;border-top:1px solid var(--line-1)" });
+    foot.append(el("span", { className: "hint", text: `滚轮缩放 · 拖拽平移 · 悬停看 OHLCV——共 ${s.blind_bars.length.toLocaleString()} bars / ${symSeries.size} 只 × ${tsOrder.length} 日` }));
+    const idxSwitch = el("label", { className: "switch" });
+    const idxCb = el("input", { attrs: { type: "checkbox" } }) as HTMLInputElement;
+    idxSwitch.append(idxCb, el("span", { className: "track" }), el("span", { text: "全池等权指数" }));
+    foot.append(el("span", { className: "spacer", attrs: { style: "flex:1" } }), idxSwitch);
+    chart.append(foot);
+    host.append(chart);
+    host.append(chips);
+    // 指数卡
+    const idxCard = el("div", { className: "chart-card", attrs: { style: "margin-top:16px" } });
+    { const h1 = el("div", { className: "chart-head" }); h1.append(el("h3", { text: "全池等权指数（展示派生——区间累计，⛔ 服务端结算口径）" })); idxCard.append(h1); }
+    const idxHost = el("div", { className: "chart-host sm" });
+    idxCard.append(idxHost);
+    host.append(idxCard);
+
+    // ===== 标的列表 =====
+    const tblHead = el("div", { className: "panel-head", style: "margin-top:26px" });
+    const search = el("input", { attrs: { type: "search", placeholder: "搜索 rand_id…", style: "max-width:240px", "aria-label": "搜索标的" } });
+    tblHead.append(el("h2", { text: "标的列表" }), search);
+    host.append(tblHead);
+    const tableWrap = el("div", { className: "tbl-wrap" });
+    host.append(tableWrap);
+
+    const listRows = Array.from(symSeries.entries())
+      .map(([sym, arr]) => {
+        const last = arr[arr.length - 1], prev = arr.length > 1 ? arr[arr.length - 2] : arr[0];
+        const rangeChg = arr.length > 1 ? ((last.c - arr[0].c) / arr[0].c) * 100 : 0;
+        return { sym, last, prev, rangeChg, closes: arr.map(d => d.c).slice(-16) };
+      });
+
+    function buildTable(filter: string): void {
+      tableWrap.textContent = "";
+      const tb = el("table");
+      const thead = el("thead");
+      const htrow = el("tr");
+      type RowKey = "last" | "chg1d" | "rangeChg" | "vol" | "spark";
+      const cols: Array<[string, RowKey | null]> = [
+        ["rand_id", null], ["最新收盘", "last"], ["日涨跌", "chg1d"],
+        ["区间涨跌", "rangeChg"], ["成交量", "vol"], ["近 16 日", "spark"],
+      ];
+      let sortKey = "chg1d";
+      let sortDir = -1;
+      const valueOf = (r: (typeof listRows)[number], key: string): number => {
+        switch (key) {
+          case "last": return r.last.c;
+          case "chg1d": return ((r.last.c - r.prev.c) / r.prev.c) * 100;
+          case "rangeChg": return r.rangeChg;
+          case "vol": return r.last.v;
+          default: return 0;
+        }
+      };
+      for (const [label, key] of cols) {
+        const th = el("th", { text: label });
+        if (key && key !== "spark") {
+          const k: string = key;
+          th.classList.add("sortable");
+          th.addEventListener("click", () => {
+            sortDir = sortKey === k ? -sortDir : -1;
+            sortKey = k;
+            buildTable(search.value);
+          });
+        }
+        htrow.append(th);
+      }
+      thead.append(htrow);
+      const tbody = el("tbody");
+      const rows = listRows
+        .filter(r => !filter || r.sym.toLowerCase().includes(filter.toLowerCase()))
+        .sort((a, b) => {
+          if (sortKey === "spark") return a.sym.localeCompare(b.sym);
+          return (valueOf(a, sortKey) - valueOf(b, sortKey)) * sortDir;
+        });
+      for (const r of rows.slice(0, 150)) {
+        const d1 = ((r.last.c - r.prev.c) / r.prev.c) * 100;
+        const tr = el("tr", { className: d1 >= 0 ? "hl-up" : "hl-down" });
+        const tds: Array<HTMLElement | SVGElement> = [
+          el("td", { className: "mono", text: r.sym }),
+          el("td", { className: "mono", text: fmt.money(r.last.c) }),
+          el("td", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: fmt.pct(d1) }),
+          el("td", { className: `mono ${r.rangeChg >= 0 ? "up" : "down"}`, text: fmt.pct(r.rangeChg) }),
+          el("td", { className: "mono", text: fmt.big(r.last.v) }),
+          el("td"),
+        ];
+        tds[5].append(sparkline(r.closes, r.rangeChg >= 0));
+        for (const td of tds) tr.append(td);
+        tr.addEventListener("click", () => { sel.value = r.sym; pick(r.sym); window.scrollTo({ top: 0, behavior: "smooth" }); });
+        tbody.append(tr);
+      }
+      tb.append(thead, tbody);
+      tableWrap.append(tb);
+      if (rows.length > 150) {
+        tableWrap.append(el("div", { className: "empty", text: `仅显示前 150 / 共 ${rows.length}——用搜索或排序定位` }));
+      }
+    }
+
+    search.addEventListener("input", () => buildTable(search.value));
+
+    // select 选项（按区间涨跌排序）
+    const sortedSyms = [...symSeries.keys()].sort((a, b) => {
+      const ma = listRows.find(r => r.sym === a), mb = listRows.find(r => r.sym === b);
+      return (mb?.rangeChg ?? 0) - (ma?.rangeChg ?? 0);
+    });
+    for (const sym of sortedSyms) {
+      const opt = document.createElement("option");
+      opt.value = sym; opt.textContent = sym;
+      sel.append(opt);
+    }
+
+    function indexPoints(): LinePoint[] {
+      const syms = Array.from(symSeries.keys());
+      const pxm = new Map<string, Map<string, number>>();
+      for (const s2 of syms) {
+        const m = new Map<string, number>();
+        for (const d of symSeries.get(s2) ?? []) m.set(d.t, d.c);
+        pxm.set(s2, m);
+      }
+      const pts: LinePoint[] = [];
+      let acc = 100;
+      for (let i = 1; i < tsOrder.length; i++) {
+        const prevT = tsOrder[i - 1], curT = tsOrder[i];
+        if (prevT === undefined || curT === undefined) continue;
+        let sum = 0, cnt = 0;
+        for (const s2 of syms) {
+          const p0 = pxm.get(s2)?.get(prevT), p1 = pxm.get(s2)?.get(curT);
+          if (p0 !== undefined && p1 !== undefined && p0 > 0) { sum += p1 / p0 - 1; cnt++; }
+        }
+        if (cnt > 0) acc *= 1 + sum / cnt;
+        pts.push({ t: curT.replace("B-", "D"), y: acc });
+      }
+      return [{ t: tsOrder[0]?.replace("B-", "D") ?? "D1", y: 100 }, ...pts];
+    }
+    let showIndex = false;
+    function pick(sym: string): void {
+      metaRow.textContent = "";
+      metaRow.append(el("span", { text: "rand_id" }), el("b", { className: "mono", text: sym }));
+      if (showIndex || !symSeries.has(sym)) { renderIndexCurve(); return; }
+      const arr = symSeries.get(sym) ?? [];
+      const last = arr[arr.length - 1];
+      const prev = arr.length > 1 ? arr[arr.length - 2] : last;
+      const d1 = ((last.c - prev.c) / prev.c) * 100;
+      metaRow.append(el("span", { text: "最新" }), el("b", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: `${fmt.money(last.c)}（${fmt.pct(d1)}）` }));
+      metaRow.append(el("span", { className: "badge", text: `I5 新鲜度：DELAYED——快照口径 ⛔ 实时` }));
+      mountChart("market-main", hostMain, () => renderKline(hostMain, arr));
+    }
+    function renderIndexCurve(): void {
+      const pts = indexPoints();
+      const last = pts[pts.length - 1];
+      metaRow.textContent = "";
+      metaRow.append(el("span", { className: "hint", text: `等权指数 —— ${pts.length - 1} 日累计 ${fmt.pct((last?.y ?? 100) - 100, 2)}（展示派生口径）` }));
+      mountChart("market-main", hostMain, () => renderLine(hostMain, pts, { label: "等权指数" }));
+    }
+
+    idxCb.addEventListener("change", () => { showIndex = idxCb.checked; if (showIndex) renderIndexCurve(); else pick(sel.value); });
+    sel.addEventListener("change", () => { showIndex = false; idxCb.checked = false; pick(sel.value); });
+    buildTable("");
+    sel.value = sortedSyms[0];
+    pick(sel.value);
+    // 指数卡初始挂载（此前只建容器未绘制——B087 浏览器实测咬出的静默空卡缺陷）
+    mountChart("market-index", idxHost, () => renderLine(idxHost, indexPoints()));
+  } catch (e) {
+    host.append(el("div", { className: "empty", text: `⛔ 快照加载失败：${String(e)}` }));
+  }
+}
+
+// ============================================================
+// P2 交易台
+// ============================================================
+export async function renderTrade(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("交易台", "服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）"));
+  if (SRC !== "api") {
+    const lock = el("div", { className: "card", style: "border-color:var(--warn)" });
+    lock.append(el("div", { className: "card-k", text: "交互锁定" }));
+    lock.append(el("p", { className: "hint", text: `file 模式 ⛔ 假交互（D100 纪律延续）。启动后端后以 ?src=api&port=NNNN 打开即可实盘：\npython packages/api/server.py（env MARKETTWIN_SERVER_SECRET —— 起服打印端口）` }));
+    host.append(lock);
+    return;
+  }
+  try {
+    acct = await api.account();
+  } catch (e) { toast(`账户读取失败：${String(e)}`, "err"); return; }
+
+  const secCard = el("div", { className: "card" });
+  secCard.append(el("div", { className: "card-k", text: "X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）" }));
+  const secIn = el("input", { attrs: { type: "password", placeholder: "服务端 secret——用户自输" } }) as HTMLInputElement;
+  secIn.value = getSecret();
+  const secSave = el("button", { text: "保存到本会话", className: "btn" });
+  secSave.addEventListener("click", () => {
+    setSecret(secIn.value.trim());
+    toast(secIn.value ? "secret 已就绪（本会话内存态）" : "secret 已清空", "ok");
+    void renderTrade(host);
+  });
+  const secRow = el("div", { className: "row", style: "margin-top:8px" });
+  secRow.append(secIn, secSave);
+  secCard.append(secRow);
+  host.append(secCard);
+
+  const grid = el("div", { className: "grid-32" });
+  const formCard = el("div", { className: "card" });
+  const sideCard = el("div", { className: "col" });
+  grid.append(formCard, sideCard);
+  host.append(grid);
+
+  formCard.append(el("div", { className: "card-k", text: "下单（POST /trade/buy|sell——四订单类型 × 四 TIF 全通 D110）" }));
+  const fg = el("div", { className: "form-grid", attrs: { style: "margin-top:10px" } });
+  formCard.append(fg);
+
+  const mkField = (label: string, node: HTMLElement): HTMLElement => {
+    const f = el("div", { className: "field" });
+    f.append(el("label", { text: label }));
+    f.append(node);
+    return f;
+  };
+  const sym = el("input", { attrs: { placeholder: "LIVE 代码（600165 / 920001 / 0000001）" } }) as HTMLInputElement;
+  const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric" } }) as HTMLInputElement;
+  const day = el("input", { attrs: { type: "date", value: recentTradeDate().toISOString().slice(0, 10) } }) as HTMLInputElement;
+  const otype = el("select") as HTMLSelectElement;
+  for (const t of ["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]) {
+    const o = document.createElement("option"); o.value = t; o.textContent = t; otype.append(o);
+  }
+  const tif = el("select") as HTMLSelectElement;
+  for (const t of ["DAY", "GTC", "IOC", "FOK"]) {
+    const o = document.createElement("option"); o.value = t; o.textContent = t; tif.append(o);
+  }
+  const limitIn = el("input", { attrs: { placeholder: "limit_price", inputmode: "decimal" } }) as HTMLInputElement;
+  const stopIn = el("input", { attrs: { placeholder: "stop_price", inputmode: "decimal" } }) as HTMLInputElement;
+  fg.append(mkField("标的 symbol_id", sym), mkField("数量 qty", qty),
+    mkField("信号日（次日成交）", day), mkField("订单类型", otype),
+    mkField("TIF", tif), mkField("限价", limitIn), mkField("止损价", stopIn));
+
+  // 语义必填提示（服务端显式 400 防线——前端只做条件显隐 ⛔ 拦截语义）
+  const semHint = el("div", { className: "hint", text: "LIMIT/STOP_LIMIT ⇒ limit_price 必填；STOP/STOP_LIMIT ⇒ stop_price 必填（服务端显式 400 ⛔ 静默 0 价）。IOC/FOK ⇒ 参与率 cap 场景部分成交/全单拒。" });
+  formCard.append(semHint);
+  otype.addEventListener("change", () => {
+    const t = otype.value;
+    limitIn.parentElement?.style.setProperty("display", (t === "LIMIT" || t === "STOP_LIMIT") ? "" : "none");
+    stopIn.parentElement?.style.setProperty("display", (t === "STOP" || t === "STOP_LIMIT") ? "" : "none");
+  });
+  // 初始隐显
+  limitIn.parentElement?.style.setProperty("display", "none");
+  stopIn.parentElement?.style.setProperty("display", "none");
+
+  const actions = el("div", { className: "row", style: "margin-top:14px" });
+  formCard.append(actions);
+  const status = el("div", { className: "status-line", attrs: { id: "trade-status" } });
+  formCard.append(status);
+
+  function currentBody(): Record<string, string> {
+    const b: Record<string, string> = { symbol_id: sym.value.trim(), qty: qty.value.trim(), trade_date: day.value };
+    if (otype.value !== "MARKET") b["type"] = otype.value;
+    if (tif.value !== "DAY") b["tif"] = tif.value;
+    if (limitIn.value.trim()) b["limit_price"] = limitIn.value.trim();
+    if (stopIn.value.trim()) b["stop_price"] = stopIn.value.trim();
+    return b;
+  }
+  async function act(kind: "buy" | "sell"): Promise<void> {
+    status.textContent = "…";
+    try {
+      const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());
+      tradeReceipt(status, r);
+      toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
+      acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
+      renderSide();
+    } catch (e) {
+      status.textContent = `⛔ ${String(e)}`;
+    }
+  }
+  const buyBtn = el("button", { text: "买入", className: "btn btn-buy" });
+  const sellBtn = el("button", { text: "卖出", className: "btn btn-sell" });
+  buyBtn.addEventListener("click", () => void act("buy"));
+  sellBtn.addEventListener("click", () => void act("sell"));
+  actions.append(buyBtn, sellBtn);
+
+  // 挂单推进
+  const advRow = el("div", { className: "row", style: "margin-top:12px;padding-top:12px;border-top:1px solid var(--line-1)" });
+  const advDay = el("input", { attrs: { type: "date", value: day.value, "aria-label": "推进目标日" } }) as HTMLInputElement;
+  const advBtn = el("button", { text: "推进挂单（/trade/advance）", className: "btn" });
+  advRow.append(el("span", { className: "hint", text: "推进目标日：" }), advDay, advBtn);
+  formCard.append(advRow);
+
+  async function adv(): Promise<void> {
+    advBtn.textContent = "…";
+    try {
+      const r = await api.advance(advDay.value);
+      tradeReceipt(status, r);
+      toast(`advanc 成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
+      acct = await api.account();
+      renderSide();
+    } catch (e) { status.textContent = `⛔ advance：${String(e)}`; }
+    advBtn.textContent = "推进挂单（/trade/advance）";
+  }
+  advBtn.addEventListener("click", () => void adv());
+
+  // 右侧：账户快照 + 持仓速览
+  function renderSide(): void {
+    sideCard.textContent = "";
+    if (!acct) return;
+    const cards = el("div", { className: "cards" });
+    cards.append(
+      numCard("现金 cash", +acct.cash),
+      numCard("净值 nav（服务端 ⛔ 前端重算）", +acct.nav),
+    );
+    const ratio = acct.margin_ratio === null ? null : Number(acct.margin_ratio);
+    if (ratio === null) {
+      cards.append(card("强平线", "无负债", `margin_ratio = null（D97 语义）`));
+    } else {
+      const danger = ratio < MARGIN_CALL_RATIO_FRONTEND;
+      const c = card("维持担保比例", ratio.toFixed(2),
+        danger ? `⚠ 低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}——settle 将自动强平（D104）` : `强平线 ${MARGIN_CALL_RATIO_FRONTEND}`);
+      const vEl = c.querySelector(".card-v") as HTMLElement;
+      vEl.style.color = danger ? "var(--danger)" : "var(--ok)";
+      cards.append(c);
+    }
+    sideCard.append(cards);
+
+    const posWrap = el("div", { className: "tbl-wrap", attrs: { style: "max-height:340px" } });
+    const tb = el("table");
+    const h = el("tr");
+    for (const t of ["symbol", "持仓", "可卖（T+1 锁定）", "成本", "现值成本计"]) h.append(el("th", { text: t }));
+    const thead = el("thead"); const tbody = el("tbody");
+    thead.append(h);
+    for (const p of acct.positions) {
+      const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
+      const locked = avail < p.qty;
+      const tr = el("tr");
+      tr.append(el("td", { className: "mono", text: p.symbol_id }),
+        el("td", { className: "mono", text: fmt.int(p.qty) }),
+        el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? "（锁定）" : ""}` }),
+        el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
+        el("td", { className: "mono", text: fmt.money(p.qty * +p.cost_basis) }));
+      tbody.append(tr);
+    }
+    if (acct.positions.length === 0) tbody.append(emptyRow("当前零持仓"));
+    tb.append(thead, tbody);
+    posWrap.append(tb);
+    const head = el("div", { className: "panel-head" });
+    head.append(el("h2", { text: "持仓与挂单" }));
+    sideCard.append(head, posWrap);
+
+    const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
+    const ptb = el("table");
+    const ptRow = el("tr");
+    for (const t of ["id", "标的", "方向", "类型", "量", "TIF", "限价", "止损"]) ptRow.append(el("th", { text: t }));
+    const pthead = el("thead"); pthead.append(ptRow);
+    const ptbody = el("tbody");
+    for (const o of acct.pending_orders) {
+      const tr = el("tr");
+      tr.append(el("td", { className: "mono", text: o.order_id.slice(-10) }),
+        el("td", { className: "mono", text: o.symbol_id }),
+        el("td", { text: o.side }), el("td", { text: o.type }),
+        el("td", { className: "mono", text: fmt.int(o.qty) }),
+        el("td", { text: o.tif }),
+        el("td", { className: "mono", text: o.limit_price ?? "—" }),
+        el("td", { className: "mono", text: o.stop_price ?? "—"}));
+      tr.title = o.order_id;
+      ptbody.append(tr);
+    }
+    if (acct.pending_orders.length === 0) ptbody.append(emptyRow("零挂单（GTC 挂单在此列，advance 推进撮合）"));
+    ptb.append(pthead, ptbody);
+    pendWrap.append(ptb);
+    const ph = el("div", { className: "panel-head" });
+    ph.append(el("h2", { text: `挂单（${acct.pending_orders.length}）` }));
+    sideCard.append(ph, pendWrap);
+  }
+  renderSide();
+}
+
+function tradeReceipt(status: HTMLElement, r: TradeResult): void {
+  const lines: string[] = [];
+  if (r.fills.length) {
+    lines.push(`成交：` + r.fills.map(f => `${f.qty}股@${f.price}（费 ${f.costs_total}）`).join("，"));
+  }
+  if (r.rejects.length) lines.push(`拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，"));
+  if (r.pending.length) lines.push(`挂单中 ${r.pending.length} 单`);
+  lines.push(`cash ${fmt.money(r.cash)} → nav ${fmt.money(r.nav)}`);
+  status.textContent = lines.join("\n");
+}
+
+function emptyRow(text: string): HTMLElement {
+  const td = el("td", { className: "empty" });
+  td.setAttribute("colspan", "8");
+  td.textContent = text;
+  const tr = el("tr");
+  tr.append(td);
+  return tr;
+}
+
+function recentTradeDate(): Date {
+  // 缺省信号日 = 今天 - 1 天（次日有 bar 概率最高；用户可改——⛔ 服务端语义前端猜测）
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return d;
+}
+
+// ============================================================
+// P3 账户
+// ============================================================
+export async function renderAccount(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("我的账户", "cash/nav/持仓/挂单——服务端权威（I4）"));
+  if (SRC !== "api") { host.append(fileOnlyBadge()); }
+  try {
+    acct = await api.account();
+    const s = await ensureSnapshot();
+    const cards = el("div", { className: "cards" });
+    cards.append(numCard("现金 cash", +acct.cash), numCard("净值 nav", +acct.nav));
+    cards.append(numCard("负债合计", +acct.loan_principal + +acct.loan_interest_accrued, 2,
+      `本金 ${fmt.money(acct.loan_principal)} + 应计息 ${fmt.money(acct.loan_interest_accrued)}`));
+    const ratio = acct.margin_ratio === null ? null : Number(acct.margin_ratio);
+    cards.append(card("维持担保比例", ratio === null ? "无负债" : ratio.toFixed(2),
+      ratio === null ? "" : ratio < MARGIN_CALL_RATIO_FRONTEND ? "⚠ 低于强平线，settle 自动强平" : `强平线 ${MARGIN_CALL_RATIO_FRONTEND}`));
+    cards.append(card("赛季", s.season_id, `盲窗口 ${s.reveal_schedule.length} 交易日 · ${symSeries.size} 只`));
+    host.append(cards);
+
+    // 持仓表 + 挂单表复用交易台逻辑（简化：直接内联表）
+    const wrap = el("div", { className: "tbl-wrap", style: "margin-top:18px" });
+    const tb = el("table");
+    const thead = el("thead");
+    const h = el("tr");
+    for (const t of ["symbol", "数量", "可卖", "成本", "市值(成本)"]) h.append(el("th", { text: t }));
+    thead.append(h);
+    const tbody = el("tbody");
+    for (const p of acct.positions) {
+      const tr = el("tr");
+      const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
+      const locked = avail < p.qty;
+      tr.append(el("td", { className: "mono", text: p.symbol_id }),
+        el("td", { className: "mono", text: fmt.int(p.qty) }),
+        el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? " 🔒" : ""}` }),
+        el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
+        el("td", { className: "mono", text: fmt.money(+p.cost_basis * p.qty) }));
+      tbody.append(tr);
+    }
+    if (!acct.positions.length) tbody.append(emptyRow("零持仓——去「交易台」下第一单"));
+    tb.append(thead, tbody);
+    wrap.append(tb);
+    host.append(wrap);
+    const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。" });
+    host.append(hint);
+  } catch (e) {
+    host.append(el("div", { className: "empty", text: `⛔ 账户读取失败：${String(e)}` }));
+  }
+}
+
+// ============================================================
+// P4 贷款
+// ============================================================
+export async function renderLoan(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("两融借款", "日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x"));
+  try {
+    loan = await api.loan();
+  } catch (e) {
+    host.append(el("div", { className: "empty", text: `⛔ 贷款状态读取失败：${String(e)}` }));
+    return;
+  }
+  const principal = Number(loan.loan_principal);
+  const pct = Math.min(100, (principal / BORROW_LIMIT_FRONTEND) * 100);
+  const cards = el("div", { className: "cards" });
+  cards.append(
+    numCard("未偿本金", principal),
+    numCard("应计利息", Number(loan.interest_accrued)),
+    card("日息率", loan.daily_rate, "单利计提 ⛔ 复利（D97）"),
+    card("额度进度", `${pct.toFixed(1)}%`, `上限 ${fmt.money(BORROW_LIMIT_FRONTEND)}（与服务端 BORROW_LIMIT 同值 ⚠ 双写注记）`),
+  );
+  host.append(cards);
+  const bar = el("div", { className: "bar" + (pct > 85 ? " danger" : ""), attrs: { style: "margin-top:14px" } });
+  bar.append(el("i", { attrs: { style: `width:${pct.toFixed(2)}%` } }));
+  host.append(bar);
+  host.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: `最近记账 ${loan.updated_at ?? "（实时视图——account_states 同源 D102）"}` }));
+
+  if (SRC === "api") {
+    const row = el("div", { className: "row", attrs: { style: "margin-top:18px" } });
+    const amt = el("input", { attrs: { placeholder: "金额（1,000 起——服务端显式拒绝）", inputmode: "decimal", style: "max-width:240px" } }) as HTMLInputElement;
+    const bBtn = el("button", { text: "借入", className: "btn btn-buy" });
+    const rBtn = el("button", { text: "还款（利息优先）", className: "btn btn-sell" });
+    const st = el("div", { className: "status-line" });
+    bBtn.addEventListener("click", () => void doLoan("borrow", amt, st));
+    rBtn.addEventListener("click", () => void doLoan("repay", amt, st));
+    row.append(amt, bBtn, rBtn);
+    host.append(row, st);
+  } else {
+    host.append(fileOnlyBadge());
+  }
+}
+
+async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLElement): Promise<void> {
+  st.textContent = "…";
+  try {
+    const r = kind === "borrow" ? await api.borrow(amt.value) : await api.repay(amt.value);
+    st.textContent = `✓ ${kind} cash=${fmt.money(r.cash)} 本金=${fmt.money(r.loan_principal)} 应计=${fmt.money(r.interest_accrued)}`;
+    toast(kind === "borrow" ? "借入成功——现金已联动" : "还款成功——利息优先", "ok");
+    await renderLoanHost(st);
+  } catch (e) { st.textContent = `⛔ ${String(e)}`; }
+}
+let loanHostRef: HTMLElement | null = null;
+async function renderLoanHost(_from: HTMLElement): Promise<void> {
+  if (loanHostRef) await renderLoan(loanHostRef);
+}
+
+// ============================================================
+// P5 盲盘揭示
+// ============================================================
+export async function renderReveal(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  loanHostRef = host;   // 供 doLoan 回刷（装配顺序保证先 reveal 后 loan 可见——见 main.js boot）
+  host.append(panelShell("盲盘揭示", "reveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）"));
+  try {
+    const s = await ensureSnapshot();
+    let rv: Array<[string, number]> | null = null;
+    try { rv = (await api.reveal(Math.min(25, s.reveal_schedule.length))).schedule; } catch { /* file 模式无拷贝映射——快照 schedule 即可用 */ }
+    const daily = new Map<string, { hiSum: number; loSum: number; last: number; vol: number; n: number }>();
+    for (const b of s.blind_bars) {
+      let d = daily.get(b.ts);
+      if (!d) { d = { hiSum: 0, loSum: 0, last: 0, vol: 0, n: 0 }; daily.set(b.ts, d); }
+      d.hiSum += +b.high; d.loSum += +b.low; d.last += +b.close; d.vol += b.volume; d.n += 1;
+    }
+    const dailySorted = [...daily.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    const candles: CandleDatum[] = dailySorted.map(([t, d]) => ({
+      t: t.replace("B-", "D"), o: 0, h: d.hiSum / d.n, l: d.loSum / d.n, c: d.last / d.n, v: d.vol,
+    }));
+    for (let i = 0; i < candles.length; i++) candles[i].o = i === 0 ? candles[0].c : candles[i - 1].c;
+    const chartCard = el("div", { className: "chart-card" });
+    const ch = el("div", { className: "chart-host" });
+    const chh = el("div", { className: "chart-head" });
+    chh.append(el("h3", { text: "宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）" }));
+    chartCard.append(chh, ch);
+    host.append(chartCard);
+    // 面板隐藏时 width=0——先入 DOM 再挂载（render() 已 append 完毕才调 chart）——main.js 保证激活顺序
+    mountChart("reveal", ch, () => renderKline(ch, candles));
+    host.append(el("div", { className: "hint", attrs: { style: "margin-top:8px" }, text: "揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。" }));
+
+    const tblWrap = el("div", { className: "tbl-wrap", style: "margin-top:16px" });
+    const tb = el("table");
+    const th = el("thead"); const thr = el("tr");
+    for (const t of ["rel_idx", "reveal_day"]) thr.append(el("th", { text: t }));
+    th.append(thr);
+    const tbody = el("tbody");
+    const src = rv ?? s.reveal_schedule;
+    for (const [idx, day] of src.slice(0, 25)) {
+      const tr = el("tr");
+      tr.append(el("td", { className: "mono", text: idx }), el("td", { className: "mono", text: String(day) }));
+      tbody.append(tr);
+    }
+    tb.append(th, tbody);
+    tblWrap.append(tb);
+    { const ph = el("div", { className: "panel-head" }); ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 日${rv ? "——API 与快照调度一致 ✓" : ""}` })); host.append(ph); }
+  } catch (e) {
+    host.append(el("div", { className: "empty", text: `⛔ 揭示面加载失败：${String(e)}` }));
+  }
+}
+
+// ============================================================
+// P6 教学关
+// ============================================================
+export async function renderTeaching(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("教学关", "机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）"));
+  try {
+    const audit = await api.teaching();
+    const cards = el("div", { className: "cards" });
+    cards.append(
+      card("场景↔判定", `${audit.n_match} / ${audit.n_scenarios}`, `失配 ${audit.n_failures}`),
+      card("verdict", audit.verdict),
+      card("关 9 raise", audit.level9_raise_caught ? "捕获 ✓" : "⛔ 未捕获"),
+      card("自评臂", audit.self_assessment_clean ? "干净 ✓" : "⛔ 异常"),
+      card("覆盖关卡", audit.levels_covered.join(" / ")),
+    );
+    host.append(cards);
+    // 关卡列表
+    const byLevel = new Map<number, typeof audit.results>();
+    for (const r of audit.results) {
+      const arr = byLevel.get(r.level) ?? [];
+      arr.push(r);
+      byLevel.set(r.level, arr);
+    }
+    const grid = el("div", { className: "cards", attrs: { style: "grid-template-columns:repeat(auto-fill,minmax(340px,1fr));margin-top:18px" } });
+    host.append(grid);
+    for (const [lvl, rows] of [...byLevel.entries()].sort((a, b) => a[0] - b[0])) {
+      const c = el("div", { className: "card" });
+      const head = el("div", { className: "card-k" });
+      head.append(el("span", { text: `关卡 ${lvl}` }));
+      const ok = rows.every(r => r.match);
+      const badge = el("span", { className: `badge ${ok ? "badge-ok" : "badge-bad"}`, text: ok ? "映射正确" : "存在失配" });
+      head.append(badge);
+      c.append(head);
+      for (const r of rows) {
+        const row = el("div", { className: "row", style: "justify-content:space-between;margin-top:6px;border-top:1px solid var(--line-1);padding-top:6px" });
+        row.append(el("span", { className: "mono", style: "font-size:12px", text: r.scenario }));
+        const marks = el("span", { className: "row", attrs: { style: "gap:6px" } });
+        marks.append(el("span", { className: `badge ${r.expected_passed ? "badge-ok" : "badge-bad"}`, text: `期望 ${r.expected_passed ? "PASS" : "FAIL"}` }));
+        marks.append(el("span", { className: `badge ${r.passed ? "badge-ok" : "badge-bad"}`, text: `机检 ${r.passed ? "PASS" : "FAIL"}` }));
+        row.append(marks);
+        c.append(row);
+      }
+      grid.append(c);
+    }
+  } catch (e) {
+    host.append(el("div", { className: "empty", text: `教学数据加载失败（${String(e)}）——file 模式需 audit.json 拷贝；api 模式需 /probes/teaching-demo 可达（先跑 pipelines/teaching_demo.py）` }));
+  }
+}
+
+// ============================================================
+// P7 结算与排名（破坏性操作二次确认）
+// ============================================================
+export async function renderSettle(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  loanHostForSettle = host;
+  host.append(panelShell("赛季结算与盲池分位", "⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行"));
+  if (SRC !== "api") {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("p", { className: "hint", text: "file 模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。" }));
+    host.append(c);
+    return;
+  }
+  if (!getSecret()) {
+    const c = el("div", { className: "card", style: "border-color:var(--warn)" });
+    c.append(el("div", { className: "card-k", text: "先配 secret" }),
+      el("p", { className: "hint", text: "结算/排名为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。" }));
+    host.append(c);
+  }
+  const row = el("div", { className: "row", style: "margin-top:12px" });
+  const rankBtn = el("button", { text: "查询盲池分位（POST /rank——服务端重算）", className: "btn" });
+  const settleBtn = el("button", { text: "赛季结算（POST /settle——终态 + 强平自动变现）", className: "btn btn-danger" });
+  const claimIn = el("input", { attrs: { value: "{}", placeholder: 'client_claim JSON，例 {"cum_ret":"0.05"}——服务端与重算对拍', style: "max-width:280px" } }) as HTMLInputElement;
+  row.append(el("span", { className: "hint", text: "client_claim JSON：" }), claimIn, rankBtn, settleBtn);
+  host.append(row);
+  const out = el("div", { className: "col", style: "margin-top:16px" });
+  host.append(out);
+
+  rankBtn.addEventListener("click", async () => {
+    rankBtn.textContent = "…";
+    try {
+      const r = await api.rank();
+      const cards = el("div", { className: "cards" });
+      cards.append(card("分位（官方口径）", r.official.value, `source=${r.official.source}`, true));
+      for (const [k, v] of Object.entries(r.diagnostics)) {
+        cards.append(innerDiag(k, v));
+      }
+      out.textContent = "";
+      out.append(cards, el("div", { className: "hint", text: r.recompute }));
+      toast("分位已刷新（服务端重算）", "ok");
+    } catch (e) { toast(`rank 失败（多为缺 synth/live_scan 注册快照或 secret 未配）：${String(e)}`, "err"); }
+    rankBtn.textContent = "查询盲池分位（POST /rank——服务端重算）";
+  });
+  settleBtn.addEventListener("click", async () => {
+    let claim: Record<string, unknown> = {};
+    const raw = claimIn.value.trim();
+    if (raw && raw !== "{}") {
+      try { claim = JSON.parse(raw); } catch { toast("client_claim 非 JSON——已按空申报处理", "err"); }
+    }
+    if (!await confirmModal("确认赛季结算？",
+      "settle 将按服务端规则：重算对拍（D71——申报值与官方口径失配会被记录）→ 负债计息 → 强平线检查（触发时持仓变现 auto_repay 开关语义）。此操作会演化账户状态——是否继续？")) return;
+    settleBtn.textContent = "结算中…";
+    try {
+      const r = await api.settle(claim);
+      out.textContent = "";
+      const cards = el("div", { className: "cards" });
+      for (const [k, v] of Object.entries(r.official)) cards.append(card(k, String(v)));
+      out.append(cards);
+      out.append(el("div", { className: "hint", style: "margin-top:8px", text: "官方口径 = " + r.recompute }));
+      const div = el("div", { className: "grid-2", style: "margin-top:16px" });
+      const lc = el("div", { className: "card" });
+      lc.append(el("div", { className: "card-k", text: "负债结算" }));
+      if (r.loan) {
+        lc.append(el("p", { className: "mono", text: `本金 ${fmt.money(r.loan.loan_principal)}｜应计 ${fmt.money(r.loan.interest_accrued)}` }));
+      } else lc.append(el("p", { className: "hint", text: "零负债——贷款计息跳过" }));
+      if (r.margin_call) {
+        const w = el("p", { className: "status-err", text: "⚠ margin_call 触发——强平清算已执行/检查" });
+        lc.append(w);
+      }
+      div.append(lc);
+      const dc = el("div", { className: "card" });
+      dc.append(el("div", { className: "card-k", text: "申报对拍" }));
+      if (r.diverged) {
+        const keys = Object.keys(r.divergence);
+        dc.append(el("p", { className: "status-err", text: "申报与官方口径失配（D71 服务端不采纳自报）：" + keys.join("、") }));
+        for (const k of keys) {
+          const dv = r.divergence[k];
+          dc.append(el("p", { className: "hint mono", text: k + "：client=" + String(dv.client ?? "未报") + " vs server=" + String(dv.server) }));
+        }
+      } else {
+        dc.append(el("p", { className: "status-ok", text: "申报与官方口径逐位一致 ✓" }));
+      }
+      dc.append(el("p", { className: "hint", text: `官方值：${Object.entries(r.official).map(([k, v]) => `${k}=${v}`).join(" ｜ ")}` }));
+      div.append(dc);
+      out.append(div);
+      toast("结算完成——账户负债/强平态按服务端规则演化", "ok");
+      // 回刷相关面板缓存
+      try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }
+    } catch (e) { toast(`settle 失败：${String(e)}`, "err"); }
+    settleBtn.textContent = "赛季结算（POST /settle——终态 + 强平自动变现）";
+  });
+}
+
+function innerDiag(k: string, v: string): HTMLElement {
+  const inner = el("div", { className: "card" });
+  const kk = el("div", { className: "card-k" }); kk.append(el("span", { text: k }));
+  inner.append(kk);
+  inner.append(el("div", { className: "card-v", style: "font-size:18px", text: v }));
+  return inner;
+}
+let loanHostForSettle: HTMLElement | null = null;
+
+// ============================================================
+// P8 玩法说明
+// ============================================================
+export function helpHTML(): string {
+  return `
+  <h2 style="font-size:17px">这盘游戏到底在量什么？</h2>
+  <p class="hint" style="font-size:13.5px;line-height:1.9;max-width:860px">
+  一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。
+  产品真正计量的是 <b>三个盘之间的落差</b>——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和<b>玩家自己的手</b>。</p>
+  <div class="cards" style="margin:18px 0">
+    <div class="card"><div class="card-k">盘 1 · 真实盘 LIVE</div><div class="card-x">真实 A 股/美股历史行情（DuckDB 426,236 bars）</div></div>
+    <div class="card"><div class="card-k">盘 2 · 合成盘 SYNTH</div><div class="card-x">生成器造出的「未来平行市场」（bootstrap + GARCH）</div></div>
+    <div class="card"><div class="card-k">盘 3 · 盲盘 BLIND</div><div class="card-x">真实历史换马甲（rand_id 混淆）——对照组</div></div>
+    <div class="card"><div class="card-k">计分模型</div><div class="card-x">NAV = 现金 + min(负债, 现金)（D97 语义）</div></div>
+  </div>
+  <h3 style="font-size:15px;margin-top:8px">三种模式 × 三种主题</h3>
+  <p class="hint" style="font-size:13px;line-height:1.8">
+  • <b>file（本页缺省）</b>：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。<br>
+  • <b>api</b>：<code>?src=api&amp;port=NNNN</code> 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。<br>
+  • <b>season</b>：<code>?season=SYYYYQN</code> 切换赛季盲窗。<br>
+  • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。</p>
+  <h3 style="font-size:15px">新手上手三步（api 模式）</h3>
+  <ol class="hint" style="font-size:13px;line-height:2">
+    <li>在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。</li>
+    <li>买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。</li>
+    <li>看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
+  </ol>
+  <h3 style="font-size:15px">设计出处</h3>
+  <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p>
+  `;
+}
+
+export function setGlobalLoanHost(host: HTMLElement): void { loanHostRef = host; void host; }
+export function setRevealHost(host: HTMLElement): void { loanHostForSettle = host; void host; }
+export function getSnapSeason(): string { return snap?.season_id ?? SEASON; }
+export const SRC_PORT = () => ({ src: SRC, port: PORT });

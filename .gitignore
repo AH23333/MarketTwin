@@ -25,8 +25,15 @@ node_modules/
 apps/web/dist/
 .vite/
 *.tsbuildinfo
-# apps/web 运行时产物（B029——⛔ 进版本库：main.js=tsc 编译产物源=main.ts、snapshot.json=probes 运行时拷贝）
+# apps/web 运行时产物（B029/B087——⛔ 进版本库：main.js 等 tsc 编译产物源=src/*.ts、snapshot.json=probes 运行时拷贝）
 apps/web/main.js
+apps/web/api.js
+apps/web/chart.js
+# B087 前端模块化编译产物（源=apps/web/src *.ts——同 main.js 口径）
+apps/web/panels.js
+apps/web/theme.js
+apps/web/types.js
+apps/web/ui.js
 apps/web/snapshot.json
 # apps/web 运行时产物（B041——audit.json=teaching demo 审计拷贝，源=probes/b037-teaching-demo/）
 apps/web/audit.json

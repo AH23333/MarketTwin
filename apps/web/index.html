@@ -1,24 +1,66 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<!-- MarketTwin · 双盘对照投资游戏 — 应用壳（B087——⛔ DOCTYPE 前有任何字符，否则 quirks 模式） -->
+<html lang="zh-CN" data-theme="terminal">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MarketTwin · BLIND 对照盘（S2026Q1）</title>
+  <meta name="color-scheme" content="dark light">
+  <title>MarketTwin · 双盘对照</title>
   <link rel="stylesheet" href="./styles.css">
+  <script>
+    // 主题早期应用（防闪白）：URL ?theme= 显式口径 > localStorage 偏好，D122 裁决；⛔ 等 main.js 加载后才换肤
+    try {
+      var q = new URLSearchParams(location.search).get("theme");
+      var t = (q === "terminal" || q === "finance" || q === "retro") ? q : localStorage.getItem("mt.theme");
+      if (t === "finance" || t === "retro" || t === "terminal") {
+        document.documentElement.dataset.theme = t;
+      }
+    } catch (e) { /* file:// 沙箱下 localStorage 可能抛——缺省 terminal 即可 */ }
+  </script>
 </head>
 <body>
-  <h1>MarketTwin · BLIND 对照盘（S2026Q1）</h1>
-  <p class="hint">数据源参数化（D68）：?src=file|api&amp;port=NNNN&amp;season=SYYYYQN（缺省 file——运行时拷贝，⛔ 进版本库）</p>
-  <div id="summary" class="cards"></div>
-  <h2>揭示调度表</h2>
-  <table id="schedule"></table>
-  <h2 id="blind-title">盲盘行情</h2>
-  <table id="blind-table"></table>
-  <h2>教学关演示（D64/D68——场景→判定映射）</h2>
-  <div id="teaching"></div>
-  <h2>贷款面板（D100——负债账本——api 模式交互）</h2>
-  <div id="loan"></div>
-  <div id="trade"></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">◤ MarketTwin</span>
+        <span class="brand-sub">双盘对照投资游戏</span>
+      </div>
+      <span id="season-chip" class="season-chip mono" title="赛季（?season= 参数可切）">S2026Q1</span>
+      <span id="src-badge" class="badge">…</span>
+      <span class="spacer"></span>
+      <div class="row" id="theme-seg" role="radiogroup" aria-label="视觉主题" style="gap:8px">
+        <div class="seg" id="theme-seg-inner">
+          <button data-theme="terminal" role="radio" aria-checked="true">终端</button>
+          <button data-theme="finance" role="radio" aria-checked="false">理财</button>
+          <button data-theme="retro" role="radio" aria-checked="false">复古</button>
+        </div>
+      </div>
+      <button class="btn" id="btn-refresh" title="重新拉取当前盘数据">⟳ 刷新</button>
+    </header>
+
+    <nav class="tabs" id="tabs" role="tablist">
+      <button role="tab" data-panel="p-market" aria-selected="true"><span class="tab-ico">📈</span>双盘行情</button>
+      <button role="tab" data-panel="p-trade" aria-selected="false"><span class="tab-ico">⚡</span>交易台</button>
+      <button role="tab" data-panel="p-account" aria-selected="false"><span class="tab-ico">💼</span>我的账户</button>
+      <button role="tab" data-panel="p-loan" aria-selected="false"><span class="tab-ico">🏦</span>两融借款</button>
+      <button role="tab" data-panel="p-reveal" aria-selected="false"><span class="tab-ico">🎭</span>盲盘揭示</button>
+      <button role="tab" data-panel="p-teach" aria-selected="false"><span class="tab-ico">🎓</span>教学关</button>
+      <button role="tab" data-panel="p-settle" aria-selected="false"><span class="tab-ico">🏁</span>结算排名</button>
+      <button role="tab" data-panel="p-help" aria-selected="false"><span class="tab-ico">📖</span>玩法与模式</button>
+    </nav>
+
+    <main>
+      <section id="p-market" class="panel" role="tabpanel"><div class="skeleton" style="height:440px"></div></section>
+      <section id="p-trade" class="panel" role="tabpanel" hidden></section>
+      <section id="p-account" class="panel" role="tabpanel" hidden></section>
+      <section id="p-loan" class="panel" role="tabpanel" hidden></section>
+      <section id="p-reveal" class="panel" role="tabpanel" hidden></section>
+      <section id="p-teach" class="panel" role="tabpanel" hidden></section>
+      <section id="p-settle" class="panel" role="tabpanel" hidden></section>
+      <section id="p-help" class="panel" role="tabpanel" hidden></section>
+    </main>
+  </div>
+  <div id="overlay-root"></div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

@@ -6,7 +6,20 @@
     "strict": true,
     "noEmitOnError": true,
     "skipLibCheck": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"]
+    "lib": [
+      "ES2020",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "rootDir": "src",
+    "outDir": "."
   },
-  "include": ["main.ts"]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "audit.json",
+    "snapshot.json"
+  ]
 }
