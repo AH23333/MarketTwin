@@ -137,22 +137,25 @@ def run(start=None, end=None, out_name="b084-bjb-expand", scope="pilot") -> dict
     print(f"[2] window: [{w0},{w1}]", flush=True)
 
     # ③ 逐只东财 hist 拉取 → RawBar → gate → upsert（B067 惯例 + 东财 hist 适配）
+    adates = store.read_action_dates("LIVE", syms, w0, w1)   # D125 除权感知接线（库内 actions 驱动——bjb_actions 补录后含送转除权日）
+    rep["action_dates_n"] = len(adates)
+    print(f"[3] 除权感知 actions_dates={len(adates)}", flush=True)
     agg = {"fetched": 0, "gate_rejected": 0, "gate_suspect": 0, "upserted": 0,
            "errors": 0, "per_sym_fetched": {}}
     ing = dt.datetime.now(dt.timezone.utc)
     for code in syms:
         try:
             h = ak.stock_zh_a_hist(symbol=code, period="daily",
-                                   start_date=w0.replace("-", ""),
-                                   end_date=w1.replace("-", ""),
-                                   adjust="")           # 不复权（库内 adj_factor 恒 1 口径）
+                                    start_date=w0.replace("-", ""),
+                                    end_date=w1.replace("-", ""),
+                                    adjust="")           # 不复权（库内 adj_factor 恒 1 口径）
             raws = [_row_to_raw(code, r) for _, r in h.iterrows()] if len(h) else []
             agg["per_sym_fetched"][code] = len(raws)
             agg["fetched"] += len(raws)
             if not raws:
                 rep.setdefault("empty_syms", []).append(code)   # ⛔ 静默零行——如实落账
                 continue
-            rg = gate_bars(raws)
+            rg = gate_bars(raws, actions_dates=adates)
             agg["gate_rejected"] += len(rg.rejected)
             agg["gate_suspect"] += len(rg.suspect)
             if rg.suspect:
@@ -220,6 +223,9 @@ def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
     rep["active_syms"] = syms
     print(f"[2] sina 现役发现: {len(syms)} 只", flush=True)
 
+    adates = store.read_action_dates("LIVE", syms, w0, w1)   # D125 除权感知接线（bjb_actions 补录后含送转除权日——B088 14/16 假阳面消除）
+    rep["action_dates_n"] = len(adates)
+    print(f"[3] 除权感知 actions_dates={len(adates)}", flush=True)
     agg = {"fetched": 0, "gate_rejected": 0, "gate_suspect": 0, "upserted": 0,
            "errors": 0, "per_sym_fetched": {}}
     ing = dt.datetime.now(dt.timezone.utc)
@@ -231,7 +237,7 @@ def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
             if not raws:
                 rep.setdefault("empty_syms", []).append(code)
                 continue
-            rg = gate_bars(raws)
+            rg = gate_bars(raws, actions_dates=adates)
             agg["gate_rejected"] += len(rg.rejected)
             agg["gate_suspect"] += len(rg.suspect)
             if rg.suspect:

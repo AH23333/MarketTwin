@@ -83,12 +83,17 @@ def gate_bars(rows: list[RawBar], actions_dates: set[tuple[str, str]] | None = N
     # suspect 待审非拒绝——真实特殊交易日（复牌/重新上市等涨跌停不适用情形，如
     # 600165@2025-12-11 -26.24% 东财/新浪独立实锤）与源错误超限行都落审计面
     # （K016 家族对策：⛔ 静默入库）；只标记 ⛔ 判定数据错误（special-case 由人工审计放行）。
+    # D125 gate 除权感知：公司行动除权日（(symbol_id, ts) ∈ actions_dates）缺口不受涨跌幅
+    # 约束（B054 已知假阳面——B088 北交所实证 14/16 suspect = 送转除权日）⇒ 豁免标记；
+    # actions_dates=None ⇒ 无感知面，保持全标（现状语义——bjb_expand 接线后由库内 actions 驱动）。
     for sym, lst in by_symbol.items():
         limit = next((t for pat, t in _LIMIT_BY_BOARD if pat.match(sym)), None)
         if limit is None:
             continue
         lst_sorted = sorted(lst, key=lambda x: x.ts)
         for prev, cur in zip(lst_sorted, lst_sorted[1:]):
+            if actions_dates is not None and (sym, cur.ts) in actions_dates:
+                continue   # D125：除权日豁免（⛔ 整段豁免——仅命中日）
             pc = float(prev.close)
             if pc > 0 and abs(float(cur.close) / pc - 1.0) > limit:
                 rep.suspect.append((f"{sym}@{cur.ts}", "PHYSICAL_LIMIT_EXCEEDED"))

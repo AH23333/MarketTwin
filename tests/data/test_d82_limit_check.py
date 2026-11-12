@@ -93,3 +93,29 @@ def test_d114_dlimits_mirror_gate():
     g = {(p.pattern, t) for p, t in ingest._LIMIT_BY_BOARD}
     d = {(p.pattern, t) for p, t in mod._DLIMITS}
     assert g == d
+
+
+# ---------- D125：gate 除权感知（B054 假阳面对策——公司行动除权日 ⛔ PHYSICAL_LIMIT 标记） ----------
+
+
+def test_d125_action_date_exempt_from_physical_limit():
+    """除权日命中 actions_dates ⇒ 送转除权缺口（-35%）⛔ 标 suspect
+    （B088 北交所实证 14/16 suspect = 送转除权日——920768@2026-05-26 真实形态）。"""
+    rows = [_bar("920768", "2026-05-25", "10.00"), _bar("920768", "2026-05-26", "6.50")]
+    rep = gate_bars(rows, actions_dates={("920768", "2026-05-26")})
+    assert all(x[1] != "PHYSICAL_LIMIT_EXCEEDED" for x in rep.suspect)
+
+
+def test_d125_mutation_no_actions_dates_still_flagged():
+    """变异臂：不给 actions_dates ⇒ 同款缺口照标 suspect（感知面 ⛔ 静默吞真实超限——
+    无记录的复牌/源错误行仍落审计面）。"""
+    rows = [_bar("920768", "2026-05-25", "10.00"), _bar("920768", "2026-05-26", "6.50")]
+    rep = gate_bars(rows)
+    assert ("920768@2026-05-26", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect
+
+
+def test_d125_non_action_date_not_exempt():
+    """非命中日超限 ⇒ 照标（豁免只对 (symbol, ts) 精确命中——⛔ 整段豁免）。"""
+    rows = [_bar("920768", "2026-05-25", "10.00"), _bar("920768", "2026-05-26", "6.50")]
+    rep = gate_bars(rows, actions_dates={("920768", "2026-05-25")})   # 日期不命中
+    assert ("920768@2026-05-26", "PHYSICAL_LIMIT_EXCEEDED") in rep.suspect

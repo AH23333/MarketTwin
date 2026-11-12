@@ -80,6 +80,20 @@ class Store:
             [board, symbol_id, dt.date.fromisoformat(start),
              dt.date.fromisoformat(end)]).fetchall()
 
+    def read_action_dates(self, board: str, symbols, start: str, end: str) -> set[tuple[str, str]]:
+        """已知公司行动除权日集 {(symbol_id, ts)}——批量读（D125 gate 除权感知接线面）。
+        窗口/标的过滤；空集入参 ⇒ 空集（⛔ 全表扫）。"""
+        syms = sorted(set(symbols))
+        if not syms:
+            return set()
+        qs = ", ".join(["?"] * len(syms))
+        rows = self.con.execute(
+            f"SELECT symbol_id, ts FROM corporate_actions WHERE board=? "
+            f"AND symbol_id IN ({qs}) AND ts BETWEEN ? AND ?",
+            [board, *syms, dt.date.fromisoformat(start),
+             dt.date.fromisoformat(end)]).fetchall()
+        return {(str(r[0]), str(r[1])) for r in rows}
+
     # ---------- 日历 ----------
     def upsert_trade_dates(self, market: str, rows, source_id: str) -> int:
         batch = [(market, d, bool(t), source_id) for d, t in rows]
