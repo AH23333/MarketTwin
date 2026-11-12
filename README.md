@@ -48,7 +48,7 @@ python pipelines/blind_snapshot.py S2026Q1 b028-blind-snapshot
 python packages/api/server.py        # 端口/secret 等服务端参数见 work/01 §API
 
 # 5) 前端（vanilla TS——零 npm 依赖）
-cd apps/web && npx tsc               # main.ts → main.js
+cd apps/web && npx tsc               # src/*.ts → 根产物 main.js 等（gitignored）
 # 打开 index.html：file 模式直接打开；api 模式 index.html?src=api&port=NNNN 连 API
 
 # 6) 测试
