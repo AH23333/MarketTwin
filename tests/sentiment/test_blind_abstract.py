@@ -51,6 +51,23 @@ def test_map_signals_pure():
     assert SIGNALS == snap                            # ⛔ 输入不变（纯函数）
 
 
-def test_abstract_for_blind_gated_empty():
-    """D93 false-only 门控：sentiment_enabled 恒 False ⇒ []（现状语义——开启留用户决策）。"""
-    assert abstract_for_blind(SIGNALS, SM, "S2026Q1") == []
+def test_abstract_for_blind_gated_empty(tmp_path):
+    """D93 门控关态：配置缺失 ⇒ sentiment_enabled=False ⇒ []（缺省 False 语义）。
+    B087 隔离改造：原用例直读生产 DEFAULT_CONFIG_PATH——B084 用户开启季文件后必红
+    （HEAD 干净 worktree 全绿实锤 = 用户态相关而非码回归）——证人判据与用户真配置
+    无关，改 tmp 注入（test_sentiment_cfg._write 同款手法）。"""
+    gated = abstract_for_blind(SIGNALS, SM, "S2026Q1",
+                               config_path=tmp_path / "absent.json")
+    assert gated == []                                  # 关态：恒空信号（⛔ 空转映射）
+
+
+def test_abstract_for_blind_gate_open_passes(tmp_path):
+    """B087 补双态对照：门开（季/全局配置 true 注入）⇒ 信号真实映射进输出——
+    原文件只有 ⛔ 开态正例（D107 时代生产开启实锤落在 blind_snapshot 管道面），
+    单元面补齐后两分支不再是单臂证明。"""
+    import json as _json
+    p = tmp_path / "sentiment_config.json"
+    p.write_text(_json.dumps({"enabled": True}), encoding="utf-8")
+    opened = abstract_for_blind(SIGNALS, SM, "S2026Q1", config_path=p)
+    assert opened == [{"rand_id": "B8D4D07AB", "rel_idx": "B-0001", "direction": 1},
+                      {"rand_id": "A1B2C3D4E", "rel_idx": "B-0002", "direction": -1}]
