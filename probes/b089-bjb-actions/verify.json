@@ -1,0 +1,164 @@
+{
+ "batch": "B089-verify",
+ "pairs14_n": 14,
+ "resume2_n": 2,
+ "exright_hits": [
+  {
+   "pair": "920375@2026-06-03",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920403@2025-06-13",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920478@2026-05-20",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920522@2025-05-28",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920703@2025-06-06",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920735@2025-05-29",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920768@2026-05-26",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920926@2025-05-28",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920009@2026-05-13",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920425@2025-06-20",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920699@2026-07-10",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920833@2026-06-30",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920002@2026-05-27",
+   "actions_rows": 2
+  },
+  {
+   "pair": "920003@2026-07-08",
+   "actions_rows": 2
+  }
+ ],
+ "exright_hit_n": 14,
+ "resume_hits": [
+  {
+   "pair": "920305@2026-07-09",
+   "actions_rows": 0
+  },
+  {
+   "pair": "920680@2025-12-11",
+   "actions_rows": 0
+  }
+ ],
+ "bars_n": 6933,
+ "action_dates_n": 29,
+ "suspect_n_none": 16,
+ "suspect_n_adates": 2,
+ "exempt_check": [
+  {
+   "pair": "920375@2026-06-03",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920403@2025-06-13",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920478@2026-05-20",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920522@2025-05-28",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920703@2025-06-06",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920735@2025-05-29",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920768@2026-05-26",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920926@2025-05-28",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920009@2026-05-13",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920425@2025-06-20",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920699@2026-07-10",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920833@2026-06-30",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920002@2026-05-27",
+   "none_arm": true,
+   "adates_arm": false
+  },
+  {
+   "pair": "920003@2026-07-08",
+   "none_arm": true,
+   "adates_arm": false
+  }
+ ],
+ "exempted_n": 14,
+ "resume_check": [
+  {
+   "pair": "920305@2026-07-09",
+   "none_arm": true,
+   "adates_arm": true
+  },
+  {
+   "pair": "920680@2025-12-11",
+   "none_arm": true,
+   "adates_arm": true
+  }
+ ],
+ "resume_still_suspect_n": 2
+}
