@@ -1,0 +1,43 @@
+{
+ "started_iso": "2026-11-12T12:44:24.219385+00:00",
+ "source": "cninfo(ak.stock_dividend_cninfo)",
+ "dedupe_key": "(symbol_id, ts, type) any-source",
+ "window": [
+  "2024-11-04",
+  "2026-11-11"
+ ],
+ "syms_n": 554,
+ "backfill_syms_n": 553,
+ "excluded": {
+  "600165": "D108 重整转增特殊除权公式 ⛔ D79 普通映射（audit-only）"
+ },
+ "existing_keys_n": 1011,
+ "errors_detail": [
+  "688981: '实施方案公告日期'"
+ ],
+ "totals": {
+  "fetched_syms": 552,
+  "fetched_rows": 9558,
+  "in_window": 1025,
+  "dedupe_skipped": 1006,
+  "dividend_new": 14,
+  "split_new": 5,
+  "upserted": 19,
+  "empty_syms": 0,
+  "skipped_no_exdate": 174,
+  "errors": 1
+ },
+ "split_detail": [
+  "688012@2026-05-29 ratio=1.490000",
+  "688018@2025-06-04 ratio=1.400000",
+  "688018@2026-06-05 ratio=1.400000",
+  "688019@2025-06-16 ratio=1.300000",
+  "688019@2026-06-10 ratio=1.300000"
+ ],
+ "excluded_detail": [
+  "600165@2025-12-11 SPLIT ratio=2.359300 cash=None ⛔ upsert（D108）"
+ ],
+ "actions_total_after": 1692,
+ "cn_actions_after": 1030,
+ "elapsed_s": 1099.6
+}
