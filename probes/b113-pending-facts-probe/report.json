@@ -1,0 +1,48 @@
+{
+  "batch": "b113",
+  "started_iso": "2026-11-14T00:34:23",
+  "scope": "PENDING_FACTS 三案轻量侦察（B112 判词候选 B 轻量版——SEC companyfacts 现读查 Q3'26 10-Q 是否已申报——SEC 安全域 ⛔ 东财 K013）",
+  "ua": "MarketTwin Research research@markettwin.local",
+  "requests": 3,
+  "b108_audit_date": "2026-11-13",
+  "results": {
+    "AVGO": {
+      "cik": "0001730168",
+      "pending_ex_date": "2026-09-21",
+      "derived": 0.6512,
+      "fetch_s": 1.8,
+      "n_concepts": 434,
+      "covering_facts": [],
+      "per_share_covering": 0,
+      "new_since_b108": [],
+      "new_in_band": [],
+      "released": false
+    },
+    "CRM": {
+      "cik": "0001108524",
+      "pending_ex_date": "2026-09-17",
+      "derived": 0.4408,
+      "fetch_s": 2.0,
+      "n_concepts": 691,
+      "covering_facts": [],
+      "per_share_covering": 0,
+      "new_since_b108": [],
+      "new_in_band": [],
+      "released": false
+    },
+    "NVDA": {
+      "cik": "0001045810",
+      "pending_ex_date": "2026-09-10",
+      "derived": 0.2503,
+      "fetch_s": 2.2,
+      "n_concepts": 627,
+      "covering_facts": [],
+      "per_share_covering": 0,
+      "new_since_b108": [],
+      "new_in_band": [],
+      "released": false
+    }
+  },
+  "any_released": false,
+  "elapsed_s": 7.7
+}
