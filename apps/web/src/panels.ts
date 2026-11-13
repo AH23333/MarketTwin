@@ -3,7 +3,7 @@
 // ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
 
-import { api, SRC, PORT, SEASON, getSecret, setSecret } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret } from "./api.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
@@ -17,8 +17,18 @@ const symSeries = new Map<string, CandleDatum[]>();
 const tsOrder: string[] = [];
 let acct: AccountStateView | null = null;
 let loan: LoanState | null = null;
+let loanHostRef: HTMLElement | null = null;   // renderLoan 自存 host——doLoan 成功回刷目标（B111 修错接线：原误绑揭示面板 host）
 
 export function seasonLabel(): string { return snap?.season_id ?? SEASON; }
+
+// 「⟳ 刷新」缓存复位（B111：原实现不清 snap ⇒ 刷新按钮从不真正重拉数据）
+export function resetPanelsCache(): void {
+  snap = null;
+  symSeries.clear();
+  tsOrder.length = 0;
+  acct = null;
+  loan = null;
+}
 
 async function ensureSnapshot(): Promise<Snapshot> {
   if (!snap) {
@@ -71,19 +81,24 @@ function card(k: string, v: string, x?: string, big = false): HTMLElement {
 }
 
 function numCard(k: string, n: number, digits = 2, x?: string): HTMLElement {
+  void digits;   // fmt.money 固定 2 位——签名兼容保留
   const c = card(k, fmt.money(n), x, true);
   const v = c.querySelector(".card-v") as HTMLElement;
-  countUp(v, n, digits);
+  countUp(k, v, n);
   return c;
 }
-function countUp(v: HTMLElement, n: number, digits: number): void {
+// 跨渲染 from 记忆（B111）：同 key 数字卡回刷时从旧值滚到新值 ⛔ 每次从 0 重滚
+const numMemo = new Map<string, number>();
+function countUp(key: string, v: HTMLElement, n: number): void {
+  const from = numMemo.get(key) ?? 0;
+  numMemo.set(key, n);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce || Math.abs(n) > 1e15) { v.textContent = fmt.money(n); return; }
+  if (reduce || !Number.isFinite(from) || from === n || Math.abs(n) > 1e15) { v.textContent = fmt.money(n); return; }
   const t0 = performance.now(), dur = 620;
   const tick = (t: number): void => {
     const k = Math.min(1, (t - t0) / dur);
     const e = 1 - Math.pow(1 - k, 3);
-    v.textContent = fmt.money(n * e);
+    v.textContent = fmt.money(from + (n - from) * e);
     if (k < 1) requestAnimationFrame(tick);
     else v.textContent = fmt.money(n);
   };
@@ -121,7 +136,7 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
       const c = el("button", { className: "chip", text: m.sym.replace("B4", "…") });
       c.title = `最近区间涨跌 ${fmt.pct(m.chg)}`;
       c.classList.add(m.chg >= 0 ? "chip-up" : "chip-down");
-      c.addEventListener("click", () => { sel.value = m.sym; pick(m.sym); });
+      c.addEventListener("click", () => { sel.value = m.sym; pick(m.sym); window.scrollTo({ top: 0, behavior: "smooth" }); });   // 与表格行点击同款滚顶（B111 一致性）
       chips.append(c);
     }
 
@@ -159,6 +174,8 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
         return { sym, last, prev, rangeChg, closes: arr.map(d => d.c).slice(-16) };
       });
 
+    let sortKey = "chg1d";   // 排序态外提（B111）：搜索重置排序 = 交互缺陷——跨 buildTable 保持
+    let sortDir = -1;
     function buildTable(filter: string): void {
       tableWrap.textContent = "";
       const tb = el("table");
@@ -169,8 +186,6 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
         ["rand_id", null], ["最新收盘", "last"], ["日涨跌", "chg1d"],
         ["区间涨跌", "rangeChg"], ["成交量", "vol"], ["近 16 日", "spark"],
       ];
-      let sortKey = "chg1d";
-      let sortDir = -1;
       const valueOf = (r: (typeof listRows)[number], key: string): number => {
         switch (key) {
           case "last": return r.last.c;
@@ -185,6 +200,11 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
         if (key && key !== "spark") {
           const k: string = key;
           th.classList.add("sortable");
+          if (k === sortKey) {   // 激活排序指示符（B111：CSS th.sorted::after 原为死样式——JS 从未标注）
+            th.classList.add("sorted");
+            th.setAttribute("data-dir", sortDir > 0 ? "↑" : "↓");
+            th.setAttribute("aria-sort", sortDir > 0 ? "ascending" : "descending");
+          }
           th.addEventListener("click", () => {
             sortDir = sortKey === k ? -sortDir : -1;
             sortKey = k;
@@ -413,7 +433,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     try {
       const r = await api.advance(advDay.value);
       tradeReceipt(status, r);
-      toast(`advanc 成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
+      toast(`advance 成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
       acct = await api.account();
       renderSide();
     } catch (e) { status.textContent = `⛔ advance：${String(e)}`; }
@@ -466,6 +486,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const head = el("div", { className: "panel-head" });
     head.append(el("h2", { text: "持仓与挂单" }));
     sideCard.append(head, posWrap);
+    sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖列：/account 契约无 avail_qty ⇒ 缺省全可卖；T+1 锁定真值以成交回执为准（D123 契约注记）。" }));
 
     const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
     const ptb = el("table");
@@ -528,7 +549,14 @@ function recentTradeDate(): Date {
 export async function renderAccount(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("我的账户", "cash/nav/持仓/挂单——服务端权威（I4）"));
-  if (SRC !== "api") { host.append(fileOnlyBadge()); }
+  if (SRC !== "api") {   // file 模式显式引导卡（B111：原走「发请求→红错」路径——⛔ 假接线纪律应为显式空态）
+    host.append(fileOnlyBadge());
+    const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    g.append(el("div", { className: "card-k", text: "账户为 api 交互面" }),
+      el("p", { className: "hint", text: "file 模式无账户数据拷贝（/season/{s}/account）——以 ?src=api&port=NNNN 打开后可读（服务端权威 I4）。" }));
+    host.append(g);
+    return;
+  }
   try {
     acct = await api.account();
     const s = await ensureSnapshot();
@@ -565,7 +593,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     tb.append(thead, tbody);
     wrap.append(tb);
     host.append(wrap);
-    const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。" });
+    const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。可卖列：/account 契约无 avail_qty ⇒ 缺省全可卖；T+1 锁定真值以成交回执为准（D123）。" });
     host.append(hint);
   } catch (e) {
     host.append(el("div", { className: "empty", text: `⛔ 账户读取失败：${String(e)}` }));
@@ -577,7 +605,16 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
 // ============================================================
 export async function renderLoan(host: HTMLElement): Promise<void> {
   host.textContent = "";
+  loanHostRef = host;   // 自存 host——doLoan 成功后 renderLoanHost 回刷本面板（B111 修错接线）
   host.append(panelShell("两融借款", "日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x"));
+  if (SRC !== "api") {   // file 模式显式引导卡（B111：原走「发请求→红错」路径）
+    host.append(fileOnlyBadge());
+    const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    g.append(el("div", { className: "card-k", text: "贷款为 api 交互面" }),
+      el("p", { className: "hint", text: "file 模式无贷款数据拷贝（/season/{s}/loan）——以 ?src=api&port=NNNN 打开后可读（日息计提 D97/D102）。" }));
+    host.append(g);
+    return;
+  }
   try {
     loan = await api.loan();
   } catch (e) {
@@ -599,19 +636,15 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   host.append(bar);
   host.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: `最近记账 ${loan.updated_at ?? "（实时视图——account_states 同源 D102）"}` }));
 
-  if (SRC === "api") {
-    const row = el("div", { className: "row", attrs: { style: "margin-top:18px" } });
-    const amt = el("input", { attrs: { placeholder: "金额（1,000 起——服务端显式拒绝）", inputmode: "decimal", style: "max-width:240px" } }) as HTMLInputElement;
-    const bBtn = el("button", { text: "借入", className: "btn btn-buy" });
-    const rBtn = el("button", { text: "还款（利息优先）", className: "btn btn-sell" });
-    const st = el("div", { className: "status-line" });
-    bBtn.addEventListener("click", () => void doLoan("borrow", amt, st));
-    rBtn.addEventListener("click", () => void doLoan("repay", amt, st));
-    row.append(amt, bBtn, rBtn);
-    host.append(row, st);
-  } else {
-    host.append(fileOnlyBadge());
-  }
+  const row = el("div", { className: "row", attrs: { style: "margin-top:18px" } });
+  const amt = el("input", { attrs: { placeholder: "金额（1,000 起——服务端显式拒绝）", inputmode: "decimal", style: "max-width:240px" } }) as HTMLInputElement;
+  const bBtn = el("button", { text: "借入", className: "btn btn-buy" });
+  const rBtn = el("button", { text: "还款（利息优先）", className: "btn btn-sell" });
+  const st = el("div", { className: "status-line" });
+  bBtn.addEventListener("click", () => void doLoan("borrow", amt, st));
+  rBtn.addEventListener("click", () => void doLoan("repay", amt, st));
+  row.append(amt, bBtn, rBtn);
+  host.append(row, st);
 }
 
 async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLElement): Promise<void> {
@@ -620,11 +653,10 @@ async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLE
     const r = kind === "borrow" ? await api.borrow(amt.value) : await api.repay(amt.value);
     st.textContent = `✓ ${kind} cash=${fmt.money(r.cash)} 本金=${fmt.money(r.loan_principal)} 应计=${fmt.money(r.interest_accrued)}`;
     toast(kind === "borrow" ? "借入成功——现金已联动" : "还款成功——利息优先", "ok");
-    await renderLoanHost(st);
+    await renderLoanHost();
   } catch (e) { st.textContent = `⛔ ${String(e)}`; }
 }
-let loanHostRef: HTMLElement | null = null;
-async function renderLoanHost(_from: HTMLElement): Promise<void> {
+async function renderLoanHost(): Promise<void> {
   if (loanHostRef) await renderLoan(loanHostRef);
 }
 
@@ -633,7 +665,6 @@ async function renderLoanHost(_from: HTMLElement): Promise<void> {
 // ============================================================
 export async function renderReveal(host: HTMLElement): Promise<void> {
   host.textContent = "";
-  loanHostRef = host;   // 供 doLoan 回刷（装配顺序保证先 reveal 后 loan 可见——见 main.js boot）
   host.append(panelShell("盲盘揭示", "reveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）"));
   try {
     const s = await ensureSnapshot();
@@ -674,7 +705,13 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
     }
     tb.append(th, tbody);
     tblWrap.append(tb);
-    { const ph = el("div", { className: "panel-head" }); ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 日${rv ? "——API 与快照调度一致 ✓" : ""}` })); host.append(ph); }
+    let agreeTxt = "";   // 真对拍（B111：原「API 与快照调度一致 ✓」未比对即声明——假声明纪律违规）
+    if (rv) {
+      const rs = s.reveal_schedule;
+      const same = rv.length === rs.length && rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1]);
+      agreeTxt = same ? "——API 与快照调度逐项对拍一致 ✓" : "——⚠ API 与快照调度失配（表列 API 值，以服务端为准）";
+    }
+    { const ph = el("div", { className: "panel-head" }); ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 日${agreeTxt}）` })); host.append(ph); }
   } catch (e) {
     host.append(el("div", { className: "empty", text: `⛔ 揭示面加载失败：${String(e)}` }));
   }
@@ -735,7 +772,6 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
 // ============================================================
 export async function renderSettle(host: HTMLElement): Promise<void> {
   host.textContent = "";
-  loanHostForSettle = host;
   host.append(panelShell("赛季结算与盲池分位", "⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
@@ -759,6 +795,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   host.append(out);
 
   rankBtn.addEventListener("click", async () => {
+    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
     rankBtn.textContent = "…";
     try {
       const r = await api.rank();
@@ -774,6 +811,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     rankBtn.textContent = "查询盲池分位（POST /rank——服务端重算）";
   });
   settleBtn.addEventListener("click", async () => {
+    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
     let claim: Record<string, unknown> = {};
     const raw = claimIn.value.trim();
     if (raw && raw !== "{}") {
@@ -830,7 +868,6 @@ function innerDiag(k: string, v: string): HTMLElement {
   inner.append(el("div", { className: "card-v", style: "font-size:18px", text: v }));
   return inner;
 }
-let loanHostForSettle: HTMLElement | null = null;
 
 // ============================================================
 // P8 玩法说明
@@ -842,7 +879,7 @@ export function helpHTML(): string {
   一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。
   产品真正计量的是 <b>三个盘之间的落差</b>——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和<b>玩家自己的手</b>。</p>
   <div class="cards" style="margin:18px 0">
-    <div class="card"><div class="card-k">盘 1 · 真实盘 LIVE</div><div class="card-x">真实 A 股/美股历史行情（DuckDB 426,236 bars）</div></div>
+    <div class="card"><div class="card-k">盘 1 · 真实盘 LIVE</div><div class="card-x">真实 A 股/美股历史行情（DuckDB 全量 bars——数量以库为准，⛔ 前端硬编码漂移）</div></div>
     <div class="card"><div class="card-k">盘 2 · 合成盘 SYNTH</div><div class="card-x">生成器造出的「未来平行市场」（bootstrap + GARCH）</div></div>
     <div class="card"><div class="card-k">盘 3 · 盲盘 BLIND</div><div class="card-x">真实历史换马甲（rand_id 混淆）——对照组</div></div>
     <div class="card"><div class="card-k">计分模型</div><div class="card-x">NAV = 现金 + min(负债, 现金)（D97 语义）</div></div>
@@ -863,8 +900,3 @@ export function helpHTML(): string {
   <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p>
   `;
 }
-
-export function setGlobalLoanHost(host: HTMLElement): void { loanHostRef = host; void host; }
-export function setRevealHost(host: HTMLElement): void { loanHostForSettle = host; void host; }
-export function getSnapSeason(): string { return snap?.season_id ?? SEASON; }
-export const SRC_PORT = () => ({ src: SRC, port: PORT });

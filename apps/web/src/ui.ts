@@ -40,27 +40,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-// 数字滚动动画（reduced-motion 自动跳过）
-export function countInto(node: HTMLElement, target: number, digits = 2): void {
-  const fromStr = (node.dataset.v ?? "0");
-  const from = Number(fromStr);
-  node.dataset.v = String(target);
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce || !Number.isFinite(from) || from === target) {
-    node.textContent = fmt.money(target);
-    return;
-  }
-  const t0 = performance.now();
-  const dur = 550;
-  const tick = (t: number): void => {
-    const k = Math.min(1, (t - t0) / dur);
-    const eased = 1 - Math.pow(1 - k, 3);
-    node.textContent = fmt.money(from + (target - from) * eased);
-    if (k < 1) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
 // Toast 通知
 export function toast(msg: string, kind: "ok" | "err" | "info" = "info", ms = 3400): void {
   let holder = document.getElementById("toasts");
@@ -141,7 +120,3 @@ export function repaintCharts(): void {
 // 双写常量（D100/D106 注记义务：与服务端 kernel.loan 同值——漂移 ⇒ 提示失真 ⛔ 静默）
 export const BORROW_LIMIT_FRONTEND = 1000000;
 export const MARGIN_CALL_RATIO_FRONTEND = 0.3;
-
-export function skeletonBlock(h = 200): HTMLElement {
-  return el("div", { className: "skeleton", attrs: { style: `height:${h}px` } });
-}

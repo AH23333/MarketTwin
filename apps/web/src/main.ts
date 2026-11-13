@@ -13,6 +13,7 @@ import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
   renderReveal, renderTeaching, renderSettle, helpHTML, seasonLabel,
+  resetPanelsCache,
 } from "./panels.js";
 
 // ============================================================
@@ -24,18 +25,19 @@ async function boot(): Promise<void> {
   panelWire();
   await preflight();
   await renderActive();        // 缺省 = market
+  syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
+}
+
+// season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
+function syncChip(): void {
+  const chip = document.getElementById("season-chip");
+  if (chip) chip.textContent = `${seasonLabel()} · ${SRC}`;
 }
 
 // ---------- 顶栏：赛季/模式/刷新 ----------
 function chipWire(): void {
   const chip = document.getElementById("season-chip");
-  if (chip) {
-    chip.textContent = SEASON;
-    const t = window.setTimeout(() => {
-      chip.textContent = `${seasonLabel()} · ${SRC}`;
-    }, 1500);
-    void t;
-  }
+  if (chip) chip.textContent = SEASON;   // 初始兜底——boot 尾部 syncChip 终态
   const badge = document.getElementById("src-badge");
   if (badge) {
     badge.textContent = SRC === "api" ? `api · 127.0.0.1:${PORT}` : "file · 运行时拷贝";
@@ -47,9 +49,11 @@ function chipWire(): void {
   const rf = document.getElementById("btn-refresh");
   rf?.addEventListener("click", async () => {
     destroyAllCharts();
-    // 清缓存重进
+    resetPanelsCache();   // 真正重拉快照（B111：原实现 snap 模块缓存不清 ⇒ 刷新从不重取数据）
+    tabWire.clear();      // 全面板懒加载重置——切回各 tab 按新缓存重渲染（B111：原仅当前 tab 生效）
     await preflight(true);
     await renderActive(true);
+    syncChip();
     toast("已刷新", "ok");
   });
 
@@ -88,11 +92,9 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-help", (h) => { h.innerHTML = helpHTML(); }],
 ]);
 
-let activeTab: HTMLElement | null = null;
 const tabWire = new Map<string, boolean>(); // 懒加载标志
 
 let curTab = "p-market";
-let lastRenderKey = "";
 
 function panelWire(): void {
   const tabs = document.getElementById("tabs");
@@ -122,10 +124,7 @@ function panelWire(): void {
 async function renderActive(rebuild = false): Promise<void> {
   const host = document.getElementById(curTab);
   if (!host) return;
-  const key = curTab + (rebuild ? "#re" : "#1");
-  if (lastRenderKey === key && activeTab === host) return;   // 去重刷新
-  if (!rebuild && tabWire.get(curTab)) return;
-  lastRenderKey = key;
+  if (!rebuild && tabWire.get(curTab)) return;   // 懒加载去重（B111：原 activeTab/lastRenderKey 死变量检查删除——永假分支）
   tabWire.set(curTab, true);
   const fn = panels.get(curTab);
   if (!fn) return;
@@ -136,6 +135,7 @@ async function renderActive(rebuild = false): Promise<void> {
   try {
     await fn(host);
   } catch (e) {
+    tabWire.delete(curTab);   // 失败面板解除懒加载锁定（B111：原失败后卡死错误态——切回不重试）
     host.textContent = "";
     host.append(el("div", { className: "empty", text: `⛔ 渲染失败：${String(e)}` }));
   }
@@ -151,9 +151,6 @@ function selectTab(panelId: string): void {
   }
   void renderActive();
 }
-
-// secret 同步输入框（跨 tab 引用同一份内存态）
-document.addEventListener("sec-change", () => { void renderActive(true); });
 
 // 启动
 boot().catch(async (e: unknown) => {
