@@ -1,0 +1,51 @@
+{
+  "batch": "B096",
+  "date": "2026-11-13",
+  "title": "apps/web api 模式实测对拍（file/api 双模式同读数闭环——B095 判词实测补强）",
+  "context": "B095 收口判词「file/api 双模式同读数」仅注册面推断 + file 模式实测；本刀补 api 模式 24 场景时代实测（B087 八面板实测为 18 场景时代）——E080 真浏览器渲染面 + HTTP 端点语义对拍。",
+  "candidate_a_probe": {
+    "target": "东财 hist 单发 920403（B085/B094 先例——开头探测）",
+    "result": "Push2RateLimitError",
+    "note": "K013 第七次实证（隔日（B095 收口 11-13 → B096 11-13 同日晚）仍限流——惩罚边缘态持续）——探测即止 ⛔ 重复调用延长限流——候选 A 转挂账"
+  },
+  "setup": {
+    "api_server": {
+      "cmd": "python packages/api/server.py（env MARKETTWIN_SERVER_SECRET 注入 D55）",
+      "bind": "127.0.0.1:2719（ThreadingHTTPServer port=0 随机——stdout 捕获）",
+      "health": "200 ok=True"
+    },
+    "static_server": "python -m http.server 8795 --bind 127.0.0.1 --directory apps/web",
+    "edge_headless": {
+      "channel_notes": "PowerShell 直重定向 GUI stdout 失败（--dump-dom 0 字节——Start-Process/`>` 双试）；--screenshot 直写文件通道 OK；--dump-dom 走 python subprocess capture_output 通道成功（94,271 bytes rc 0）",
+      "profile": "独立 --user-data-dir（避免与在跑 Edge 实例冲突）",
+      "job_trap": "Start-Job 静态服务随父 PowerShell 退出而死（跨调用存活验证暴露）；Start-Process 独立进程跨调用存活 ✓——长跑服务一律 Start-Process"
+    }
+  },
+  "dom_checks_api_mode": {
+    "S2026Q1_in_dom": true,
+    "S2026Q2_residual": false,
+    "load_fail": false,
+    "season_line": "S2026Q1 · api（B095 file 模式为 S2026Q1 · file——双模式各对）",
+    "count_517": true,
+    "empty_150_cap": "仅显示前 150 / 共 517（设计内表格上限提示非失败态——B095 同款）"
+  },
+  "endpoint_parity": {
+    "snapshot_equal": "api GET /season/S2026Q1/snapshot == apps/web/snapshot.json（json.loads 语义级 dict 相等 True）",
+    "snapshot_read": "season_id=S2026Q1 blind_bars=11891",
+    "teaching_equal": "api GET /probes/teaching-demo == apps/web/audit.json（语义级相等 True）",
+    "teaching_read": "n_scenarios=24 n_match=24 n_failures=0 levels_covered=12 verdict=ALL-SCENARIOS-MATCH",
+    "audit_schema_note": "audit.json 顶层键现读：n_scenarios/n_match/n_failures/level9_raise_caught/self_assessment_clean/levels_covered/results/failures/verdict（⛔ scenarios 数组假设——键名现读 K016 纪律）"
+  },
+  "screenshot": {
+    "file": "b096-api-mode.png",
+    "bytes": 81894,
+    "note": "Edge headless --screenshot 直写通道（1440x900 virtual-time-budget=10000）"
+  },
+  "verdict": "file/api 双模式同读数实测闭环（B095 判词实测补强）：api 模式 dom 六项断言全过（与 B095 file 模式断言同值）+ snapshot/teaching 端点语义级对拍相等——双模式渲染读数 + 数据读数双重同值。",
+  "cleanup": "临时脚本 _b096_probe.py/_b096_dom.py/_b096_check.py 跑完删（pipelines 零 _b09* 残留）；双服务进程已关（api PID 18152 + static PID 20356）。",
+  "open_items_after": [
+    "13 案独立源补强续（东财 hist 惩罚态解除后——K013 第七次实证仍挡——下批开头探测先例维持 B085/B094）",
+    "MCP 浏览器实例恢复（环境面留用户——重启 Loomy 或等自愈——绕行通道 Edge headless 可用）",
+    "F4 红臂维持"
+  ]
+}
