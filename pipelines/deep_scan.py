@@ -3,6 +3,9 @@
 #   ① price 日间跳变：|close_t/close_{t-1}-1| > 段位跳变阈值（D129 段位化：北交所 31% /
 #      其余 21% 保守涨跌停外阈值——B091 发现全局 0.21 对 bj ±30% 段位语义失真）——跳变日对照
 #      actions 表（同 symbol 有公司行动记录 = 除权除息未复权预期；不在 = 未对照跳变（数据异常候选 ⛔ 定罪））
+#      **B099/D136**：US 拆股跳变 ∈ actions 表 ⇒ jump_on_action（us_actions.py SPLIT 补录后
+#      接线——原 `and not is_us` 使 US on_action 永不计入 = B047 时 US actions 零行的语义盲区）；
+#      US 未对照跳变仍 ⛔ 计入 off_action（美股无涨跌停、财报日极端日真实——B047 原口径保持）。
 #   ② 成交量分布：volume=0 行 / 分位数
 #   ③ 退化行：open==close==high==low（一字板 vs 数据异常——只计数）
 #   ④ US_EQ 同款扫描（sina 源——美股无涨跌停，跳变阈值同款只统计 ⛔ 判定）
@@ -72,9 +75,9 @@ def scan_symbol(rows, actions_dates, is_us):
             if abs(chg) > jt:
                 st["jumps"] += 1
                 key = (str(cur["symbol_id"]), str(cur["ts"]))
-                if key in actions_dates and not is_us:
+                if key in actions_dates:   # B099/D136：US 拆股日同样入 on_action（原 and not is_us 盲区）
                     st["jump_on_action"] += 1
-                elif not is_us:
+                elif not is_us:            # US 未对照跳变 ⛔ off 计入（B047 原口径——财报日极端日真实）
                     st["jump_off_action"] += 1
                     if len(st["jump_samples"]) < 8:
                         st["jump_samples"].append(
@@ -156,6 +159,8 @@ def main():
             "jump 阈值段位化（D129）：北交所 0.31（段位限 30% + 1pt——B091 实证 910 正常日 "
             "≤±30% 涨跌停内出清）/ 主板·创业板·科创板·US_EQ 保持 0.21 历史口径（读数可比）",
             "US_EQ 无涨跌停——跳变阈值同款只统计（美股财报日极端日真实可能）",
+            "US 拆股跳变 ∈ actions 表 ⇒ jump_on_action（B099/D136 us_actions SPLIT 补录接线）；"
+            "US 未对照跳变 ⛔ off_action 计入（B047 原口径保持）",
             "flat 行 = 一字板或数据异常——只计数不判定",
             "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 "
             "同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——"
