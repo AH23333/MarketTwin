@@ -1,0 +1,224 @@
+{
+ "batch": "B103",
+ "date": "2026-11-13",
+ "scope": "US DIVIDEND 独立分红源探测 + 三标的 SEC 对拍审计（B102 判词候选 B——D137 开放项「待独立分红源」兑现）",
+ "probe_routes": [
+  {
+   "route": "nasdaq api/quote/<sym>/dividends",
+   "result": "403 Forbidden（反爬——浏览器级 headers 仍拒）"
+  },
+  {
+   "route": "yahoo query1 v8 chart events=div",
+   "result": "403 Forbidden（Akamai IP 级封锁）"
+  },
+  {
+   "route": "stockanalysis.com api/symbol",
+   "result": "404 Not Found（端点路径变体——未再穷举）"
+  },
+  {
+   "route": "yahoo cookie+crumb 流程",
+   "result": "403 Forbidden（getcrumb 同域封锁）"
+  },
+  {
+   "route": "SEC EDGAR XBRL companyconcept",
+   "result": "OK（免 key 官方——data.sec.gov/api/xbrl/companyconcept/CIK##########/us-gaap/<concept>.json——UA 声明要求 + 公平使用 ≤10 req/s——本次 6 发间隔 ≥0.4s 合规）"
+  }
+ ],
+ "source": {
+  "name": "SEC EDGAR XBRL companyconcept API",
+  "url_pattern": "https://data.sec.gov/api/xbrl/companyconcept/CIK{10d}/us-gaap/{concept}.json",
+  "concepts": {
+   "BKNG": "CommonStockDividendsPerShareDeclared（CIK 0001075531——季率申报口径：同一财年各期单值相等 = 季度率 YTD 期标注惯例）",
+   "HON": "CommonStockDividendsPerShareCashPaid（CIK 0000773840——单季支付口径；Declared 面 2024-06 后零申报 ⇒ 现读定位 CashPaid）",
+   "NFLX": "CommonStockDividendsPerShareDeclared → 404（concept 从未申报 = 零分红历史——负向确认）"
+  },
+  "limitation": "SEC XBRL 给申报期每股值（季度/累计），⛔ 不给除息日（ex-date）——除息日仍需 qfq 推导（B101 信号可检面）⇒ 双源互补设计"
+ },
+ "reconciliation": {
+  "method": "derived = dev_ppm × raw_prev（B101 qfq 因子推导——比例复权法市场项一阶相消）；diff_pct = (derived - sec)/sec × 100",
+  "bkng": [
+   {
+    "ex_date": "2024-12-06",
+    "dev_ppm": 1711.0,
+    "raw_prev": 5287.9399,
+    "derived_usd": 9.0477,
+    "sec_usd": 8.75,
+    "diff_pct": 3.4,
+    "note": "2024 季率（10-K 2024/2025 双申报）"
+   },
+   {
+    "ex_date": "2025-03-07",
+    "dev_ppm": 2012.0,
+    "raw_prev": 4695.9702,
+    "derived_usd": 9.4483,
+    "sec_usd": 9.6,
+    "diff_pct": -1.58,
+    "note": "2025 季率（原始申报）"
+   },
+   {
+    "ex_date": "2025-06-06",
+    "dev_ppm": 1814.0,
+    "raw_prev": 5570.52,
+    "derived_usd": 10.1049,
+    "sec_usd": 9.6,
+    "diff_pct": 5.26,
+    "note": "2025 季率（原始申报）"
+   },
+   {
+    "ex_date": "2025-09-05",
+    "dev_ppm": 1619.0,
+    "raw_prev": 5590.25,
+    "derived_usd": 9.0506,
+    "sec_usd": 9.6,
+    "diff_pct": -5.72,
+    "note": "2025 季率（原始申报）"
+   },
+   {
+    "ex_date": "2025-12-05",
+    "dev_ppm": 2132.0,
+    "raw_prev": 5027.2002,
+    "derived_usd": 10.718,
+    "sec_usd": 9.6,
+    "diff_pct": 11.65,
+    "note": "10-K FY2025 季率 9.6；Q4 提升假说 10.50（= 2026 申报 0.42 × 25 拆前等效）对拍 +2.1%——申报面单值无法裁定",
+    "diff_pct_vs_raise_hypothesis_10_50": 2.08
+   },
+   {
+    "ex_date": "2026-03-06",
+    "dev_ppm": 2228.0,
+    "raw_prev": 4613.2798,
+    "derived_usd": 10.2784,
+    "sec_usd": 10.5,
+    "diff_pct": -2.11,
+    "note": "2026Q1 0.42 × 25 拆前等效（除息日 2026-03-06 先于拆股 2026-04-06）"
+   },
+   {
+    "ex_date": "2026-06-05",
+    "dev_ppm": 2495.0,
+    "raw_prev": 167.49,
+    "derived_usd": 0.4179,
+    "sec_usd": 0.42,
+    "diff_pct": -0.5,
+    "note": "2026Q2 申报值（拆后）"
+   },
+   {
+    "ex_date": "2026-09-11",
+    "dev_ppm": 2415.0,
+    "raw_prev": 174.33,
+    "derived_usd": 0.421,
+    "sec_usd": 0.42,
+    "diff_pct": 0.24,
+    "note": "2026Q3 申报值（拆后）"
+   }
+  ],
+  "hon": [
+   {
+    "ex_date": "2024-11-15",
+    "dev_ppm": 4843.0,
+    "raw_prev": 230.67,
+    "derived_usd": 1.1171,
+    "sec_usd": 1.13,
+    "sec_form": "10-K",
+    "sec_filed": "2026-02-17",
+    "diff_pct": -1.14
+   },
+   {
+    "ex_date": "2025-02-28",
+    "dev_ppm": 5601.0,
+    "raw_prev": 212.27,
+    "derived_usd": 1.1889,
+    "sec_usd": 1.13,
+    "sec_form": "10-Q",
+    "sec_filed": "2025-04-29",
+    "diff_pct": 5.21
+   },
+   {
+    "ex_date": "2025-05-16",
+    "dev_ppm": 5291.0,
+    "raw_prev": 222.29,
+    "derived_usd": 1.1761,
+    "sec_usd": 1.13,
+    "sec_form": "10-Q",
+    "sec_filed": "2025-07-24",
+    "diff_pct": 4.08,
+    "sec_later_variants": [
+     2.26
+    ]
+   },
+   {
+    "ex_date": "2025-08-15",
+    "dev_ppm": 5180.0,
+    "raw_prev": 218.2,
+    "derived_usd": 1.1303,
+    "sec_usd": 1.13,
+    "sec_form": "10-Q",
+    "sec_filed": "2025-10-23",
+    "diff_pct": 0.02,
+    "sec_later_variants": [
+     2.26
+    ]
+   },
+   {
+    "ex_date": "2025-11-14",
+    "dev_ppm": 6015.0,
+    "raw_prev": 199.87,
+    "derived_usd": 1.2022,
+    "sec_usd": 1.19,
+    "sec_form": "10-K",
+    "sec_filed": "2026-02-17",
+    "diff_pct": 1.03
+   },
+   {
+    "ex_date": "2026-02-27",
+    "dev_ppm": 5069.0,
+    "raw_prev": 240.88,
+    "derived_usd": 1.221,
+    "sec_usd": 1.19,
+    "sec_form": "10-Q",
+    "sec_filed": "2026-04-23",
+    "diff_pct": 2.61
+   },
+   {
+    "ex_date": "2026-05-15",
+    "dev_ppm": 5471.0,
+    "raw_prev": 217.72,
+    "derived_usd": 1.1911,
+    "sec_usd": 2.38,
+    "sec_form": "10-Q",
+    "sec_filed": "2026-07-23",
+    "diff_pct": -49.95,
+    "sec_anomaly_x2": true,
+    "sec_usd_effective": 1.19,
+    "diff_pct_effective": 0.1,
+    "note": "2026Q2 10-Q 申报 ×2 异常（2.38 = 2×1.19；2025 比较值同 filings 1.13→2.26）——市场推导 1.191 精确钉 1.19 原基准 ⇒ 有效基准 1.19 对拍 +0.09%；×2 为申报面异常非市场事件（raw 连续 ±8% 带内无 ×2 跳变）"
+   },
+   {
+    "ex_date": "2026-08-14",
+    "dev_ppm": 3001.0,
+    "raw_prev": 233.99,
+    "derived_usd": 0.7022,
+    "sec_usd": 0.7,
+    "sec_form": "10-Q",
+    "sec_filed": "2026-10-22",
+    "diff_pct": 0.31
+   }
+  ],
+  "nflx": {
+   "verdict": "404 = concept 从未申报 ⇒ 零分红历史；与 B101 实测一致（唯一 ≥5e-4 跳变 = 2025-11-17 拆股日 900%——零分红型形态）"
+  }
+ },
+ "hon_mid2026_cluster": {
+  "qfq_fault_2026_06_29": "dev 50.08% raw -1.9% 连续（B101/E083 首例家族）——B102 D138 双拦 rejected 正确（非拆股形态）",
+  "sec_filing_anomaly": "2026Q2 10-Q（filed 2026-07-23）起每股分红申报基准 ×2（Q2 单季 2.38 = 2×1.19；2025 比较值 1.13→2.26；9M YTD 5.46 沿用翻倍 H1 4.76 + 单季 0.70）",
+  "market_evidence": "市场推导三钉：2026-05-15 ex = 1.191（钉原基准 1.19 ⛔ 2.38）+ 2026-08-14 ex = 0.702（钉 SEC Q3 0.70 精确）+ raw 面零不连续（±8% 带内）⇒ ×2 为申报面异常 + Q3 起季分红 1.19→0.70（-41%）实变",
+  "verdict": "OPEN——三孤立异常聚簇（qfq 源端断层 + 申报 ×2 + 季分红 -41%）定性留 8-K/申报材料查证候选；D138 拦截正确性不受影响（raw 连续 ⇒ 非拆股）"
+ },
+ "verdicts": {
+  "bkng_2026": "三次除息全对上：03-06 -2.1%（拆前等效 10.50）+ 06-05 -0.5% + 09-11 +0.3%——|diff| ≤ 2.1%",
+  "bkng_2025": "四次对拍带 -5.7%~+5.3%（除 12-05 +11.7%——Q4 提升假说 10.50 下 +2.1%——申报面单值无法裁定）",
+  "hon": "八次对拍：六次 ≤2.6% + 两次 +4.1%/+5.2%（2025 上半年厂商因子参考价噪声候选）；2026-08-14 0.702 vs 0.70 精确",
+  "nflx": "负向确认 ✓",
+  "conclusion": "D137 ⛔ 补录三支柱之③「金额不可对拍」被打破——SEC EDGAR XBRL 提供官方申报每股分红（Declared/CashPaid 双 concept 面覆盖 BKNG/HON 形态；免 key ⛔ BYOK）——16 次对拍 13 次 |diff| ≤ 5.3%（最大 11.65% = BKNG 2025-12-05——Q4 提升假说 10.50 下 +2.1% 归位；HON 2026-05-15 按有效基准 +0.09%）⇒ US DIVIDEND 补录候选重开（D139）：ex-date = qfq 推导 + 金额 = SEC 对拍验证（±5% 验证带 + 超带拒录护栏）——执行留后续刀"
+ },
+ "elapsed_s": null
+}
