@@ -1,0 +1,566 @@
+{
+ "batch": "b100-web-selfcheck",
+ "api_port": 7738,
+ "edge": "Edg/154.0.4258.48",
+ "combos": [
+  {
+   "name": "file-terminal",
+   "mode": "file",
+   "theme": "terminal",
+   "top": {
+    "chip": "S2026Q1 · file",
+    "badge": "file · 运行时拷贝",
+    "theme": "terminal",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "true",
+     "finance": "false",
+     "retro": "false"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11580,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\nfile 模式——展示为主\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 177,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\n交互锁定\n\nfile 模式 ⛔ 假交互（D100 纪律延续）。启动后端后以 ?src=api&port=NNNN 打开即可实盘： python packages/api/server.py（env MARKETTWIN_SERVER_SECRET —— 起服打印端口）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 131,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\nfile 模式——展示为主\n⛔ 账户读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/account）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 143,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n⛔ 贷款状态读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/loan）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 157,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 117,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n\nfile 模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "themeLive": {
+    "afterFinance": "finance",
+    "lsAfterFinance": "finance",
+    "ariaFinance": "true",
+    "afterBack": "terminal",
+    "lsAfterBack": "terminal",
+    "ariaTerminal": "true"
+   },
+   "afterSwitchCanvas": {
+    "canvas": 2
+   },
+   "consoleRaw": [
+    {
+     "src": "log",
+     "text": "Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8797/health"
+    },
+    {
+     "src": "log",
+     "text": "Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8797/favicon.ico"
+    }
+   ],
+   "consoleApp": []
+  },
+  {
+   "name": "file-finance",
+   "mode": "file",
+   "theme": "finance",
+   "top": {
+    "chip": "S2026Q1 · file",
+    "badge": "file · 运行时拷贝",
+    "theme": "finance",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "false",
+     "finance": "true",
+     "retro": "false"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11580,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\nfile 模式——展示为主\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 177,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\n交互锁定\n\nfile 模式 ⛔ 假交互（D100 纪律延续）。启动后端后以 ?src=api&port=NNNN 打开即可实盘： python packages/api/server.py（env MARKETTWIN_SERVER_SECRET —— 起服打印端口）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 131,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\nfile 模式——展示为主\n⛔ 账户读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/account）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 143,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n⛔ 贷款状态读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/loan）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 157,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 117,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n\nfile 模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "consoleRaw": [
+    {
+     "src": "log",
+     "text": "Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8797/health"
+    }
+   ],
+   "consoleApp": []
+  },
+  {
+   "name": "file-retro",
+   "mode": "file",
+   "theme": "retro",
+   "top": {
+    "chip": "S2026Q1 · file",
+    "badge": "file · 运行时拷贝",
+    "theme": "retro",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "false",
+     "finance": "false",
+     "retro": "true"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11580,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\nfile 模式——展示为主\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 177,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\n交互锁定\n\nfile 模式 ⛔ 假交互（D100 纪律延续）。启动后端后以 ?src=api&port=NNNN 打开即可实盘： python packages/api/server.py（env MARKETTWIN_SERVER_SECRET —— 起服打印端口）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 131,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\nfile 模式——展示为主\n⛔ 账户读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/account）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 143,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n⛔ 贷款状态读取失败：ApiError: file 模式无此数据拷贝（/season/S2026Q1/loan）——交互/扩展面请走 ?src=api&port=NNNN",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 157,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 117,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n\nfile 模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "consoleRaw": [
+    {
+     "src": "log",
+     "text": "Failed to load resource: the server responded with a status of 404 (File not found) http://127.0.0.1:8797/health"
+    }
+   ],
+   "consoleApp": []
+  },
+  {
+   "name": "api-terminal",
+   "mode": "api",
+   "theme": "terminal",
+   "top": {
+    "chip": "S2026Q1 · api",
+    "badge": "api · 127.0.0.1:7738",
+    "theme": "terminal",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "true",
+     "finance": "false",
+     "retro": "false"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11566,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55DD17D\nB7D9CF47",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 560,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\nX-SERVER-SECRET（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）\n保存到本会话\n下单（POST /TRADE/BUY|SELL——四订单类型 × 四 TIF 全通 D110）\n标的 SYMBOL_ID\n数量 QTY\n信号日（次日成交）\n订单类型\nMARKET\nLIMIT\nSTOP\nSTOP_LIMIT\nTIF\nDAY\nGTC\nIOC\nFOK\nLIMIT/STOP_LIMIT ⇒ limit_price 必填；STOP/STOP_LIMIT ⇒ stop_price 必填（服务端显式 400 ⛔ 静默 0 价）。IOC/FOK ⇒ 参与率 cap 场景部分成交/全单拒。\n买入\n卖出\n推进目标日：\n推进挂单（/trade/advance）\n现金 CASH\n1,000,000.00\n净值 NAV（服务端 ⛔ 前端重算）\n1,000,000.00\n强平线\n无负债\nmargin_ratio = null（D97 语义）\n持仓与挂单\nSYMBOL\t持仓\t可卖（T+1 锁定）\t成本\t现值成本计\n当前零持仓\n挂单（0）\nID\t标的\t方向\t类型\t量\tTIF\t限价\t止损\n零挂单（GTC 挂单在此列，advance 推进撮合）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 234,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\n现金 CASH\n1,000,000.00\n净值 NAV\n1,000,000.00\n负债合计\n0.00\n本金 0.00 + 应计息 0.00\n维持担保比例\n无负债\n赛季\nS2026Q1\n盲窗口 23 交易日 · 517 只\nSYMBOL\t数量\t可卖\t成本\t市值(成本)\n零持仓——去「交易台」下第一单\n持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 206,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n未偿本金\n0.00\n应计利息\n0.00\n日息率\n0.0005\n单利计提 ⛔ 复利（D97）\n额度进度\n0.0%\n上限 1,000,000.00（与服务端 BORROW_LIMIT 同值 ⚠ 双写注记）\n最近记账 （实时视图——account_states 同源 D102）\n借入\n还款（利息优先）",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 172,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日——API 与快照调度一致 ✓",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 217,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n先配 SECRET\n\n结算/排名为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。\n\nclient_claim JSON：\n查询盲池分位（POST /rank——服务端重算）\n赛季结算（POST /settle——终态 + 强平自动变现）",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "consoleRaw": [],
+   "consoleApp": []
+  },
+  {
+   "name": "api-finance",
+   "mode": "api",
+   "theme": "finance",
+   "top": {
+    "chip": "S2026Q1 · api",
+    "badge": "api · 127.0.0.1:7738",
+    "theme": "finance",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "false",
+     "finance": "true",
+     "retro": "false"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11566,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55DD17D\nB7D9CF47",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 560,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\nX-SERVER-SECRET（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）\n保存到本会话\n下单（POST /TRADE/BUY|SELL——四订单类型 × 四 TIF 全通 D110）\n标的 SYMBOL_ID\n数量 QTY\n信号日（次日成交）\n订单类型\nMARKET\nLIMIT\nSTOP\nSTOP_LIMIT\nTIF\nDAY\nGTC\nIOC\nFOK\nLIMIT/STOP_LIMIT ⇒ limit_price 必填；STOP/STOP_LIMIT ⇒ stop_price 必填（服务端显式 400 ⛔ 静默 0 价）。IOC/FOK ⇒ 参与率 cap 场景部分成交/全单拒。\n买入\n卖出\n推进目标日：\n推进挂单（/trade/advance）\n现金 CASH\n1,000,000.00\n净值 NAV（服务端 ⛔ 前端重算）\n1,000,000.00\n强平线\n无负债\nmargin_ratio = null（D97 语义）\n持仓与挂单\nSYMBOL\t持仓\t可卖（T+1 锁定）\t成本\t现值成本计\n当前零持仓\n挂单（0）\nID\t标的\t方向\t类型\t量\tTIF\t限价\t止损\n零挂单（GTC 挂单在此列，advance 推进撮合）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 234,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\n现金 CASH\n1,000,000.00\n净值 NAV\n1,000,000.00\n负债合计\n0.00\n本金 0.00 + 应计息 0.00\n维持担保比例\n无负债\n赛季\nS2026Q1\n盲窗口 23 交易日 · 517 只\nSYMBOL\t数量\t可卖\t成本\t市值(成本)\n零持仓——去「交易台」下第一单\n持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 206,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n未偿本金\n0.00\n应计利息\n0.00\n日息率\n0.0005\n单利计提 ⛔ 复利（D97）\n额度进度\n0.0%\n上限 1,000,000.00（与服务端 BORROW_LIMIT 同值 ⚠ 双写注记）\n最近记账 （实时视图——account_states 同源 D102）\n借入\n还款（利息优先）",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 172,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日——API 与快照调度一致 ✓",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 217,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n先配 SECRET\n\n结算/排名为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。\n\nclient_claim JSON：\n查询盲池分位（POST /rank——服务端重算）\n赛季结算（POST /settle——终态 + 强平自动变现）",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "consoleRaw": [],
+   "consoleApp": []
+  },
+  {
+   "name": "api-retro",
+   "mode": "api",
+   "theme": "retro",
+   "top": {
+    "chip": "S2026Q1 · api",
+    "badge": "api · 127.0.0.1:7738",
+    "theme": "retro",
+    "lsTheme": null,
+    "segAria": {
+     "terminal": "false",
+     "finance": "false",
+     "retro": "true"
+    },
+    "hasQ2": false,
+    "hasLoadFail": false,
+    "readyState": "complete"
+   },
+   "panels": [
+    {
+     "panel": "p-market",
+     "len": 11566,
+     "canvas": 2,
+     "svg": 150,
+     "text": "盲盘行情\n混淆真实历史生成的观察宇宙（I6——只出现 rand_id，揭晓前无人知晓对应谁）\n行情主图\nB3414519F\nB245C5332\nBF52527EF\nBF29AEFD6\nB7FEE9B83\nBAA03B4ED\nB1A5C8945\nBA25D47D8\nB6D0ABB73\nB3336D6DF\nB37AC9D89\nBEAB46A56\nBF3960FF4\nB78AACB20\nBB8A58DB8\nB3C2E4AB6\nB95E95E9B\nB9096FC6C\nB6E8078F4\nB5278FF19\nB9851E809\nB1A925BE7\nBA1907B0B\nB1B925A25\nB019FA6E7\nB50AF4F27\nBDD46BFBE\nB1986A2BB\nBE553B3F4\nB4D3CCB1C\nBD420B9E7\nBAC4CF449\nB6B5DE7B1\nB961EFE22\nB42F33DBB\nB92555FFA\nBB3CBDA36\nB8CEE3D22\nB6C0BFD90\nB5EA5E6DD\nB764F870D\nB3CF795B7\nBE23BC6D4\nB1CB6E3BE\nBCDE60BE2\nBE117B89F\nB986889E0\nB6B6A5988\nB38020E5E\nB8156E687\nBA8B9860A\nB30E714AE\nB8A31BF44\nB560006B2\nB95A7F21B\nB56953184\nB08D1E06E\nBDD81C7DC\nBC11EF326\nBC756F3D1\nB25EB5043\nB64235D30\nBD2B15897\nB921BBAC4\nB978D57D8\nB99E21986\nB43367D3F\nB28F0EC94\nB91C25556\nB938378C8\nBEE2B1D86\nB9CF79842\nB60B0611F\nB292EE164\nBCE999803\nBF329D152\nBA4A42FF7\nBAB889A28\nB657087EC\nBAE6147D5\nBA2A80B97\nB07E0D723\nBB7322003\nBE7B72C5E\nB1FC57C79\nB2DE9606E\nB4CB261FD\nBCE7C754D\nB086BAE62\nB8384AC2E\nBB94DFBDF\nBD061B410\nBC9404A91\nB9DE7B78B\nBD95B7621\nB921355E3\nBA78D9465\nB36280495\nB67E43809\nBA17BB12A\nB2F9D85DB\nBD6864909\nBA5CA2174\nB080DAFA8\nB3E31E179\nBFA44B1BE\nBAFAE29A7\nB17057B33\nB0F4FD62F\nB7EA96E52\nB9B6B5939\nB54B9C5EB\nBFEFA5DFD\nB60A6C4EB\nB88DFE739\nB68F3E974\nB378ECC48\nBA954BE22\nBE0204CA7\nB8A1E8B82\nB4A71EB8E\nB6D454CE6\nB20502F1C\nB00788EB8\nB2D0F7903\nB88A251E8\nBECA5211A\nBC03319EF\nB1D0557C2\nB9CD14716\nB022D3941\nB3878C93B\nB5A6CC710\nBB5F1791B\nB29F13450\nB2959C907\nB95FA8948\nB40C8AFA8\nB7B94F096\nB519B423C\nB6C969656\nBF305503E\nBBB4AE515\nBDCC60138\nB7378AF7C\nB3BA56F49\nB925E687B\nB6A4D1E8E\nB902F04C5\nB541D0680\nB52EE52D1\nBC2844624\nB9A7288D6\nBD947080C\nB700E3D35\nB73C427CD\nBEFFB8E27\nB2BB62956\nB87DF80F2\nB36E5C740\nBF2C34CA6\nBA44F0829\nBFFF1A26D\nB03DB4DCC\nBC53CC15A\nB66414B84\nBEB15C6DE\nB8FF5010D\nB1F3F6CCC\nB9CB5E0EF\nBF123B8C7\nB3C66A0C6\nB721A4E7C\nB8A6CCFF8\nB50F998B2\nBCCAF4151\nB1D647B6F\nB98E78548\nBCE96ED8D\nB403E518B\nBA96FD407\nB36FB45FC\nB4695518C\nBED8B156F\nB0B3FC509\nB63240AA9\nBCC443B24\nBDD88DE84\nB0167809B\nBC59FBBEB\nB7D34D7BE\nB38B85E86\nB4D7D98BC\nBB55DD17D\nB7D9CF47",
+     "fails": []
+    },
+    {
+     "panel": "p-trade",
+     "len": 560,
+     "canvas": 0,
+     "svg": 0,
+     "text": "交易台\n服务端权威撮合（G019 信号日次日 open 成交——⛔ body 传价）\nX-SERVER-SECRET（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）\n保存到本会话\n下单（POST /TRADE/BUY|SELL——四订单类型 × 四 TIF 全通 D110）\n标的 SYMBOL_ID\n数量 QTY\n信号日（次日成交）\n订单类型\nMARKET\nLIMIT\nSTOP\nSTOP_LIMIT\nTIF\nDAY\nGTC\nIOC\nFOK\nLIMIT/STOP_LIMIT ⇒ limit_price 必填；STOP/STOP_LIMIT ⇒ stop_price 必填（服务端显式 400 ⛔ 静默 0 价）。IOC/FOK ⇒ 参与率 cap 场景部分成交/全单拒。\n买入\n卖出\n推进目标日：\n推进挂单（/trade/advance）\n现金 CASH\n1,000,000.00\n净值 NAV（服务端 ⛔ 前端重算）\n1,000,000.00\n强平线\n无负债\nmargin_ratio = null（D97 语义）\n持仓与挂单\nSYMBOL\t持仓\t可卖（T+1 锁定）\t成本\t现值成本计\n当前零持仓\n挂单（0）\nID\t标的\t方向\t类型\t量\tTIF\t限价\t止损\n零挂单（GTC 挂单在此列，advance 推进撮合）",
+     "fails": []
+    },
+    {
+     "panel": "p-account",
+     "len": 234,
+     "canvas": 0,
+     "svg": 0,
+     "text": "我的账户\ncash/nav/持仓/挂单——服务端权威（I4）\n现金 CASH\n1,000,000.00\n净值 NAV\n1,000,000.00\n负债合计\n0.00\n本金 0.00 + 应计息 0.00\n维持担保比例\n无负债\n赛季\nS2026Q1\n盲窗口 23 交易日 · 517 只\nSYMBOL\t数量\t可卖\t成本\t市值(成本)\n零持仓——去「交易台」下第一单\n持仓 symbol 为 LIVE 代码（交易台同源）——盲盘 rand_id 见「盲盘行情」「盲盘揭示」。",
+     "fails": []
+    },
+    {
+     "panel": "p-loan",
+     "len": 206,
+     "canvas": 0,
+     "svg": 0,
+     "text": "两融借款\n日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例 D97）——额度 ≤ 初始现金 2x\n未偿本金\n0.00\n应计利息\n0.00\n日息率\n0.0005\n单利计提 ⛔ 复利（D97）\n额度进度\n0.0%\n上限 1,000,000.00（与服务端 BORROW_LIMIT 同值 ⚠ 双写注记）\n最近记账 （实时视图——account_states 同源 D102）\n借入\n还款（利息优先）",
+     "fails": []
+    },
+    {
+     "panel": "p-reveal",
+     "len": 172,
+     "canvas": 1,
+     "svg": 0,
+     "text": "盲盘揭示\nreveal_schedule——bar i 第 i+1 交易日揭示（G046 确定性调度 ⛔ BYOK 加速）\n宇宙均线（全池 high/low/close 均值——揭示进度可视化 ⛔ 个股行情）\n揭示语义：每根日线由当日全池混淆行情聚合而成；真实映射在揭示期后才可被玩家验证。\n揭示调度（前 23 日——API 与快照调度一致 ✓",
+     "fails": []
+    },
+    {
+     "panel": "p-teach",
+     "len": 1114,
+     "canvas": 0,
+     "svg": 0,
+     "text": "教学关\n机检可演示性 = 场景→判定映射正确（⛔ passed 必须 True 语义误用——反例 False = 机检正确处置）\n场景↔判定\n24 / 24\n失配 0\nVERDICT\nALL-SCENARIOS-MATCH\n关 9 RAISE\n捕获 ✓\n自评臂\n干净 ✓\n覆盖关卡\n1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 10 / 11 / 12 / 13\n关卡 1\n映射正确\nlimit-up-rejected-clean\n期望 PASS\n机检 PASS\nlimit-up-wrong-fill\n期望 FAIL\n机检 FAIL\n关卡 2\n映射正确\nt1-rejected\n期望 PASS\n机检 PASS\nt1-missed\n期望 FAIL\n机检 FAIL\n关卡 3\n映射正确\nsplit-nav-continuous\n期望 PASS\n机检 PASS\nsplit-nav-jump\n期望 FAIL\n机检 FAIL\n关卡 4\n映射正确\nhalted-pending\n期望 PASS\n机检 PASS\nhalted-filled\n期望 FAIL\n机检 FAIL\n关卡 5\n映射正确\nspread-dominant\n期望 PASS\n机检 PASS\nspread-negligible\n期望 FAIL\n机检 FAIL\n关卡 6\n映射正确\ncapacity-cliff\n期望 PASS\n机检 PASS\ncapacity-flat\n期望 FAIL\n机检 FAIL\n关卡 7\n映射正确\ntrap-caught\n期望 FAIL\n机检 FAIL\nreal-alpha-clean\n期望 PASS\n机检 PASS\n关卡 8\n映射正确\ncanary-caught\n期望 FAIL\n机检 FAIL\ncanary-clean\n期望 PASS\n机检 PASS\n关卡 10\n映射正确\ngap-attributed\n期望 PASS\n机检 PASS\ngap-broken\n期望 FAIL\n机检 FAIL\n关卡 11\n映射正确\nsentiment-lookahead-filtered\n期望 PASS\n机检 PASS\nsentiment-lookahead-violated\n期望 FAIL\n机检 FAIL\n关卡 12\n映射正确\nloan-margin-healthy\n期望 PASS\n机检 PASS\nloan-margin-call-triggered\n期望 FAIL\n机检 FAIL\n关卡 13\n映射正确\ntrade-cost-healthy\n期望 PASS\n机检 PASS\ntrade-cost-drag\n期望 FAIL\n机检 FAIL",
+     "fails": []
+    },
+    {
+     "panel": "p-settle",
+     "len": 217,
+     "canvas": 0,
+     "svg": 0,
+     "text": "赛季结算与盲池分位\n⚠ settle 终态语义：服务端重算（D71）+ 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行\n先配 SECRET\n\n结算/排名为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。\n\nclient_claim JSON：\n查询盲池分位（POST /rank——服务端重算）\n赛季结算（POST /settle——终态 + 强平自动变现）",
+     "fails": []
+    },
+    {
+     "panel": "p-help",
+     "len": 889,
+     "canvas": 0,
+     "svg": 0,
+     "text": "这盘游戏到底在量什么？\n\n一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型、同一套手续费规则同时打盘。 产品真正计量的是 三个盘之间的落差——真实 / 合成 / 混淆真实（BLIND）——并把它归因到费用、滑点、过拟合、生成器伪规律，和玩家自己的手。\n\n盘 1 · 真实盘 LIVE\n真实 A 股/美股历史行情（DuckDB 426,236 bars）\n盘 2 · 合成盘 SYNTH\n生成器造出的「未来平行市场」（bootstrap + GARCH）\n盘 3 · 盲盘 BLIND\n真实历史换马甲（rand_id 混淆）——对照组\n计分模型\nNAV = 现金 + min(负债, 现金)（D97 语义）\n三种模式 × 三种主题\n\n• file（本页缺省）：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。\n• api：?src=api&port=NNNN 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。\n• season：?season=SYYYYQN 切换赛季盲窗。\n• 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。\n\n新手上手三步（api 模式）\n在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。\n买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。\n看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你手抖在哪。\n设计出处\n\n玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。",
+     "fails": []
+    }
+   ],
+   "fails": [],
+   "consoleRaw": [],
+   "consoleApp": []
+  }
+ ],
+ "overall_pass": true
+}
