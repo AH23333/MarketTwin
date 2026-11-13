@@ -97,9 +97,9 @@
  },
  "us_eq": {
   "symbols": 50,
-  "rows": 12800,
-  "jumps": 6,
-  "jump_on_action": 0,
+  "rows": 25400,
+  "jumps": 13,
+  "jump_on_action": 2,
   "jump_off_action": 0,
   "jump_samples": [],
   "zero_vol": 0,
@@ -110,13 +110,14 @@
   "pl_samples": [],
   "ohlc_bad": 0,
   "ohlc_samples": [],
-  "jump_rate": 0.000471
+  "jump_rate": 0.000513
  },
  "notes": [
   "跳变日 ∈ actions 表 = 除权除息未复权预期（adj_factor 恒 1 口径——D49/B011）",
   "jump_off_action = 未对照跳变（数据异常候选——⛔ 定罪，只报事实）",
   "jump 阈值段位化（D129）：北交所 0.31（段位限 30% + 1pt——B091 实证 910 正常日 ≤±30% 涨跌停内出清）/ 主板·创业板·科创板·US_EQ 保持 0.21 历史口径（读数可比）",
   "US_EQ 无涨跌停——跳变阈值同款只统计（美股财报日极端日真实可能）",
+  "US 拆股跳变 ∈ actions 表 ⇒ jump_on_action（B099/D136 us_actions SPLIT 补录接线）；US 未对照跳变 ⛔ off_action 计入（B047 原口径保持）",
   "flat 行 = 一字板或数据异常——只计数不判定",
   "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——600165 已 D82 翻案真实特殊交易日人工解释先例）；US ⛔ 检查",
   "ohlc_bad = OHLC 自洽存量复验（gate OHLC_INCONSISTENT 存量面——K016 修复后预期零）"
