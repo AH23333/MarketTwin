@@ -1,0 +1,62 @@
+{
+  "batch": "B095",
+  "scope": "apps/web 运行时拷贝双漂移刷新（B087 遗留「file 模式刷新拷贝留后续刀」兑现）",
+  "steps": [
+    {
+      "src": "probes\\b028-blind-snapshot\\snapshot.json",
+      "dst": "apps\\web\\snapshot.json",
+      "before_sha256": "9be9afe4104b81f3",
+      "after_sha256": "1b5c147509569e3c",
+      "bytes": 1611012
+    },
+    {
+      "src": "probes\\b037-teaching-demo\\audit.json",
+      "dst": "apps\\web\\audit.json",
+      "before_sha256": "6bef1108009f2ac6",
+      "after_sha256": "f415870d6ece6b27",
+      "bytes": 5664
+    }
+  ],
+  "verify": {
+    "snapshot": {
+      "season_id": "S2026Q1",
+      "blind_bars": 11891,
+      "reveal_days": 23
+    },
+    "audit": {
+      "n_scenarios": 24,
+      "n_match": 24,
+      "levels_covered": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13
+      ],
+      "verdict": "ALL-SCENARIOS-MATCH"
+    },
+    "edge_headless": {
+      "exit": 0,
+      "dom_assert": {
+        "S2026Q1_in_dom": true,
+        "S2026Q2_residual": false,
+        "load_fail_text": false,
+        "season_line": "S2026Q1 · file",
+        "symbols_count": "517 只",
+        "empty_block": "仅显示前 150 / 共 517——用搜索或排序定位（设计内表格上限提示非失败态）"
+      },
+      "screenshot": "b095-file-mode.png"
+    }
+  },
+  "open_items_after": {
+    "mcp_browser": "环境面留用户（重启 Loomy 或等自愈——绕行通道 Edge headless 可用——B087 延续）",
+    "bj_13_cases": "限流惩罚态解除后续（K013）"
+  }
+}
