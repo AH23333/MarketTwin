@@ -1,0 +1,78 @@
+{
+  "batch": "b112",
+  "started_iso": "2026-11-14T00:20:18",
+  "source": "eastmoney-stock_zh_a_hist-qfq",
+  "window_days": 10,
+  "rate_limit_s": 8.0,
+  "probe_strategy": "probe-is-first-case (no standalone probe) — 换时段必要条件满足（B110 触发 2026-11-13 23:07 → 本批 2026-11-14 00:19 跨日 + 隔小时）后直行",
+  "cases": [
+    {
+      "symbol": "920522",
+      "action_date": "2025-05-28",
+      "status": "EM_RATE_LIMIT",
+      "error": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。",
+      "elapsed_s": 0.5
+    },
+    {
+      "symbol": "920703",
+      "action_date": "2025-06-06",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920735",
+      "action_date": "2025-05-29",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920768",
+      "action_date": "2026-05-26",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920009",
+      "action_date": "2026-05-13",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920425",
+      "action_date": "2025-06-20",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920699",
+      "action_date": "2026-07-10",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920833",
+      "action_date": "2026-06-30",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920002",
+      "action_date": "2026-05-27",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920003",
+      "action_date": "2026-07-08",
+      "status": "ABORTED_K013"
+    },
+    {
+      "symbol": "920680",
+      "action_date": "2025-12-11",
+      "status": "ABORTED_K013"
+    }
+  ],
+  "summary": {
+    "total": 11,
+    "match": 0,
+    "mismatch": 0,
+    "rate_limited": 1,
+    "aborted_k013": 10,
+    "error": 0,
+    "em_no_data": 0,
+    "db_missing": 0
+  },
+  "elapsed_s": 0.5
+}
