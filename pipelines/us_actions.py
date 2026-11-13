@@ -36,10 +36,17 @@ US_START = "2024-11-04"   # US_EQ 2y 窗口锚（B098/D135 对齐）
 FACTOR_JUMP = 0.15         # 因子日间跳变阈值（拆股检测下限；<1.15:1 拆股 ⛔ 覆盖——注记）
 SNAP_TOL = 0.005           # 整数吸附容差（qfq 因子 4 位舍入噪声尺度——C1 实测 0.023%）
 BARS_CONSISTENCY_TOL = 0.25  # bars 面自洽容差：|raw_cur/raw_prev × 扩张倍数 - 1| ≤ 25%
+BARS_STEP_FLOOR_FRAC = 0.5   # raw 阶跃下限系数：|raw 阶跃| ≥ |1/倍数 - 1| × 50%（D138）
 # B099 C3 实证护栏（HON 假阳性——50 全扫第三案）：qfq 因子跳变而 raw 面（bars/游戏面）
 #   连续（232.21→227.80 零阶跃）⇒ 源端 qfq/raw 口径分歧（疑回溯重述，因子前段 <1 与
 #   NFLX/BKNG 前复权惯例反向）——bars 面无跳变 ⛔ 补录（kernel 会对连续面假调整持仓）。
 #   真拆股 raw 阶跃与 1/扩张倍数自洽：NFLX 偏差 0.8% / BKNG 4.9% / HON 51% ✗ 拦截。
+# **B102 D138 盲区补强（B101 PFE 2026-05-07 13.3% qfq 断层贴阈驱动——HON 同款家族
+#   第二例，差 1.65ppm 即入检测面）**：单条件 |raw 阶跃 × 倍数 - 1| ≤ 25% 在「15%–25%
+#   qfq 断层 + raw 平」形态会放行（raw 平 ⇒ raw_ratio≈1，×1.16 ⇒ |1.16-1|=16% ≤ 25% ✗）；
+#   条件② raw 面必须真有拆股级阶跃：|raw 阶跃| ≥ |1/倍数 - 1| × 50%（真拆股理论阶跃
+#   半程——市场波动余量；实测真拆股阶跃与理论几乎精确：NFLX 90.08% vs 90%、BKNG
+#   95.8% vs 96%；PFE 假想 16% 断层 raw 平 0.19% < 6.9% ✗ 拦截；HON 双条件双拦）。
 
 
 def _snap_ratio(derived: D) -> D:
@@ -53,11 +60,14 @@ def _snap_ratio(derived: D) -> D:
 
 
 def _detect_split_days(days, raw_close, qfq_close, threshold=FACTOR_JUMP,
-                       bars_tol=BARS_CONSISTENCY_TOL):
+                       bars_tol=BARS_CONSISTENCY_TOL,
+                       step_floor_frac=BARS_STEP_FLOOR_FRAC):
     """(days, raw_close, qfq_close) 对齐序列 → [(ts, 扩张倍数 Decimal, bars 面自洽 bool)]
     （纯函数——证人面）。因子 = raw/qfq；日间扩张倍数偏离 1 超 threshold ⇒ 拆股候选；
-    bars 面自洽 = raw 阶跃与 1/扩张倍数一致（|raw_cur/raw_prev × 倍数 - 1| ≤ bars_tol——
-    HON 假阳性护栏：qfq 跳变而 raw 连续 ⇒ False ⛔ 补录）。
+    bars 面自洽双条件（D138）：① raw 阶跃与扩张倍数一致（|raw_cur/raw_prev × 倍数 - 1|
+    ≤ bars_tol）+ ② raw 面真有拆股级阶跃（|raw 阶跃| ≥ |1/倍数 - 1| × step_floor_frac——
+    盲区闭合：qfq 断层 raw 平 ⛔ 放行；HON 假阳性护栏：qfq 跳变而 raw 连续 ⇒ False
+    ⛔ 补录）。
     零值/缺失防护：任一侧价格为 0 ⇒ 该对跳过（⛔ 除零）。"""
     out = []
     for i in range(1, len(days)):
@@ -69,8 +79,10 @@ def _detect_split_days(days, raw_close, qfq_close, threshold=FACTOR_JUMP,
         if abs(ratio - D("1")) > D(str(threshold)):
             snapped = _snap_ratio(ratio.quantize(D("0.000001")))
             raw_ratio = D(str(raw_close[i])) / D(str(raw_close[i - 1]))
-            on_bars = abs(raw_ratio * snapped - D("1")) <= D(str(bars_tol))
-            out.append((days[i], snapped, on_bars))
+            consistent = abs(raw_ratio * snapped - D("1")) <= D(str(bars_tol))
+            expected_step = abs(D("1") / snapped - D("1"))
+            has_step = abs(raw_ratio - D("1")) >= expected_step * D(str(step_floor_frac))
+            out.append((days[i], snapped, consistent and has_step))
     return out
 
 

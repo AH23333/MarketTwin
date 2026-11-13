@@ -108,3 +108,45 @@ def test_d136_mutation_hon_unguarded_would_upsert():
         ["2026-06-26", "2026-06-29"], [232.21, 227.80], [463.72, 227.10])
     with pytest.raises(AssertionError):
         assert det == [("2026-06-29", D("0.499216"), True)]   # 护栏缺失 ⇒ 红（正确值 False）
+
+
+# ---- D138（B102）：护栏双条件盲区闭合证人（B101 PFE 13.3% qfq 断层贴阈注记转正刀）----
+
+
+def test_d138_pfe_form_gap16_flat_raw_blocked():
+    """B102 核心盲区闭合：qfq 断层 16%（恰过 15% 检测阈）+ raw 平（-0.2%）——
+    单条件 |raw 阶跃 × 倍数 - 1| = |0.998×1.16-1| = 15.8% ≤ 25% 会放行（B101
+    PFE 2026-05-07 13.3% 断层差 1.65ppm 即入此形态）；条件② raw 阶跃 0.2% <
+    |1/1.16-1|×50% = 6.9% ⇒ False ⛔ 补录（盲区闭合）。"""
+    m = _load_us_actions()
+    det = m._detect_split_days(
+        ["2026-05-06", "2026-05-07"], [100.0, 99.8], [86.2069, 99.8])
+    assert det == [("2026-05-07", D("1.160000"), False)]
+
+
+def test_d138_real_split_gap16_stepped_raw_passes():
+    """同 16% 断层但 raw 面真有对应阶跃（116→100，-13.8% = 1/1.16）⇒ 双条件
+    双过 True——⭐ 护栏不误伤真拆股（断层匹配阶跃放行——与上件对照成对）。"""
+    m = _load_us_actions()
+    det = m._detect_split_days(
+        ["2026-01-02", "2026-01-03"], [116.0, 100.0], [100.0, 100.0])
+    assert det == [("2026-01-03", D("1.16"), True)]
+
+
+def test_d138_min_detectable_integer_split_step_floor():
+    """检出面下限整数拆股 2:1（15% 阈上最小整数比）：raw 阶跃 -50% = 1/2 精确
+    ⇒ 条件② |−0.5| ≥ |0.5|×0.5 = 0.25 过；条件① |0.5×2-1| = 0 过 ⇒ True。"""
+    m = _load_us_actions()
+    det = m._detect_split_days(
+        ["2026-01-02", "2026-01-03"], [200.0, 100.0], [100.0, 100.0])
+    assert det == [("2026-01-03", D("2"), True)]
+
+
+def test_d138_mutation_pfe_form_unguarded_would_upsert():
+    """变异臂：若条件②缺失（PFE 形态 on_bars 误判 True——单条件放行盲区）⇒
+    证人红（qfq 断层 raw 平 = 源端口径分歧假 SPLIT 行——B101 B102 盲区反钉）。"""
+    m = _load_us_actions()
+    det = m._detect_split_days(
+        ["2026-05-06", "2026-05-07"], [100.0, 99.8], [86.2069, 99.8])
+    with pytest.raises(AssertionError):
+        assert det == [("2026-05-07", D("1.160000"), True)]   # 条件②缺失 ⇒ 红（正确值 False）
