@@ -1,0 +1,101 @@
+{
+ "batch": "B105",
+ "date": "2026-11-13",
+ "scope": "B094 遗留 13 案（东财 push2 限流未达）东财 hist 独立源逐行对照——B088 suspect 16 案补强收尾（3 案 B094 已 MATCH）",
+ "method": "ak.stock_zh_a_hist 独立拉取（8s 限速——B094 修正版同款）与库内行逐字段对照——OHLC 容差 0.001；volume 东财手×100 vs 库内股（B086/B094 取整尾差先例——相对差 ≤0.5% 过）；K013 纪律：触发限流即停 ⛔ 连续重试",
+ "probe": "东财 hist 单发 920375 rows=20 elapsed 1.2s 通过（边缘态——解除态假象：首案 920375 再 MATCH 后第三发 8s 间隔即再触发限流——K013 第十五次实证新形态：单发通 + 短间隔连发触发）",
+ "totals": {
+  "cases": 13,
+  "match": 1,
+  "mismatch": 0,
+  "em_no_data": 0,
+  "em_error": 12,
+  "db_missing": 0
+ },
+ "cases": [
+  {
+   "sym": "920375",
+   "ts": "2026-06-03",
+   "source_id": "sina",
+   "ohlc_abs_diff": {
+    "open": 0.0,
+    "high": 0.0,
+    "low": 0.0,
+    "close": 0.0
+   },
+   "ohlc_match": true,
+   "volume": {
+    "db_shares": 5891837.0,
+    "em_hand": 58918.0,
+    "em_x100_shares": 5891800.0,
+    "rel_diff": 6.279875020303515e-06,
+    "match": true
+   },
+   "verdict": "MATCH"
+  },
+  {
+   "sym": "920478",
+   "ts": "2026-05-20",
+   "source_id": "sina",
+   "verdict": "EM_RATE_LIMIT",
+   "error": "Push2RateLimitError: 东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。"
+  },
+  {
+   "sym": "920522",
+   "ts": "2025-05-28",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920703",
+   "ts": "2025-06-06",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920735",
+   "ts": "2025-05-29",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920768",
+   "ts": "2026-05-26",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920009",
+   "ts": "2026-05-13",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920425",
+   "ts": "2025-06-20",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920699",
+   "ts": "2026-07-10",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920833",
+   "ts": "2026-06-30",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920002",
+   "ts": "2026-05-27",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920003",
+   "ts": "2026-07-08",
+   "verdict": "ABORTED_K013"
+  },
+  {
+   "sym": "920680",
+   "ts": "2025-12-11",
+   "verdict": "ABORTED_K013"
+  }
+ ],
+ "elapsed_s": 17.4,
+ "k013_note": "B094 后隔日边缘态：单发/双发通过窗口 + 连发触发——K013 纪律触发即停（12 案 ABORTED ⛔ 连续重试延长限流）——13 案补强本期部分达成 1/13（4/16 累计）——续批探测先例维持 B085/B094/B105"
+}

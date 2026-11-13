@@ -1,0 +1,2349 @@
+{
+ "started_iso": "2026-11-13T12:39:16.048255+00:00",
+ "source": "sina-qfq(akshare) ex-date 推导 + SEC EDGAR XBRL 金额对拍（D139/D140）",
+ "window": [
+  "2024-11-04",
+  "2026-11-12"
+ ],
+ "params": {
+  "cand_floor_ppm": "500",
+  "cand_cap_ppm": "50000",
+  "persist_win": 10,
+  "persist_tol": "0.5",
+  "sec_band": "0.05",
+  "fact_max_days": 100,
+  "fact_margin_days": 45,
+  "chain_days": [
+   84,
+   98
+  ]
+ },
+ "syms_n": 50,
+ "existing_us_dividend_rows": 198,
+ "scan_totals": {
+  "scanned": 50,
+  "no_bars": 0,
+  "scan_errors": 0,
+  "cand_syms": 42,
+  "candidates": 451
+ },
+ "sec_totals": {
+  "tickers_ok": true,
+  "no_cik": 0,
+  "no_sec_facts": 0,
+  "sec_requests": 84,
+  "matched_syms": 38,
+  "matched": 208,
+  "band_rejected": 243
+ },
+ "symbol_detail": [
+  {
+   "symbol": "US.AAPL",
+   "stage": "reconciled",
+   "cik": "0000320193",
+   "facts_n": 310,
+   "candidates_n": 7,
+   "matched": [
+    {
+     "ts": "2024-11-08",
+     "dev_ppm": 1089,
+     "derived": "0.247748",
+     "v_eff": "0.25",
+     "diff_pct": -0.9
+    },
+    {
+     "ts": "2025-02-10",
+     "dev_ppm": 1109,
+     "derived": "0.252492",
+     "v_eff": "0.25",
+     "diff_pct": 1.0
+    },
+    {
+     "ts": "2025-11-10",
+     "dev_ppm": 988,
+     "derived": "0.265126",
+     "v_eff": "0.26",
+     "diff_pct": 1.97
+    },
+    {
+     "ts": "2026-02-09",
+     "dev_ppm": 901,
+     "derived": "0.250641",
+     "v_eff": "0.26",
+     "diff_pct": -3.6
+    },
+    {
+     "ts": "2026-05-11",
+     "dev_ppm": 919,
+     "derived": "0.269564",
+     "v_eff": "0.27",
+     "diff_pct": -0.16
+    },
+    {
+     "ts": "2026-08-10",
+     "dev_ppm": 849,
+     "derived": "0.266018",
+     "v_eff": "0.27",
+     "diff_pct": -1.47
+    }
+   ],
+   "band_rejected_n": 1
+  },
+  {
+   "symbol": "US.ABBV",
+   "stage": "reconciled",
+   "cik": "0001551152",
+   "facts_n": 211,
+   "candidates_n": 16,
+   "matched": [
+    {
+     "ts": "2025-04-15",
+     "dev_ppm": 9012,
+     "derived": "1.614007",
+     "v_eff": "1.64",
+     "diff_pct": -1.58
+    },
+    {
+     "ts": "2025-10-15",
+     "dev_ppm": 7032,
+     "derived": "1.611175",
+     "v_eff": "1.64",
+     "diff_pct": -1.76
+    },
+    {
+     "ts": "2026-01-16",
+     "dev_ppm": 7968,
+     "derived": "1.727027",
+     "v_eff": "1.73",
+     "diff_pct": -0.17
+    },
+    {
+     "ts": "2026-04-15",
+     "dev_ppm": 8287,
+     "derived": "1.742465",
+     "v_eff": "1.73",
+     "diff_pct": 0.72
+    },
+    {
+     "ts": "2026-07-15",
+     "dev_ppm": 7149,
+     "derived": "1.749988",
+     "v_eff": "1.73",
+     "diff_pct": 1.16
+    },
+    {
+     "ts": "2026-10-15",
+     "dev_ppm": 6140,
+     "derived": "1.740623",
+     "v_eff": "1.73",
+     "diff_pct": 0.61
+    }
+   ],
+   "band_rejected_n": 10
+  },
+  {
+   "symbol": "US.AVGO",
+   "stage": "reconciled",
+   "cik": "0001730168",
+   "facts_n": 159,
+   "candidates_n": 13,
+   "matched": [
+    {
+     "ts": "2025-04-09",
+     "dev_ppm": 3905,
+     "derived": "0.609271",
+     "v_eff": "0.59",
+     "diff_pct": 3.27
+    },
+    {
+     "ts": "2025-06-20",
+     "dev_ppm": 2319,
+     "derived": "0.582558",
+     "v_eff": "0.59",
+     "diff_pct": -1.26
+    },
+    {
+     "ts": "2025-12-22",
+     "dev_ppm": 1943,
+     "derived": "0.661276",
+     "v_eff": "0.65",
+     "diff_pct": 1.73
+    },
+    {
+     "ts": "2026-06-22",
+     "dev_ppm": 1507,
+     "derived": "0.620100",
+     "v_eff": "0.65",
+     "diff_pct": -4.6
+    }
+   ],
+   "band_rejected_n": 9
+  },
+  {
+   "symbol": "US.AXP",
+   "stage": "reconciled",
+   "cik": "0000004962",
+   "facts_n": 316,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2025-01-03",
+     "dev_ppm": 2723,
+     "derived": "0.812648",
+     "v_eff": "0.82",
+     "diff_pct": -0.9
+    },
+    {
+     "ts": "2026-04-02",
+     "dev_ppm": 3155,
+     "derived": "0.950952",
+     "v_eff": "0.95",
+     "diff_pct": 0.1
+    },
+    {
+     "ts": "2026-07-02",
+     "dev_ppm": 2776,
+     "derived": "0.965963",
+     "v_eff": "0.95",
+     "diff_pct": 1.68
+    },
+    {
+     "ts": "2026-10-09",
+     "dev_ppm": 3093,
+     "derived": "0.952938",
+     "v_eff": "0.95",
+     "diff_pct": 0.31
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.BAC",
+   "stage": "reconciled",
+   "cik": "0000070858",
+   "facts_n": 243,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2024-12-06",
+     "dev_ppm": 5572,
+     "derived": "0.261889",
+     "v_eff": "0.26",
+     "diff_pct": 0.73
+    },
+    {
+     "ts": "2025-03-07",
+     "dev_ppm": 6520,
+     "derived": "0.270315",
+     "v_eff": "0.26",
+     "diff_pct": 3.97
+    },
+    {
+     "ts": "2025-06-06",
+     "dev_ppm": 6535,
+     "derived": "0.290001",
+     "v_eff": "0.28",
+     "diff_pct": 3.57
+    },
+    {
+     "ts": "2025-09-05",
+     "dev_ppm": 5291,
+     "derived": "0.267807",
+     "v_eff": "0.28",
+     "diff_pct": -4.35
+    },
+    {
+     "ts": "2025-12-05",
+     "dev_ppm": 5218,
+     "derived": "0.282628",
+     "v_eff": "0.28",
+     "diff_pct": 0.94
+    },
+    {
+     "ts": "2026-03-06",
+     "dev_ppm": 5427,
+     "derived": "0.270344",
+     "v_eff": "0.28",
+     "diff_pct": -3.45
+    },
+    {
+     "ts": "2026-06-05",
+     "dev_ppm": 5189,
+     "derived": "0.281092",
+     "v_eff": "0.28",
+     "diff_pct": 0.39
+    },
+    {
+     "ts": "2026-09-04",
+     "dev_ppm": 5102,
+     "derived": "0.321633",
+     "v_eff": "0.32",
+     "diff_pct": 0.51
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.BKNG",
+   "stage": "reconciled",
+   "cik": "0001075531",
+   "facts_n": 15,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2024-12-06",
+     "dev_ppm": 1711,
+     "derived": "9.048205",
+     "v_eff": "8.75",
+     "diff_pct": 3.41
+    },
+    {
+     "ts": "2025-03-07",
+     "dev_ppm": 2012,
+     "derived": "9.449478",
+     "v_eff": "9.6",
+     "diff_pct": -1.57
+    },
+    {
+     "ts": "2025-12-05",
+     "dev_ppm": 2132,
+     "derived": "10.717243",
+     "v_eff": "10.50000000",
+     "diff_pct": 2.07
+    },
+    {
+     "ts": "2026-03-06",
+     "dev_ppm": 2228,
+     "derived": "10.279740",
+     "v_eff": "10.50000000",
+     "diff_pct": -2.1
+    },
+    {
+     "ts": "2026-06-05",
+     "dev_ppm": 2495,
+     "derived": "0.417917",
+     "v_eff": "0.42",
+     "diff_pct": -0.5
+    },
+    {
+     "ts": "2026-09-11",
+     "dev_ppm": 2415,
+     "derived": "0.421014",
+     "v_eff": "0.42",
+     "diff_pct": 0.24
+    }
+   ],
+   "band_rejected_n": 3
+  },
+  {
+   "symbol": "US.CAT",
+   "stage": "reconciled",
+   "cik": "0000018230",
+   "facts_n": 193,
+   "candidates_n": 9,
+   "matched": [],
+   "band_rejected_n": 9
+  },
+  {
+   "symbol": "US.CMCSA",
+   "stage": "reconciled",
+   "cik": "0001166691",
+   "facts_n": 336,
+   "candidates_n": 12,
+   "matched": [
+    {
+     "ts": "2025-01-08",
+     "dev_ppm": 8952,
+     "derived": "0.332833",
+     "v_eff": "0.33",
+     "diff_pct": 0.86
+    },
+    {
+     "ts": "2025-04-02",
+     "dev_ppm": 9417,
+     "derived": "0.345805",
+     "v_eff": "0.33",
+     "diff_pct": 4.79
+    },
+    {
+     "ts": "2025-07-02",
+     "dev_ppm": 8937,
+     "derived": "0.324669",
+     "v_eff": "0.33",
+     "diff_pct": -1.62
+    },
+    {
+     "ts": "2025-10-01",
+     "dev_ppm": 10397,
+     "derived": "0.326677",
+     "v_eff": "0.33",
+     "diff_pct": -1.01
+    },
+    {
+     "ts": "2026-01-14",
+     "dev_ppm": 12073,
+     "derived": "0.343847",
+     "v_eff": "0.33",
+     "diff_pct": 4.2
+    },
+    {
+     "ts": "2026-04-01",
+     "dev_ppm": 11345,
+     "derived": "0.325702",
+     "v_eff": "0.33",
+     "diff_pct": -1.3
+    },
+    {
+     "ts": "2026-07-01",
+     "dev_ppm": 13336,
+     "derived": "0.327398",
+     "v_eff": "0.33",
+     "diff_pct": -0.79
+    },
+    {
+     "ts": "2026-10-07",
+     "dev_ppm": 15544,
+     "derived": "0.335130",
+     "v_eff": "0.33",
+     "diff_pct": 1.55
+    }
+   ],
+   "band_rejected_n": 4
+  },
+  {
+   "symbol": "US.COST",
+   "stage": "reconciled",
+   "cik": "0000909832",
+   "facts_n": 262,
+   "candidates_n": 8,
+   "matched": [
+    {
+     "ts": "2025-10-31",
+     "dev_ppm": 1364,
+     "derived": "1.254868",
+     "v_eff": "1.3",
+     "diff_pct": -3.47
+    },
+    {
+     "ts": "2026-01-30",
+     "dev_ppm": 1310,
+     "derived": "1.248195",
+     "v_eff": "1.3",
+     "diff_pct": -3.99
+    },
+    {
+     "ts": "2026-05-01",
+     "dev_ppm": 1447,
+     "derived": "1.468158",
+     "v_eff": "1.47",
+     "diff_pct": -0.13
+    }
+   ],
+   "band_rejected_n": 5
+  },
+  {
+   "symbol": "US.CRM",
+   "stage": "reconciled",
+   "cik": "0001108524",
+   "facts_n": 36,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2025-12-18",
+     "dev_ppm": 1617,
+     "derived": "0.417322",
+     "v_eff": "0.416",
+     "diff_pct": 0.32
+    },
+    {
+     "ts": "2026-06-11",
+     "dev_ppm": 2518,
+     "derived": "0.430400",
+     "v_eff": "0.44",
+     "diff_pct": -2.18
+    }
+   ],
+   "band_rejected_n": 8
+  },
+  {
+   "symbol": "US.CSCO",
+   "stage": "reconciled",
+   "cik": "0000858877",
+   "facts_n": 340,
+   "candidates_n": 14,
+   "matched": [
+    {
+     "ts": "2025-01-03",
+     "dev_ppm": 6957,
+     "derived": "0.411132",
+     "v_eff": "0.41",
+     "diff_pct": 0.28
+    },
+    {
+     "ts": "2025-10-03",
+     "dev_ppm": 6046,
+     "derived": "0.412986",
+     "v_eff": "0.41",
+     "diff_pct": 0.73
+    },
+    {
+     "ts": "2026-01-02",
+     "dev_ppm": 5223,
+     "derived": "0.402318",
+     "v_eff": "0.41",
+     "diff_pct": -1.87
+    },
+    {
+     "ts": "2026-04-02",
+     "dev_ppm": 5629,
+     "derived": "0.438680",
+     "v_eff": "0.42",
+     "diff_pct": 4.45
+    }
+   ],
+   "band_rejected_n": 10
+  },
+  {
+   "symbol": "US.DIS",
+   "stage": "reconciled",
+   "cik": "0001744489",
+   "facts_n": 51,
+   "candidates_n": 5,
+   "matched": [],
+   "band_rejected_n": 5
+  },
+  {
+   "symbol": "US.GOOGL",
+   "stage": "reconciled",
+   "cik": "0001652044",
+   "facts_n": 29,
+   "candidates_n": 7,
+   "matched": [
+    {
+     "ts": "2025-09-08",
+     "dev_ppm": 883,
+     "derived": "0.207417",
+     "v_eff": "0.21",
+     "diff_pct": -1.23
+    },
+    {
+     "ts": "2026-03-09",
+     "dev_ppm": 743,
+     "derived": "0.221743",
+     "v_eff": "0.22",
+     "diff_pct": 0.79
+    },
+    {
+     "ts": "2026-06-08",
+     "dev_ppm": 589,
+     "derived": "0.217098",
+     "v_eff": "0.22",
+     "diff_pct": -1.32
+    },
+    {
+     "ts": "2026-09-04",
+     "dev_ppm": 643,
+     "derived": "0.220141",
+     "v_eff": "0.22",
+     "diff_pct": 0.06
+    }
+   ],
+   "band_rejected_n": 3
+  },
+  {
+   "symbol": "US.HD",
+   "stage": "reconciled",
+   "cik": "0000354950",
+   "facts_n": 228,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2024-11-27",
+     "dev_ppm": 5259,
+     "derived": "2.258664",
+     "v_eff": "2.25",
+     "diff_pct": 0.39
+    },
+    {
+     "ts": "2025-06-05",
+     "dev_ppm": 6142,
+     "derived": "2.287394",
+     "v_eff": "2.3",
+     "diff_pct": -0.55
+    },
+    {
+     "ts": "2025-12-04",
+     "dev_ppm": 6213,
+     "derived": "2.223556",
+     "v_eff": "2.3",
+     "diff_pct": -3.32
+    },
+    {
+     "ts": "2026-06-04",
+     "dev_ppm": 7484,
+     "derived": "2.342172",
+     "v_eff": "2.33",
+     "diff_pct": 0.52
+    },
+    {
+     "ts": "2026-09-03",
+     "dev_ppm": 7369,
+     "derived": "2.347170",
+     "v_eff": "2.33",
+     "diff_pct": 0.74
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.HON",
+   "stage": "reconciled",
+   "cik": "0000773840",
+   "facts_n": 324,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2024-11-15",
+     "dev_ppm": 4840,
+     "derived": "1.116342",
+     "v_eff": "1.13",
+     "diff_pct": -1.21
+    },
+    {
+     "ts": "2025-05-16",
+     "dev_ppm": 5304,
+     "derived": "1.178927",
+     "v_eff": "1.13",
+     "diff_pct": 4.33
+    },
+    {
+     "ts": "2025-08-15",
+     "dev_ppm": 5178,
+     "derived": "1.129791",
+     "v_eff": "1.13",
+     "diff_pct": -0.02
+    },
+    {
+     "ts": "2025-11-14",
+     "dev_ppm": 6018,
+     "derived": "1.202854",
+     "v_eff": "1.19",
+     "diff_pct": 1.08
+    },
+    {
+     "ts": "2026-02-27",
+     "dev_ppm": 5093,
+     "derived": "1.226712",
+     "v_eff": "1.19",
+     "diff_pct": 3.09
+    },
+    {
+     "ts": "2026-05-15",
+     "dev_ppm": 5445,
+     "derived": "1.185585",
+     "v_eff": "1.19",
+     "diff_pct": -0.37
+    },
+    {
+     "ts": "2026-08-14",
+     "dev_ppm": 3009,
+     "derived": "0.704123",
+     "v_eff": "0.7",
+     "diff_pct": 0.59
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.IBM",
+   "stage": "reconciled",
+   "cik": "0000051143",
+   "facts_n": 209,
+   "candidates_n": 14,
+   "matched": [
+    {
+     "ts": "2024-11-12",
+     "dev_ppm": 7544,
+     "derived": "1.611149",
+     "v_eff": "1.67",
+     "diff_pct": -3.52
+    },
+    {
+     "ts": "2025-01-30",
+     "dev_ppm": 7179,
+     "derived": "1.641348",
+     "v_eff": "1.67",
+     "diff_pct": -1.72
+    },
+    {
+     "ts": "2025-02-10",
+     "dev_ppm": 6383,
+     "derived": "1.610711",
+     "v_eff": "1.67",
+     "diff_pct": -3.55
+    },
+    {
+     "ts": "2026-05-08",
+     "dev_ppm": 7369,
+     "derived": "1.704560",
+     "v_eff": "1.69",
+     "diff_pct": 0.86
+    },
+    {
+     "ts": "2026-08-10",
+     "dev_ppm": 7196,
+     "derived": "1.707384",
+     "v_eff": "1.69",
+     "diff_pct": 1.03
+    },
+    {
+     "ts": "2026-11-10",
+     "dev_ppm": 6914,
+     "derived": "1.701685",
+     "v_eff": "1.69",
+     "diff_pct": 0.69
+    }
+   ],
+   "band_rejected_n": 8
+  },
+  {
+   "symbol": "US.JNJ",
+   "stage": "reconciled",
+   "cik": "0000200406",
+   "facts_n": 229,
+   "candidates_n": 13,
+   "matched": [
+    {
+     "ts": "2024-11-26",
+     "dev_ppm": 8016,
+     "derived": "1.248675",
+     "v_eff": "1.24",
+     "diff_pct": 0.7
+    },
+    {
+     "ts": "2025-02-18",
+     "dev_ppm": 8033,
+     "derived": "1.254280",
+     "v_eff": "1.24",
+     "diff_pct": 1.15
+    },
+    {
+     "ts": "2025-08-26",
+     "dev_ppm": 7231,
+     "derived": "1.290142",
+     "v_eff": "1.3",
+     "diff_pct": -0.76
+    },
+    {
+     "ts": "2025-11-25",
+     "dev_ppm": 6535,
+     "derived": "1.346442",
+     "v_eff": "1.3",
+     "diff_pct": 3.57
+    },
+    {
+     "ts": "2026-02-24",
+     "dev_ppm": 5395,
+     "derived": "1.326259",
+     "v_eff": "1.34",
+     "diff_pct": -1.03
+    },
+    {
+     "ts": "2026-05-26",
+     "dev_ppm": 5680,
+     "derived": "1.331004",
+     "v_eff": "1.34",
+     "diff_pct": -0.67
+    },
+    {
+     "ts": "2026-08-25",
+     "dev_ppm": 4932,
+     "derived": "1.346609",
+     "v_eff": "1.34",
+     "diff_pct": 0.49
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.JPM",
+   "stage": "reconciled",
+   "cik": "0000019617",
+   "facts_n": 305,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2024-11-06",
+     "dev_ppm": 5772,
+     "derived": "1.278449",
+     "v_eff": "1.25",
+     "diff_pct": 2.28
+    },
+    {
+     "ts": "2025-07-03",
+     "dev_ppm": 5313,
+     "derived": "1.551463",
+     "v_eff": "1.5",
+     "diff_pct": 3.43
+    },
+    {
+     "ts": "2025-10-06",
+     "dev_ppm": 4905,
+     "derived": "1.520614",
+     "v_eff": "1.5",
+     "diff_pct": 1.37
+    },
+    {
+     "ts": "2026-01-06",
+     "dev_ppm": 4599,
+     "derived": "1.536204",
+     "v_eff": "1.5",
+     "diff_pct": 2.41
+    },
+    {
+     "ts": "2026-04-06",
+     "dev_ppm": 5205,
+     "derived": "1.533264",
+     "v_eff": "1.5",
+     "diff_pct": 2.22
+    },
+    {
+     "ts": "2026-07-06",
+     "dev_ppm": 4575,
+     "derived": "1.530291",
+     "v_eff": "1.5",
+     "diff_pct": 2.02
+    },
+    {
+     "ts": "2026-10-06",
+     "dev_ppm": 4989,
+     "derived": "1.658232",
+     "v_eff": "1.65",
+     "diff_pct": 0.5
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.KO",
+   "stage": "reconciled",
+   "cik": "0000021344",
+   "facts_n": 201,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2024-11-29",
+     "dev_ppm": 7712,
+     "derived": "0.496910",
+     "v_eff": "0.51",
+     "diff_pct": -2.57
+    },
+    {
+     "ts": "2025-03-14",
+     "dev_ppm": 7414,
+     "derived": "0.516161",
+     "v_eff": "0.51",
+     "diff_pct": 1.21
+    },
+    {
+     "ts": "2025-06-13",
+     "dev_ppm": 6730,
+     "derived": "0.486162",
+     "v_eff": "0.51",
+     "diff_pct": -4.67
+    },
+    {
+     "ts": "2025-09-15",
+     "dev_ppm": 7525,
+     "derived": "0.504267",
+     "v_eff": "0.51",
+     "diff_pct": -1.12
+    },
+    {
+     "ts": "2026-03-13",
+     "dev_ppm": 6923,
+     "derived": "0.537307",
+     "v_eff": "0.53",
+     "diff_pct": 1.38
+    },
+    {
+     "ts": "2026-06-15",
+     "dev_ppm": 6361,
+     "derived": "0.525541",
+     "v_eff": "0.53",
+     "diff_pct": -0.84
+    },
+    {
+     "ts": "2026-09-15",
+     "dev_ppm": 5967,
+     "derived": "0.533163",
+     "v_eff": "0.53",
+     "diff_pct": 0.6
+    }
+   ],
+   "band_rejected_n": 4
+  },
+  {
+   "symbol": "US.MCD",
+   "stage": "reconciled",
+   "cik": "0000063908",
+   "facts_n": 291,
+   "candidates_n": 17,
+   "matched": [
+    {
+     "ts": "2024-12-02",
+     "dev_ppm": 5735,
+     "derived": "1.697625",
+     "v_eff": "1.77",
+     "diff_pct": -4.09
+    },
+    {
+     "ts": "2025-03-03",
+     "dev_ppm": 5495,
+     "derived": "1.694282",
+     "v_eff": "1.77",
+     "diff_pct": -4.28
+    },
+    {
+     "ts": "2025-06-02",
+     "dev_ppm": 5730,
+     "derived": "1.798456",
+     "v_eff": "1.77",
+     "diff_pct": 1.61
+    },
+    {
+     "ts": "2026-03-03",
+     "dev_ppm": 5559,
+     "derived": "1.861343",
+     "v_eff": "1.86",
+     "diff_pct": 0.07
+    },
+    {
+     "ts": "2026-06-02",
+     "dev_ppm": 6835,
+     "derived": "1.887107",
+     "v_eff": "1.86",
+     "diff_pct": 1.46
+    },
+    {
+     "ts": "2026-09-01",
+     "dev_ppm": 7108,
+     "derived": "1.873221",
+     "v_eff": "1.86",
+     "diff_pct": 0.71
+    }
+   ],
+   "band_rejected_n": 11
+  },
+  {
+   "symbol": "US.META",
+   "stage": "reconciled",
+   "cik": "0001326801",
+   "facts_n": 27,
+   "candidates_n": 7,
+   "matched": [
+    {
+     "ts": "2024-12-16",
+     "dev_ppm": 843,
+     "derived": "0.522705",
+     "v_eff": "0.525",
+     "diff_pct": -0.44
+    },
+    {
+     "ts": "2025-09-22",
+     "dev_ppm": 641,
+     "derived": "0.499135",
+     "v_eff": "0.525",
+     "diff_pct": -4.93
+    },
+    {
+     "ts": "2025-12-15",
+     "dev_ppm": 825,
+     "derived": "0.531619",
+     "v_eff": "0.525",
+     "diff_pct": 1.26
+    },
+    {
+     "ts": "2026-03-16",
+     "dev_ppm": 876,
+     "derived": "0.537416",
+     "v_eff": "0.525",
+     "diff_pct": 2.36
+    },
+    {
+     "ts": "2026-06-15",
+     "dev_ppm": 927,
+     "derived": "0.525487",
+     "v_eff": "0.525",
+     "diff_pct": 0.09
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.MO",
+   "stage": "reconciled",
+   "cik": "0000764180",
+   "facts_n": 342,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2024-12-26",
+     "dev_ppm": 19924,
+     "derived": "1.065330",
+     "v_eff": "1.02",
+     "diff_pct": 4.44
+    },
+    {
+     "ts": "2025-03-25",
+     "dev_ppm": 18194,
+     "derived": "1.048865",
+     "v_eff": "1.02",
+     "diff_pct": 2.83
+    },
+    {
+     "ts": "2025-06-16",
+     "dev_ppm": 17367,
+     "derived": "1.038733",
+     "v_eff": "1.02",
+     "diff_pct": 1.84
+    },
+    {
+     "ts": "2025-09-15",
+     "dev_ppm": 15394,
+     "derived": "1.026000",
+     "v_eff": "1.06",
+     "diff_pct": -3.21
+    },
+    {
+     "ts": "2025-12-26",
+     "dev_ppm": 17967,
+     "derived": "1.059693",
+     "v_eff": "1.06",
+     "diff_pct": -0.03
+    },
+    {
+     "ts": "2026-03-25",
+     "dev_ppm": 17051,
+     "derived": "1.096701",
+     "v_eff": "1.06",
+     "diff_pct": 3.46
+    },
+    {
+     "ts": "2026-06-15",
+     "dev_ppm": 14656,
+     "derived": "1.054319",
+     "v_eff": "1.06",
+     "diff_pct": -0.54
+    },
+    {
+     "ts": "2026-09-15",
+     "dev_ppm": 15971,
+     "derived": "1.127728",
+     "v_eff": "1.11",
+     "diff_pct": 1.6
+    }
+   ],
+   "band_rejected_n": 3
+  },
+  {
+   "symbol": "US.MRK",
+   "stage": "reconciled",
+   "cik": "0000310158",
+   "facts_n": 229,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2025-06-16",
+     "dev_ppm": 10053,
+     "derived": "0.821468",
+     "v_eff": "0.81",
+     "diff_pct": 1.42
+    },
+    {
+     "ts": "2025-09-15",
+     "dev_ppm": 9350,
+     "derived": "0.774245",
+     "v_eff": "0.81",
+     "diff_pct": -4.41
+    },
+    {
+     "ts": "2025-12-15",
+     "dev_ppm": 8761,
+     "derived": "0.878772",
+     "v_eff": "0.85",
+     "diff_pct": 3.38
+    },
+    {
+     "ts": "2026-03-16",
+     "dev_ppm": 7495,
+     "derived": "0.866460",
+     "v_eff": "0.85",
+     "diff_pct": 1.94
+    },
+    {
+     "ts": "2026-06-15",
+     "dev_ppm": 6982,
+     "derived": "0.831168",
+     "v_eff": "0.85",
+     "diff_pct": -2.22
+    },
+    {
+     "ts": "2026-09-15",
+     "dev_ppm": 5903,
+     "derived": "0.855017",
+     "v_eff": "0.85",
+     "diff_pct": 0.59
+    }
+   ],
+   "band_rejected_n": 4
+  },
+  {
+   "symbol": "US.MSFT",
+   "stage": "reconciled",
+   "cik": "0000789019",
+   "facts_n": 488,
+   "candidates_n": 8,
+   "matched": [
+    {
+     "ts": "2024-11-21",
+     "dev_ppm": 1936,
+     "derived": "0.804578",
+     "v_eff": "0.83",
+     "diff_pct": -3.06
+    },
+    {
+     "ts": "2025-02-20",
+     "dev_ppm": 2074,
+     "derived": "0.860032",
+     "v_eff": "0.83",
+     "diff_pct": 3.62
+    },
+    {
+     "ts": "2025-05-15",
+     "dev_ppm": 1858,
+     "derived": "0.841724",
+     "v_eff": "0.83",
+     "diff_pct": 1.41
+    },
+    {
+     "ts": "2025-11-20",
+     "dev_ppm": 1780,
+     "derived": "0.866891",
+     "v_eff": "0.91",
+     "diff_pct": -4.74
+    },
+    {
+     "ts": "2026-02-19",
+     "dev_ppm": 2280,
+     "derived": "0.911017",
+     "v_eff": "0.91",
+     "diff_pct": 0.11
+    },
+    {
+     "ts": "2026-05-21",
+     "dev_ppm": 2160,
+     "derived": "0.909654",
+     "v_eff": "0.91",
+     "diff_pct": -0.04
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.NKE",
+   "stage": "reconciled",
+   "cik": "0000320187",
+   "facts_n": 232,
+   "candidates_n": 13,
+   "matched": [
+    {
+     "ts": "2025-03-03",
+     "dev_ppm": 4808,
+     "derived": "0.381914",
+     "v_eff": "0.4",
+     "diff_pct": -4.52
+    },
+    {
+     "ts": "2026-03-02",
+     "dev_ppm": 6469,
+     "derived": "0.402231",
+     "v_eff": "0.41",
+     "diff_pct": -1.89
+    },
+    {
+     "ts": "2026-06-01",
+     "dev_ppm": 8970,
+     "derived": "0.414677",
+     "v_eff": "0.41",
+     "diff_pct": 1.14
+    },
+    {
+     "ts": "2026-09-01",
+     "dev_ppm": 10608,
+     "derived": "0.414349",
+     "v_eff": "0.41",
+     "diff_pct": 1.06
+    }
+   ],
+   "band_rejected_n": 9
+  },
+  {
+   "symbol": "US.NVDA",
+   "stage": "reconciled",
+   "cik": "0001045810",
+   "facts_n": 195,
+   "candidates_n": 2,
+   "matched": [
+    {
+     "ts": "2026-06-04",
+     "dev_ppm": 1188,
+     "derived": "0.255064",
+     "v_eff": "0.25",
+     "diff_pct": 2.03
+    }
+   ],
+   "band_rejected_n": 1
+  },
+  {
+   "symbol": "US.ORCL",
+   "stage": "reconciled",
+   "cik": "0001341439",
+   "facts_n": 229,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2025-07-10",
+     "dev_ppm": 2111,
+     "derived": "0.497715",
+     "v_eff": "0.5",
+     "diff_pct": -0.46
+    },
+    {
+     "ts": "2026-07-10",
+     "dev_ppm": 3402,
+     "derived": "0.490675",
+     "v_eff": "0.5",
+     "diff_pct": -1.87
+    },
+    {
+     "ts": "2026-10-09",
+     "dev_ppm": 3698,
+     "derived": "0.501849",
+     "v_eff": "0.5",
+     "diff_pct": 0.37
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.PEP",
+   "stage": "reconciled",
+   "cik": "0000077476",
+   "facts_n": 239,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2025-03-07",
+     "dev_ppm": 9305,
+     "derived": "1.438570",
+     "v_eff": "1.4225",
+     "diff_pct": 1.13
+    },
+    {
+     "ts": "2025-06-06",
+     "dev_ppm": 11126,
+     "derived": "1.458708",
+     "v_eff": "1.4225",
+     "diff_pct": 2.55
+    },
+    {
+     "ts": "2025-09-05",
+     "dev_ppm": 10043,
+     "derived": "1.475261",
+     "v_eff": "1.4225",
+     "diff_pct": 3.71
+    },
+    {
+     "ts": "2025-12-05",
+     "dev_ppm": 9676,
+     "derived": "1.421556",
+     "v_eff": "1.4225",
+     "diff_pct": -0.07
+    },
+    {
+     "ts": "2026-03-06",
+     "dev_ppm": 8949,
+     "derived": "1.438141",
+     "v_eff": "1.4225",
+     "diff_pct": 1.1
+    },
+    {
+     "ts": "2026-06-05",
+     "dev_ppm": 10616,
+     "derived": "1.509024",
+     "v_eff": "1.48",
+     "diff_pct": 1.96
+    },
+    {
+     "ts": "2026-09-04",
+     "dev_ppm": 10683,
+     "derived": "1.495811",
+     "v_eff": "1.48",
+     "diff_pct": 1.07
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.PFE",
+   "stage": "reconciled",
+   "cik": "0000078003",
+   "facts_n": 212,
+   "candidates_n": 17,
+   "matched": [],
+   "band_rejected_n": 17
+  },
+  {
+   "symbol": "US.PG",
+   "stage": "reconciled",
+   "cik": "0000080424",
+   "facts_n": 240,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2025-01-24",
+     "dev_ppm": 5796,
+     "derived": "0.963088",
+     "v_eff": "1.0065",
+     "diff_pct": -4.31
+    },
+    {
+     "ts": "2025-07-18",
+     "dev_ppm": 6963,
+     "derived": "1.083579",
+     "v_eff": "1.0568",
+     "diff_pct": 2.53
+    },
+    {
+     "ts": "2025-10-24",
+     "dev_ppm": 7251,
+     "derived": "1.103743",
+     "v_eff": "1.0568",
+     "diff_pct": 4.44
+    },
+    {
+     "ts": "2026-01-23",
+     "dev_ppm": 7291,
+     "derived": "1.093097",
+     "v_eff": "1.0568",
+     "diff_pct": 3.43
+    },
+    {
+     "ts": "2026-07-24",
+     "dev_ppm": 7540,
+     "derived": "1.108164",
+     "v_eff": "1.0885",
+     "diff_pct": 1.81
+    },
+    {
+     "ts": "2026-10-23",
+     "dev_ppm": 6617,
+     "derived": "1.095703",
+     "v_eff": "1.0885",
+     "diff_pct": 0.66
+    }
+   ],
+   "band_rejected_n": 5
+  },
+  {
+   "symbol": "US.PM",
+   "stage": "reconciled",
+   "cik": "0001413329",
+   "facts_n": 316,
+   "candidates_n": 12,
+   "matched": [
+    {
+     "ts": "2024-12-26",
+     "dev_ppm": 11220,
+     "derived": "1.378991",
+     "v_eff": "1.35",
+     "diff_pct": 2.15
+    },
+    {
+     "ts": "2025-03-20",
+     "dev_ppm": 8636,
+     "derived": "1.332517",
+     "v_eff": "1.35",
+     "diff_pct": -1.3
+    },
+    {
+     "ts": "2025-06-27",
+     "dev_ppm": 7946,
+     "derived": "1.435447",
+     "v_eff": "1.47",
+     "diff_pct": -2.35
+    },
+    {
+     "ts": "2025-12-26",
+     "dev_ppm": 9099,
+     "derived": "1.479863",
+     "v_eff": "1.47",
+     "diff_pct": 0.67
+    },
+    {
+     "ts": "2026-03-19",
+     "dev_ppm": 8774,
+     "derived": "1.457783",
+     "v_eff": "1.47",
+     "diff_pct": -0.83
+    },
+    {
+     "ts": "2026-06-25",
+     "dev_ppm": 8374,
+     "derived": "1.497049",
+     "v_eff": "1.47",
+     "diff_pct": 1.84
+    },
+    {
+     "ts": "2026-10-02",
+     "dev_ppm": 8575,
+     "derived": "1.613721",
+     "v_eff": "1.6",
+     "diff_pct": 0.86
+    }
+   ],
+   "band_rejected_n": 5
+  },
+  {
+   "symbol": "US.QCOM",
+   "stage": "reconciled",
+   "cik": "0000804328",
+   "facts_n": 400,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2025-06-05",
+     "dev_ppm": 5879,
+     "derived": "0.876204",
+     "v_eff": "0.89",
+     "diff_pct": -1.55
+    },
+    {
+     "ts": "2025-12-04",
+     "dev_ppm": 5125,
+     "derived": "0.897280",
+     "v_eff": "0.89",
+     "diff_pct": 0.82
+    },
+    {
+     "ts": "2026-03-05",
+     "dev_ppm": 6260,
+     "derived": "0.873380",
+     "v_eff": "0.89",
+     "diff_pct": -1.87
+    },
+    {
+     "ts": "2026-06-04",
+     "dev_ppm": 3593,
+     "derived": "0.898394",
+     "v_eff": "0.92",
+     "diff_pct": -2.35
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.SBUX",
+   "stage": "reconciled",
+   "cik": "0000829224",
+   "facts_n": 267,
+   "candidates_n": 13,
+   "matched": [
+    {
+     "ts": "2024-11-15",
+     "dev_ppm": 6078,
+     "derived": "0.603074",
+     "v_eff": "0.61",
+     "diff_pct": -1.14
+    },
+    {
+     "ts": "2025-02-14",
+     "dev_ppm": 5485,
+     "derived": "0.619783",
+     "v_eff": "0.61",
+     "diff_pct": 1.6
+    },
+    {
+     "ts": "2025-11-14",
+     "dev_ppm": 6855,
+     "derived": "0.592565",
+     "v_eff": "0.62",
+     "diff_pct": -4.42
+    },
+    {
+     "ts": "2026-05-15",
+     "dev_ppm": 5978,
+     "derived": "0.636035",
+     "v_eff": "0.63",
+     "diff_pct": 0.96
+    },
+    {
+     "ts": "2026-08-14",
+     "dev_ppm": 5731,
+     "derived": "0.622133",
+     "v_eff": "0.63",
+     "diff_pct": -1.25
+    }
+   ],
+   "band_rejected_n": 8
+  },
+  {
+   "symbol": "US.SPGI",
+   "stage": "reconciled",
+   "cik": "0000064040",
+   "facts_n": 261,
+   "candidates_n": 9,
+   "matched": [
+    {
+     "ts": "2024-11-26",
+     "dev_ppm": 1811,
+     "derived": "0.942623",
+     "v_eff": "0.96",
+     "diff_pct": -1.81
+    },
+    {
+     "ts": "2025-02-26",
+     "dev_ppm": 1737,
+     "derived": "0.926432",
+     "v_eff": "0.96",
+     "diff_pct": -3.5
+    },
+    {
+     "ts": "2025-05-28",
+     "dev_ppm": 1783,
+     "derived": "0.921027",
+     "v_eff": "0.96",
+     "diff_pct": -4.06
+    },
+    {
+     "ts": "2025-08-26",
+     "dev_ppm": 1764,
+     "derived": "0.972932",
+     "v_eff": "0.96",
+     "diff_pct": 1.35
+    },
+    {
+     "ts": "2025-11-25",
+     "dev_ppm": 2038,
+     "derived": "0.997034",
+     "v_eff": "0.97",
+     "diff_pct": 2.79
+    },
+    {
+     "ts": "2026-02-25",
+     "dev_ppm": 2394,
+     "derived": "1.001423",
+     "v_eff": "0.97",
+     "diff_pct": 3.24
+    },
+    {
+     "ts": "2026-05-29",
+     "dev_ppm": 2368,
+     "derived": "0.989052",
+     "v_eff": "0.97",
+     "diff_pct": 1.96
+    },
+    {
+     "ts": "2026-08-26",
+     "dev_ppm": 2245,
+     "derived": "0.972178",
+     "v_eff": "0.97",
+     "diff_pct": 0.22
+    }
+   ],
+   "band_rejected_n": 1
+  },
+  {
+   "symbol": "US.T",
+   "stage": "reconciled",
+   "cik": "0000732717",
+   "facts_n": 269,
+   "candidates_n": 16,
+   "matched": [
+    {
+     "ts": "2025-07-10",
+     "dev_ppm": 9585,
+     "derived": "0.269347",
+     "v_eff": "0.2775",
+     "diff_pct": -2.94
+    },
+    {
+     "ts": "2025-10-10",
+     "dev_ppm": 10830,
+     "derived": "0.282658",
+     "v_eff": "0.2775",
+     "diff_pct": 1.86
+    },
+    {
+     "ts": "2026-01-12",
+     "dev_ppm": 11745,
+     "derived": "0.281770",
+     "v_eff": "0.2775",
+     "diff_pct": 1.54
+    },
+    {
+     "ts": "2026-04-10",
+     "dev_ppm": 10364,
+     "derived": "0.278157",
+     "v_eff": "0.2775",
+     "diff_pct": 0.24
+    },
+    {
+     "ts": "2026-07-10",
+     "dev_ppm": 13604,
+     "derived": "0.286232",
+     "v_eff": "0.2775",
+     "diff_pct": 3.15
+    },
+    {
+     "ts": "2026-10-09",
+     "dev_ppm": 11284,
+     "derived": "0.280631",
+     "v_eff": "0.2775",
+     "diff_pct": 1.13
+    }
+   ],
+   "band_rejected_n": 10
+  },
+  {
+   "symbol": "US.TRV",
+   "stage": "reconciled",
+   "cik": "0000086312",
+   "facts_n": 135,
+   "candidates_n": 13,
+   "matched": [
+    {
+     "ts": "2025-03-10",
+     "dev_ppm": 4087,
+     "derived": "1.053181",
+     "v_eff": "1.05",
+     "diff_pct": 0.3
+    },
+    {
+     "ts": "2025-09-10",
+     "dev_ppm": 4030,
+     "derived": "1.102317",
+     "v_eff": "1.1",
+     "diff_pct": 0.21
+    },
+    {
+     "ts": "2025-12-10",
+     "dev_ppm": 3970,
+     "derived": "1.108182",
+     "v_eff": "1.1",
+     "diff_pct": 0.74
+    },
+    {
+     "ts": "2026-03-10",
+     "dev_ppm": 3651,
+     "derived": "1.106944",
+     "v_eff": "1.1",
+     "diff_pct": 0.63
+    },
+    {
+     "ts": "2026-06-10",
+     "dev_ppm": 4241,
+     "derived": "1.273418",
+     "v_eff": "1.25",
+     "diff_pct": 1.87
+    },
+    {
+     "ts": "2026-09-10",
+     "dev_ppm": 3419,
+     "derived": "1.254274",
+     "v_eff": "1.25",
+     "diff_pct": 0.34
+    }
+   ],
+   "band_rejected_n": 7
+  },
+  {
+   "symbol": "US.TXN",
+   "stage": "reconciled",
+   "cik": "0000097476",
+   "facts_n": 359,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2025-01-31",
+     "dev_ppm": 7613,
+     "derived": "1.410406",
+     "v_eff": "1.36",
+     "diff_pct": 3.71
+    },
+    {
+     "ts": "2025-04-30",
+     "dev_ppm": 8760,
+     "derived": "1.408394",
+     "v_eff": "1.36",
+     "diff_pct": 3.56
+    },
+    {
+     "ts": "2026-01-30",
+     "dev_ppm": 6336,
+     "derived": "1.387446",
+     "v_eff": "1.42",
+     "diff_pct": -2.29
+    },
+    {
+     "ts": "2026-05-05",
+     "dev_ppm": 5139,
+     "derived": "1.443558",
+     "v_eff": "1.42",
+     "diff_pct": 1.66
+    },
+    {
+     "ts": "2026-07-31",
+     "dev_ppm": 5088,
+     "derived": "1.418311",
+     "v_eff": "1.42",
+     "diff_pct": -0.12
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.UNH",
+   "stage": "reconciled",
+   "cik": "0000731766",
+   "facts_n": 274,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2025-09-15",
+     "dev_ppm": 6124,
+     "derived": "2.158698",
+     "v_eff": "2.21",
+     "diff_pct": -2.32
+    },
+    {
+     "ts": "2025-12-08",
+     "dev_ppm": 6387,
+     "derived": "2.113561",
+     "v_eff": "2.21",
+     "diff_pct": -4.36
+    },
+    {
+     "ts": "2026-03-09",
+     "dev_ppm": 7827,
+     "derived": "2.242300",
+     "v_eff": "2.21",
+     "diff_pct": 1.46
+    },
+    {
+     "ts": "2026-06-15",
+     "dev_ppm": 5779,
+     "derived": "2.361040",
+     "v_eff": "2.32",
+     "diff_pct": 1.77
+    },
+    {
+     "ts": "2026-09-14",
+     "dev_ppm": 6158,
+     "derived": "2.334286",
+     "v_eff": "2.32",
+     "diff_pct": 0.62
+    }
+   ],
+   "band_rejected_n": 5
+  },
+  {
+   "symbol": "US.V",
+   "stage": "reconciled",
+   "cik": "0001403161",
+   "facts_n": 186,
+   "candidates_n": 10,
+   "matched": [
+    {
+     "ts": "2024-11-12",
+     "dev_ppm": 1875,
+     "derived": "0.582849",
+     "v_eff": "0.59",
+     "diff_pct": -1.21
+    },
+    {
+     "ts": "2025-02-11",
+     "dev_ppm": 1686,
+     "derived": "0.592069",
+     "v_eff": "0.59",
+     "diff_pct": 0.35
+    },
+    {
+     "ts": "2025-05-13",
+     "dev_ppm": 1689,
+     "derived": "0.601136",
+     "v_eff": "0.59",
+     "diff_pct": 1.89
+    },
+    {
+     "ts": "2025-08-12",
+     "dev_ppm": 1804,
+     "derived": "0.605937",
+     "v_eff": "0.59",
+     "diff_pct": 2.7
+    },
+    {
+     "ts": "2025-11-12",
+     "dev_ppm": 1996,
+     "derived": "0.676578",
+     "v_eff": "0.67",
+     "diff_pct": 0.98
+    },
+    {
+     "ts": "2026-02-10",
+     "dev_ppm": 2127,
+     "derived": "0.692667",
+     "v_eff": "0.67",
+     "diff_pct": 3.38
+    },
+    {
+     "ts": "2026-05-12",
+     "dev_ppm": 2118,
+     "derived": "0.685862",
+     "v_eff": "0.67",
+     "diff_pct": 2.37
+    },
+    {
+     "ts": "2026-08-11",
+     "dev_ppm": 1871,
+     "derived": "0.675937",
+     "v_eff": "0.67",
+     "diff_pct": 0.89
+    }
+   ],
+   "band_rejected_n": 2
+  },
+  {
+   "symbol": "US.WFC",
+   "stage": "reconciled",
+   "cik": "0000072971",
+   "facts_n": 236,
+   "candidates_n": 11,
+   "matched": [
+    {
+     "ts": "2025-02-07",
+     "dev_ppm": 4758,
+     "derived": "0.387377",
+     "v_eff": "0.4",
+     "diff_pct": -3.16
+    },
+    {
+     "ts": "2025-05-09",
+     "dev_ppm": 5231,
+     "derived": "0.383503",
+     "v_eff": "0.4",
+     "diff_pct": -4.12
+    },
+    {
+     "ts": "2025-11-07",
+     "dev_ppm": 5377,
+     "derived": "0.462636",
+     "v_eff": "0.45",
+     "diff_pct": 2.81
+    },
+    {
+     "ts": "2026-08-07",
+     "dev_ppm": 5752,
+     "derived": "0.503803",
+     "v_eff": "0.5",
+     "diff_pct": 0.76
+    },
+    {
+     "ts": "2026-11-06",
+     "dev_ppm": 5931,
+     "derived": "0.502966",
+     "v_eff": "0.5",
+     "diff_pct": 0.59
+    }
+   ],
+   "band_rejected_n": 6
+  },
+  {
+   "symbol": "US.WMT",
+   "stage": "reconciled",
+   "cik": "0000104169",
+   "facts_n": 249,
+   "candidates_n": 9,
+   "matched": [],
+   "band_rejected_n": 9
+  },
+  {
+   "symbol": "US.XOM",
+   "stage": "reconciled",
+   "cik": "0002115436",
+   "facts_n": 8,
+   "candidates_n": 16,
+   "matched": [
+    {
+     "ts": "2025-08-15",
+     "dev_ppm": 9344,
+     "derived": "1.003312",
+     "v_eff": "0.99",
+     "diff_pct": 1.34
+    },
+    {
+     "ts": "2026-05-15",
+     "dev_ppm": 7056,
+     "derived": "1.078061",
+     "v_eff": "1.03",
+     "diff_pct": 4.67
+    },
+    {
+     "ts": "2026-08-17",
+     "dev_ppm": 6475,
+     "derived": "1.036669",
+     "v_eff": "1.03",
+     "diff_pct": 0.65
+    }
+   ],
+   "band_rejected_n": 13
+  }
+ ],
+ "insert_totals": {
+  "eligible_syms": 35,
+  "cadence_held_syms": 3,
+  "upserted": 0,
+  "already": 173,
+  "held_matched_rows": 35,
+  "chain_released_rows": 173,
+  "chain_held_rows": 28
+ },
+ "inserted_rows": [],
+ "cadence_held_detail": [
+  {
+   "symbol": "US.ABBV",
+   "matched": [
+    {
+     "ts": "2025-04-15",
+     "dev_ppm": 9012,
+     "derived": "1.614007",
+     "v_eff": "1.64",
+     "diff_pct": -1.58
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.AVGO",
+   "matched": [
+    {
+     "ts": "2025-04-09",
+     "dev_ppm": 3905,
+     "derived": "0.609271",
+     "v_eff": "0.59",
+     "diff_pct": 3.27
+    },
+    {
+     "ts": "2025-06-20",
+     "dev_ppm": 2319,
+     "derived": "0.582558",
+     "v_eff": "0.59",
+     "diff_pct": -1.26
+    },
+    {
+     "ts": "2025-12-22",
+     "dev_ppm": 1943,
+     "derived": "0.661276",
+     "v_eff": "0.65",
+     "diff_pct": 1.73
+    },
+    {
+     "ts": "2026-06-22",
+     "dev_ppm": 1507,
+     "derived": "0.620100",
+     "v_eff": "0.65",
+     "diff_pct": -4.6
+    }
+   ],
+   "chain_held": false
+  },
+  {
+   "symbol": "US.AXP",
+   "matched": [
+    {
+     "ts": "2025-01-03",
+     "dev_ppm": 2723,
+     "derived": "0.812648",
+     "v_eff": "0.82",
+     "diff_pct": -0.9
+    },
+    {
+     "ts": "2026-10-09",
+     "dev_ppm": 3093,
+     "derived": "0.952938",
+     "v_eff": "0.95",
+     "diff_pct": 0.31
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.CMCSA",
+   "matched": [
+    {
+     "ts": "2026-01-14",
+     "dev_ppm": 12073,
+     "derived": "0.343847",
+     "v_eff": "0.33",
+     "diff_pct": 4.2
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.CRM",
+   "matched": [
+    {
+     "ts": "2025-12-18",
+     "dev_ppm": 1617,
+     "derived": "0.417322",
+     "v_eff": "0.416",
+     "diff_pct": 0.32
+    },
+    {
+     "ts": "2026-06-11",
+     "dev_ppm": 2518,
+     "derived": "0.430400",
+     "v_eff": "0.44",
+     "diff_pct": -2.18
+    }
+   ],
+   "chain_held": false
+  },
+  {
+   "symbol": "US.CSCO",
+   "matched": [
+    {
+     "ts": "2025-01-03",
+     "dev_ppm": 6957,
+     "derived": "0.411132",
+     "v_eff": "0.41",
+     "diff_pct": 0.28
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.GOOGL",
+   "matched": [
+    {
+     "ts": "2025-09-08",
+     "dev_ppm": 883,
+     "derived": "0.207417",
+     "v_eff": "0.21",
+     "diff_pct": -1.23
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.HD",
+   "matched": [
+    {
+     "ts": "2024-11-27",
+     "dev_ppm": 5259,
+     "derived": "2.258664",
+     "v_eff": "2.25",
+     "diff_pct": 0.39
+    },
+    {
+     "ts": "2025-06-05",
+     "dev_ppm": 6142,
+     "derived": "2.287394",
+     "v_eff": "2.3",
+     "diff_pct": -0.55
+    },
+    {
+     "ts": "2025-12-04",
+     "dev_ppm": 6213,
+     "derived": "2.223556",
+     "v_eff": "2.3",
+     "diff_pct": -3.32
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.HON",
+   "matched": [
+    {
+     "ts": "2024-11-15",
+     "dev_ppm": 4840,
+     "derived": "1.116342",
+     "v_eff": "1.13",
+     "diff_pct": -1.21
+    },
+    {
+     "ts": "2026-02-27",
+     "dev_ppm": 5093,
+     "derived": "1.226712",
+     "v_eff": "1.19",
+     "diff_pct": 3.09
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.IBM",
+   "matched": [
+    {
+     "ts": "2024-11-12",
+     "dev_ppm": 7544,
+     "derived": "1.611149",
+     "v_eff": "1.67",
+     "diff_pct": -3.52
+    },
+    {
+     "ts": "2025-01-30",
+     "dev_ppm": 7179,
+     "derived": "1.641348",
+     "v_eff": "1.67",
+     "diff_pct": -1.72
+    },
+    {
+     "ts": "2025-02-10",
+     "dev_ppm": 6383,
+     "derived": "1.610711",
+     "v_eff": "1.67",
+     "diff_pct": -3.55
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.JPM",
+   "matched": [
+    {
+     "ts": "2024-11-06",
+     "dev_ppm": 5772,
+     "derived": "1.278449",
+     "v_eff": "1.25",
+     "diff_pct": 2.28
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.KO",
+   "matched": [
+    {
+     "ts": "2024-11-29",
+     "dev_ppm": 7712,
+     "derived": "0.496910",
+     "v_eff": "0.51",
+     "diff_pct": -2.57
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.META",
+   "matched": [
+    {
+     "ts": "2024-12-16",
+     "dev_ppm": 843,
+     "derived": "0.522705",
+     "v_eff": "0.525",
+     "diff_pct": -0.44
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.NKE",
+   "matched": [
+    {
+     "ts": "2025-03-03",
+     "dev_ppm": 4808,
+     "derived": "0.381914",
+     "v_eff": "0.4",
+     "diff_pct": -4.52
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.NVDA",
+   "matched": [
+    {
+     "ts": "2026-06-04",
+     "dev_ppm": 1188,
+     "derived": "0.255064",
+     "v_eff": "0.25",
+     "diff_pct": 2.03
+    }
+   ],
+   "chain_held": false
+  },
+  {
+   "symbol": "US.ORCL",
+   "matched": [
+    {
+     "ts": "2025-07-10",
+     "dev_ppm": 2111,
+     "derived": "0.497715",
+     "v_eff": "0.5",
+     "diff_pct": -0.46
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.PG",
+   "matched": [
+    {
+     "ts": "2025-01-24",
+     "dev_ppm": 5796,
+     "derived": "0.963088",
+     "v_eff": "1.0065",
+     "diff_pct": -4.31
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.PM",
+   "matched": [
+    {
+     "ts": "2025-06-27",
+     "dev_ppm": 7946,
+     "derived": "1.435447",
+     "v_eff": "1.47",
+     "diff_pct": -2.35
+    },
+    {
+     "ts": "2025-12-26",
+     "dev_ppm": 9099,
+     "derived": "1.479863",
+     "v_eff": "1.47",
+     "diff_pct": 0.67
+    },
+    {
+     "ts": "2026-10-02",
+     "dev_ppm": 8575,
+     "derived": "1.613721",
+     "v_eff": "1.6",
+     "diff_pct": 0.86
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.QCOM",
+   "matched": [
+    {
+     "ts": "2025-06-05",
+     "dev_ppm": 5879,
+     "derived": "0.876204",
+     "v_eff": "0.89",
+     "diff_pct": -1.55
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.SBUX",
+   "matched": [
+    {
+     "ts": "2025-11-14",
+     "dev_ppm": 6855,
+     "derived": "0.592565",
+     "v_eff": "0.62",
+     "diff_pct": -4.42
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.TRV",
+   "matched": [
+    {
+     "ts": "2025-03-10",
+     "dev_ppm": 4087,
+     "derived": "1.053181",
+     "v_eff": "1.05",
+     "diff_pct": 0.3
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.WFC",
+   "matched": [
+    {
+     "ts": "2025-11-07",
+     "dev_ppm": 5377,
+     "derived": "0.462636",
+     "v_eff": "0.45",
+     "diff_pct": 2.81
+    }
+   ],
+   "chain_held": true
+  },
+  {
+   "symbol": "US.XOM",
+   "matched": [
+    {
+     "ts": "2025-08-15",
+     "dev_ppm": 9344,
+     "derived": "1.003312",
+     "v_eff": "0.99",
+     "diff_pct": 1.34
+    }
+   ],
+   "chain_held": true
+  }
+ ],
+ "us_dividend_rows_after": 198,
+ "us_actions_after": 200,
+ "actions_total_after": 1892,
+ "div_by_symbol": {
+  "US.AAPL": 6,
+  "US.ABBV": 6,
+  "US.AXP": 4,
+  "US.BAC": 8,
+  "US.BKNG": 6,
+  "US.CMCSA": 8,
+  "US.COST": 3,
+  "US.CSCO": 4,
+  "US.GOOGL": 4,
+  "US.HD": 5,
+  "US.HON": 7,
+  "US.IBM": 3,
+  "US.JNJ": 7,
+  "US.JPM": 7,
+  "US.KO": 7,
+  "US.MCD": 6,
+  "US.META": 5,
+  "US.MO": 8,
+  "US.MRK": 6,
+  "US.MSFT": 6,
+  "US.NKE": 4,
+  "US.ORCL": 3,
+  "US.PEP": 7,
+  "US.PG": 6,
+  "US.PM": 7,
+  "US.QCOM": 4,
+  "US.SBUX": 6,
+  "US.SPGI": 8,
+  "US.T": 6,
+  "US.TRV": 6,
+  "US.TXN": 5,
+  "US.UNH": 5,
+  "US.V": 8,
+  "US.WFC": 5,
+  "US.XOM": 2
+ },
+ "elapsed_s": 265.5
+}
