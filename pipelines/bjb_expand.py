@@ -75,6 +75,7 @@ def _sina_all_bars(start: str, end: str) -> dict:
     备源切换先例第三次：B042 baostock/B034 sina/B086 sina 接管）——source_id='sina'。"""
     out: dict = {}
     scanned = 0
+    _t0 = dt.datetime.now(dt.timezone.utc)   # 枚举心跳 elapsed 基准（B097）
     for seq in range(920000, 921000):
         code = str(seq)
         scanned += 1
@@ -85,6 +86,9 @@ def _sina_all_bars(start: str, end: str) -> dict:
                 out[code] = [_sina_row_to_raw(code, r) for _, r in df.iterrows()]
         except Exception:
             continue   # 非现役段号 ERR 快速返回——枚举发现式语义（扫描数落账——⛔ 静默丢真错误——cnt 对账）
+        if scanned % 50 == 0:   # per-50 心跳（B097——B086 首跑 1000 段 ~15 分钟盲区实证）
+            print(f"[sina-scan] {scanned}/1000 active={len(out)} elapsed="
+                  f"{(dt.datetime.now(dt.timezone.utc) - _t0).total_seconds():.0f}s", flush=True)
     print(f"[sina] scanned={scanned} active={len(out)}", flush=True)
     return out
 
@@ -229,7 +233,7 @@ def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
     agg = {"fetched": 0, "gate_rejected": 0, "gate_suspect": 0, "upserted": 0,
            "errors": 0, "per_sym_fetched": {}}
     ing = dt.datetime.now(dt.timezone.utc)
-    for code in syms:
+    for idx, code in enumerate(syms, 1):
         try:
             raws = all_bars[code]
             agg["per_sym_fetched"][code] = len(raws)
@@ -253,6 +257,10 @@ def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
         except Exception as e:
             agg["errors"] += 1
             rep.setdefault("errors_detail", []).append(f"{code}: {str(e)[:150]}")
+        if idx % 50 == 0 or idx == len(syms):   # per-50 心跳（B097 族内一致——gate+upsert 阶段可见）
+            print(f"[gate] {idx}/{len(syms)} upserted={agg['upserted']} "
+                  f"errors={agg['errors']} elapsed="
+                  f"{(dt.datetime.now(dt.timezone.utc) - t0).total_seconds():.0f}s", flush=True)
         time.sleep(0.3)   # sina 轻间隔（新浪较宽松——B054 先例——⛔ 零间隔 brute）
     rate = agg["gate_suspect"] / max(agg["fetched"], 1)
     agg["suspect_rate"] = round(rate, 6)

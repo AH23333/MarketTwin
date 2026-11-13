@@ -110,7 +110,7 @@ def run(start=None, end=None, out_name="b090-cn-actions") -> dict:
            "skipped_no_exdate": 0, "errors": 0}
     split_detail: list = []
     ing = dt.datetime.now(dt.timezone.utc)
-    for code in syms:
+    for idx, code in enumerate(syms, 1):
         try:
             df = ak.stock_dividend_cninfo(symbol=code)
             if df is None or not len(df):
@@ -145,6 +145,10 @@ def run(start=None, end=None, out_name="b090-cn-actions") -> dict:
         except Exception as e:
             agg["errors"] += 1
             rep.setdefault("errors_detail", []).append(f"{code}: {str(e)[:150]}")
+        if idx % 50 == 0 or idx == len(syms):   # per-50 心跳（B097——B090 发现项③ 兑现：长跑进度盲区——B042 backfill 先例）
+            print(f"[fetch] {idx}/{len(syms)} upserted={agg['upserted']} "
+                  f"errors={agg['errors']} elapsed="
+                  f"{(dt.datetime.now(dt.timezone.utc) - t0).total_seconds():.0f}s", flush=True)
         time.sleep(1.2)   # cninfo 限速（B089 同款——⛔ 零间隔 brute）
     rep["totals"] = agg
     rep["split_detail"] = split_detail
