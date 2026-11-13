@@ -11,6 +11,10 @@
 # adj_factor 恒 1（未复权口径 ⛔ 编造，与 CN_A B011 同）；symbol_id = US.{TICKER}。
 # ⛔ 进 pytest（真网络只在 pipelines/）；审计 JSON 落 probes/b034-us-expand/（⛔ 真数据进版本库——
 #   B022 历史 report.json probes/b022-us-eq/ 保留 ⛔ 覆盖）。
+# **B098 参数化（D69 先例）**：argv [start] [out_name]——显式窗口锚覆盖（US_EQ 2y 对齐——
+#   B042 EOD 任务「库内 1y → 2y」US 侧补齐：CN_A/北交所 2y 窗 [2024-11-04, 2026-11-10] vs
+#   US_EQ 50 只仍 1y 窗 [2025-11-03, 2026-11-09]——START 锚截断非有意定案）；缺省 = B034 现状
+#   语义 ⛔ 破坏复现性。
 import datetime as dt
 import json
 import sys
@@ -66,11 +70,12 @@ def fetch_east(ticker: str, start: str, end: str):
     return rows, SOURCE_EAST
 
 
-def run() -> dict:
+def run(start=None, out_name="b034-us-expand") -> dict:
+    w_start = start or START  # B098（D69 先例）：显式 start 覆盖；缺省 = B034 现状语义
     store = Store(DATA / "market.duckdb")
     t0 = time.time()
     rep = {"started_iso": dt.datetime.now(dt.timezone.utc).isoformat(),
-           "range": [START, "settled-self-certified"], "universe": UNIVERSE,
+           "range": [w_start, "settled-self-certified"], "universe": UNIVERSE,
            "results": [], "totals": None}
     agg = {"rows": 0, "errors": 0, "by_source": {}, "rejected": 0}
     end_fetch = dt.date.today().isoformat()
@@ -87,7 +92,7 @@ def run() -> dict:
             rec["source"] = src
             rec["fetched_rows"] = len(rows)
             # 窗口过滤 + gate_bars（⛔ 未复权 adj_factor 恒 1——D49 ⛔ 编造）
-            win = [r for r in rows if START <= r["ts"] <= end_fetch]
+            win = [r for r in rows if w_start <= r["ts"] <= end_fetch]
             raw = [RawBar(f"US.{ticker}", r["ts"], Decimal_like(r["open"]),
                           Decimal_like(r["high"]), Decimal_like(r["low"]),
                           Decimal_like(r["close"]), r["volume"], None,
@@ -104,12 +109,12 @@ def run() -> dict:
             rec["upserted"] = n
             rec["gate_rejected"] = len(rep_g.rejected)
             agg["rejected"] += len(rep_g.rejected)
-            kept = len(store.read_bars("LIVE", f"US.{ticker}", START, end_fetch))
+            kept = len(store.read_bars("LIVE", f"US.{ticker}", w_start, end_fetch))
             rec["rows_kept"] = kept
             rec["date_min"] = min((r["ts"] for r in win), default=None)
             rec["date_max"] = max((r["ts"] for r in win), default=None)
             rec["in_window_kept"] = len(store.read_bars(
-                "LIVE", f"US.{ticker}", START, "9999-12-31"))
+                "LIVE", f"US.{ticker}", w_start, "9999-12-31"))
             agg["rows"] += kept
             agg["by_source"][src] = agg["by_source"].get(src, 0) + 1
         except Exception as e:
@@ -130,7 +135,7 @@ def run() -> dict:
     ver = {"symbols_checked": 0, "zero_row_symbols": [], "rows_resubmitted": 0,
            "resubmit_rejected": 0, "resubmit_suspect": 0}
     for sid in ok_syms:
-        rows = store.read_bars("LIVE", sid, START, "9999-12-31")
+        rows = store.read_bars("LIVE", sid, w_start, "9999-12-31")
         if not rows:
             ver["zero_row_symbols"].append(sid)
             continue
@@ -157,8 +162,11 @@ def Decimal_like(x):
 
 
 if __name__ == "__main__":
-    r = run()
-    out = ROOT / "probes" / "b034-us-expand"   # B034 扩容审计（⛔ 覆盖 b022 历史证据）
+    # B098/D69 先例：argv [start] [out_name]——缺省 = B034 现状语义（⛔ 破坏复现性）
+    _s = sys.argv[1] if len(sys.argv) > 1 else None
+    _o = sys.argv[2] if len(sys.argv) > 2 else "b034-us-expand"
+    r = run(start=_s, out_name=_o)
+    out = ROOT / "probes" / _o   # 缺省 B034 扩容审计（⛔ 覆盖 b022 历史证据）
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "report.json", "w", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, indent=1, default=str)
