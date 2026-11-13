@@ -1,0 +1,130 @@
+{
+  "batch": "B107",
+  "date": "2026-11-13",
+  "scope": "13 案余 12 案独立源补强续（B105 判词候选 A——开头单发探测 920478 通过（rows=693 elapsed 2.1s——B106 单发即挡后隔会话惩罚态过期）⇒ A 直行 12 案 8s 限速）",
+  "method": "ak.stock_zh_a_hist 独立拉取（±10d 窗口 + 8s 限速——B094/B105 修正版同款）与库内 sina 行逐字段对照——OHLC 容差 0.001；volume 东财手×100 vs 库内股（B086/B094 取整尾差先例——相对差 ≤0.5% 过）；K013 纪律：触发限流即停 ⛔ 连续重试",
+  "probe": "东财 hist 单发 920478 rows=693 elapsed 2.1s 通过（K013 第十六次实证（B106 同日单发即挡 1.1s）后隔会话惩罚态过期——限流解除态）",
+  "totals": {
+    "cases": 12,
+    "match": 1,
+    "mismatch": 0,
+    "em_no_data": 0,
+    "em_error": 0,
+    "db_missing": 0,
+    "em_rate_limit": 1,
+    "aborted_k013": 10
+  },
+  "cases": [
+    {
+      "sym": "920478",
+      "ts": "2026-05-20",
+      "source_id": "sina",
+      "ohlc_abs_diff": {
+        "open": 0.0,
+        "high": 0.0,
+        "low": 0.0,
+        "close": 0.0
+      },
+      "ohlc_match": true,
+      "volume": {
+        "db_shares": 1920834.0,
+        "em_hand": 19208.0,
+        "em_x100_shares": 1920800.0,
+        "rel_diff": 1.7700957934194085e-05,
+        "match": true
+      },
+      "verdict": "MATCH"
+    },
+    {
+      "sym": "920522",
+      "ts": "2025-05-28",
+      "source_id": "sina",
+      "verdict": "EM_RATE_LIMIT",
+      "error": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。"
+    },
+    {
+      "sym": "920703",
+      "ts": "2025-06-06",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920735",
+      "ts": "2025-05-29",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920768",
+      "ts": "2026-05-26",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920009",
+      "ts": "2026-05-13",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920425",
+      "ts": "2025-06-20",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920699",
+      "ts": "2026-07-10",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920833",
+      "ts": "2026-06-30",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920002",
+      "ts": "2026-05-27",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920003",
+      "ts": "2026-07-08",
+      "verdict": "ABORTED_K013"
+    },
+    {
+      "sym": "920680",
+      "ts": "2025-12-11",
+      "verdict": "ABORTED_K013"
+    }
+  ],
+  "elapsed_s": 14.1,
+  "k013_note": "K013 第十六次实证（B106）后本批开头单发通过——惩罚态过期实证；触发即止纪律维持",
+  "deep_scan_rescan": {
+    "scope": "B104（+188 US DIVIDEND）+ B105（+10 US DIVIDEND）共 +198 行 US actions 入库后 deep_scan 全库重跑（B099 时代后首次）——on_action 分类面一致性验证——纯审计零库变更",
+    "finding": "全库 438,836 行重跑读数与 B099 时代 audit 逐项精确一致（byte-identical——git diff 零变化即证据）",
+    "cn_a": {
+      "symbols": 911,
+      "rows": 413436,
+      "jumps": 38,
+      "jump_on_action": 35,
+      "jump_off_action": 3,
+      "physical_limit": 48,
+      "pl_on_action": 43,
+      "pl_off_action": 5,
+      "ohlc_bad": 0,
+      "jump_rate": 9.2e-05
+    },
+    "us_eq": {
+      "symbols": 50,
+      "rows": 25400,
+      "jumps": 13,
+      "jump_on_action": 2,
+      "jump_off_action": 0,
+      "physical_limit": 0,
+      "ohlc_bad": 0,
+      "jump_rate": 0.000513
+    },
+    "interpretation": [
+      "US DIVIDEND 198 行 ex-date 与 jump 阈值面（21%）零交互（分红 0.2-2% << 21%）——on_action 2 = NFLX+BKNG SPLIT 精确不变",
+      "cn_a 面全指标与 B092 时代精确一致（CN/BJ 域库零变更旁证）",
+      "pl/ohlc_bad/zero_vol/flat 全指标零漂移——audit.json 重写 byte-identical（git diff exit 0）"
+    ],
+    "note": "如实注记：deep_scan CLI 接口探测（--help）误跑全库扫描——main() 无条件重写 probes/b047-deep-scan/audit.json（B105 同目录幂等复跑覆盖先例变体）——重写内容与 git HEAD byte-identical（零漂移即本段审计结论）——历史产物无损失（B092 时代 audit 完好保留于 git）"
+  }
+}
