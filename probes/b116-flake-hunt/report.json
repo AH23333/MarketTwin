@@ -1,0 +1,40 @@
+{
+  "batch": "b116-flake-hunt",
+  "ts": "2026-11-14T02:26:13.420558",
+  "goal": "B113 pytest 首跑 EXIT=1 flake 再现实读（五连绿未复现——B113/B114/B115 注记）",
+  "hypothesis": "AV 索引瞬时锁候选：本跑复现 B113 条件——新 probes 目录先于首跑创建",
+  "recovery": {
+    "bars": 438836,
+    "actions": 1892,
+    "us_dividend": 198
+  },
+  "expected_dots": 391,
+  "runs": [
+    {
+      "run": 1,
+      "exit": 0,
+      "dots": 391,
+      "n_lines": 6,
+      "elapsed_s": 136.4,
+      "fail_lines": []
+    },
+    {
+      "run": 2,
+      "exit": 0,
+      "dots": 391,
+      "n_lines": 6,
+      "elapsed_s": 98.9,
+      "fail_lines": []
+    },
+    {
+      "run": 3,
+      "exit": 0,
+      "dots": 391,
+      "n_lines": 6,
+      "elapsed_s": 87.8,
+      "fail_lines": []
+    }
+  ],
+  "reproduced": false,
+  "conclusion": "NOT-REPRODUCED——三连绿（flake 未复现——累计八连绿量级——AV 瞬时锁候选维持 ⛔ 定罪）"
+}
