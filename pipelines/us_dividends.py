@@ -1,4 +1,4 @@
-# pipelines/us_dividends.py —— B104 US DIVIDEND actions 补录执行刀（D139/D140）
+# pipelines/us_dividends.py —— B104 US DIVIDEND actions 补录执行刀（D139/D140/D141）
 # 背景：B103 五路探测 SEC EDGAR XBRL companyconcept 胜出（免 key 官方——D137 三支柱
 #   之③「金额不可对拍」被打破：16 次对拍 13 次 diff ≤5.3%）⇒ D139 补录候选重开；
 #   本刀 = D139 设计兑现（ex-date = qfq 推导 + 金额 = SEC 对拍 ±5% 验证带 + 超带拒录）。
@@ -18,14 +18,16 @@
 #   end+45d]；拆后申报口径换算：fact 值 × (ex, filed] 间 SPLIT 比率积（BKNG
 #   2026-03-06 ex 先于 2026-04-06 拆：SEC 0.42 × 25 = 10.5 拆前等效——B103 手工
 #   换算机械化）；对拍 |derived - V_eff|/V_eff ≤ 5% 取最小差（D139 验证带）。
-# 季频结构护栏（假阳性终闸——B043 假数据 > 缺数据教训）：≥2 过带日期 + 相邻对间距
-#   ∈ [60, 120]d + 同星期几（HON/BKNG 实盘季频全周五实证）⇒ 标的解锁入库（过带全量
-#   入库）；不足则整标的 hold（如实落账 ⛔ 零散放行）。
+# 季频链护栏（假阳性终闸——B043 假数据 > 缺数据教训；D141 行级链放宽）：排序后
+#   相邻过带日期间距 ∈ [84, 98]d（真季 89-92d ± 3d 推导噪声）连通成链（≥2 成员）
+#   ⇒ 链成员行放行、孤立行 hold（如实落账 ⛔ 零散放行）；⛔ 同星期几（季度 89-92d
+#   mod 7 ≠ 0——星期几漂移 ±3-4d：IBM 94/92d、TXN 89/95/87d、XOM 94d、BKNG
+#   91/98d 全链 vs AVGO 72d 假对/185d 断链/CRM 175d ⛔ 链——B104 held 现读）。
 # per_share_cash = SEC V_eff（官方申报值权威面；|derived - V_eff| ≤ 5% 带内自洽）。
 # 窗口 [2024-11-04, yesterday]（US_EQ 2y 锚——B098/D135 对齐；K011 ⛔ 今日盘中）。
 # SEC 公平使用：UA 声明 + ≤10 req/s（0.4s 间隔）。
 # 纯函数 _find_candidates/_select_rate_facts/_eligible_facts/_split_scale/
-# _best_sec_match/_cadence_ok 为证人面（tests/data/test_d140_us_dividends.py）。
+# _best_sec_match/_chain_released_dates 为证人面（tests/data/test_d140_us_dividends.py）。
 # ⛔ 进 pytest（真网络只在 pipelines/——B084 先例）；审计 probes/b104-us-dividends/report.json。
 import datetime as dt
 import json
@@ -50,8 +52,8 @@ PERSIST_TOL = D("0.5")       # 驻留偏差 ≤ 50% 阶跃幅度（游走均值�
 SEC_BAND = D("0.05")         # SEC 对拍验证带 ±5%（D139）
 FACT_MAX_DAYS = 100          # 承载面直入期长上限（规则②；>100d 仅同值族承载③）
 FACT_MARGIN_DAYS = 45        # ex-date 对 fact 期窗余量（申报期 vs 除息日错位容差）
-CADENCE_MIN_DAYS = 60        # 季频间距下限
-CADENCE_MAX_DAYS = 120       # 季频间距上限
+CHAIN_MIN_DAYS = 84          # 季频链间距下限（真季 89-92d - 3d 推导噪声——D141）
+CHAIN_MAX_DAYS = 98          # 季频链间距上限（BKNG 98d 边界实证含——D141）
 SEC_SLEEP = 0.4              # SEC 请求间隔（≤10 req/s 公平使用）
 SEC_UA = "MarketTwin market-data-audit research@markettwin.local"
 CONCEPTS = ("CommonStockDividendsPerShareDeclared",
@@ -182,17 +184,22 @@ def _best_sec_match(derived, facts, splits, ex_ts, band=SEC_BAND):
     return best
 
 
-def _cadence_ok(dates, lo=CADENCE_MIN_DAYS, hi=CADENCE_MAX_DAYS):
-    """季频结构检验：≥2 日期且存在相邻对（排序后）间距 ∈ [lo, hi] 且同星期几
-    （HON/BKNG 实盘季频全周五实证）——假阳性终闸（单发/半年度/年度 ⛔ 解锁）。"""
+def _chain_released_dates(dates, lo=CHAIN_MIN_DAYS, hi=CHAIN_MAX_DAYS):
+    """季频链成员集（D141 行级链放宽）：排序后相邻间距 ∈ [lo, hi] 的连通链
+    （≥2 成员）成员集；⛔ 同星期几（季度 89-92d mod 7 ≠ 0——星期几漂移 ±3-4d
+    实证：IBM 94/92d、TXN 89/95/87d、XOM 94d、BKNG 91/98d 全链）；孤立行 ⛔
+    （IBM 2025-01-30 artifact 无链 hold 面——AVGO 72d 假对/185d 断链同拒）。"""
     ds = sorted(dt.date.fromisoformat(str(d)) for d in dates)
-    if len(ds) < 2:
-        return False
-    for a, b in zip(ds, ds[1:]):
-        gap = (b - a).days
-        if lo <= gap <= hi and a.weekday() == b.weekday():
-            return True
-    return False
+    released: set = set()
+    i = 0
+    while i < len(ds):
+        j = i
+        while j + 1 < len(ds) and lo <= (ds[j + 1] - ds[j]).days <= hi:
+            j += 1
+        if j > i:
+            released.update(ds[i:j + 1])
+        i = j + 1
+    return released
 
 
 def _http_json(url, timeout=15):
@@ -243,7 +250,7 @@ def run(out_name="b104-us-dividends") -> dict:
                    "persist_win": PERSIST_WIN, "persist_tol": str(PERSIST_TOL),
                    "sec_band": str(SEC_BAND), "fact_max_days": FACT_MAX_DAYS,
                    "fact_margin_days": FACT_MARGIN_DAYS,
-                   "cadence_days": [CADENCE_MIN_DAYS, CADENCE_MAX_DAYS]},
+                   "chain_days": [CHAIN_MIN_DAYS, CHAIN_MAX_DAYS]},
     }
     syms = sorted(str(r[0]) for r in store.con.execute(
         "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE'"
@@ -361,22 +368,33 @@ def run(out_name="b104-us-dividends") -> dict:
     rep["sec_totals"] = sec_agg
     rep["symbol_detail"] = sym_detail
 
-    # ---- 阶段 3：季频结构护栏 + 入库 ----
+    # ---- 阶段 3：季频链护栏 + 入库（D141 行级链成员放行）----
     ing = dt.datetime.now(dt.timezone.utc)
     ins_agg = {"eligible_syms": 0, "cadence_held_syms": 0, "upserted": 0,
-               "already": 0, "held_matched_rows": 0}
+               "already": 0, "held_matched_rows": 0,
+               "chain_released_rows": 0, "chain_held_rows": 0}
     inserted_rows: list = []
     held_rows: list = []
     for sid in sorted(matched_by):
         matched = matched_by[sid]
-        if not _cadence_ok([m["ts"] for m in matched]):
+        released = _chain_released_dates([m["ts"] for m in matched])
+        rel_ms = [m for m in matched
+                  if dt.date.fromisoformat(str(m["ts"])) in released]
+        held_ms = [m for m in matched
+                   if dt.date.fromisoformat(str(m["ts"])) not in released]
+        if held_ms:
+            ins_agg["held_matched_rows"] += len(held_ms)
+            held_rows.append({"symbol": sid, "matched": held_ms,
+                              "chain_held": bool(rel_ms)})
+        if not rel_ms:
             ins_agg["cadence_held_syms"] += 1
-            ins_agg["held_matched_rows"] += len(matched)
-            held_rows.append({"symbol": sid, "matched": matched})
             continue
         ins_agg["eligible_syms"] += 1
+        ins_agg["chain_released_rows"] += len(rel_ms)
+        if held_ms:
+            ins_agg["chain_held_rows"] += len(held_ms)
         batch = []
-        for m in matched:
+        for m in rel_ms:
             if (sid, m["ts"]) in existing:
                 ins_agg["already"] += 1
                 continue
@@ -410,6 +428,8 @@ def run(out_name="b104-us-dividends") -> dict:
         json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print(f"[done] eligible={ins_agg['eligible_syms']} upserted={ins_agg['upserted']} "
           f"already={ins_agg['already']} held_syms={ins_agg['cadence_held_syms']} "
+          f"chain_released={ins_agg['chain_released_rows']} "
+          f"chain_held={ins_agg['chain_held_rows']} "
           f"us_dividends={rep['us_dividend_rows_after']} "
           f"elapsed={rep['elapsed_s']}s", flush=True)
     store.close()

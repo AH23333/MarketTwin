@@ -3,8 +3,13 @@
 #   BKNG 2026-06-05 derived 0.4179 vs SEC 0.42（-0.50%）/ HON 2026-08-14 0.7022 vs
 #   0.70（+0.31% 精确）/ BKNG 2026-03-06 拆前等效 0.42×25 = 10.5 vs 10.2784（-2.11%）/
 #   HON 2026-05-15 1.1911 vs 2.38（-49.95% 申报 ×2 异常——超带拒录面））。
+# D141（B105）：季频链护栏行级放宽——_cadence_ok 整标的布尔闸 →
+#   _chain_released_dates 链成员集（链窗 [84, 98]d = 真季 89-92d ± 3d 推导噪声 +
+#   ⛔ 同星期几——季度 89-92d mod 7 ≠ 0 星期几漂移 ±3-4d 实证：IBM 94/92d、
+#   TXN 89/95/87d、XOM 94d、BKNG 91/98d 全链 vs AVGO 72d 假对/185d 断链 ⛔ 链）。
 # ⛔ 联网：纯推导单元（importlib 加载 pipelines/us_dividends——B089 先例——
 #   akshare 惰性导入 ⇒ 模块加载安全）。
+import datetime as dt
 import importlib.util
 from decimal import Decimal as D
 from pathlib import Path
@@ -247,34 +252,105 @@ def test_d140_best_sec_match_band_edge():
     assert m._best_sec_match(D("1.1877"), facts, [], "2025-02-28") is None       # +5.1%
 
 
-# ---- 阶段 3 证人：_cadence_ok（季频结构护栏——假阳性终闸）----
+# ---- 阶段 3 证人：_chain_released_dates（季频链护栏——D141 行级链成员放行）----
 
 
-def test_d140_cadence_ok_hon_quarterly_chain():
-    """HON 实盘过带链（B103 对拍面）：2025-05-16/08-15/11-14/2026-02-27——
-    间距 91/91/105d 全 [60,120] 且同周五 ⇒ True。"""
+def test_d141_txn_two_chains_all_released():
+    """TXN 实盘（B104 held 现读）：2025-01-31→04-30（89d）+ 2026-01-30→05-05
+    （95d）→07-31（87d）双链 5 日全放；星期几漂移（周五→周三/周二→周五——
+    季度 89-92d mod 7 ≠ 0）D141 拆除同星期几硬闸。"""
     m = _load_us_dividends()
-    assert m._cadence_ok(["2025-05-16", "2025-08-15", "2025-11-14", "2026-02-27"])
+    released = m._chain_released_dates(
+        ["2025-01-31", "2025-04-30", "2026-01-30", "2026-05-05", "2026-07-31"])
+    assert released == {dt.date(2025, 1, 31), dt.date(2025, 4, 30),
+                        dt.date(2026, 1, 30), dt.date(2026, 5, 5),
+                        dt.date(2026, 7, 31)}
 
 
-def test_d140_cadence_single_false():
-    """单日期（≥2 门槛）⇒ False（单发 ⛔ 解锁——假阳性终闸）。"""
+def test_d141_ibm_isolated_artifact_rows_excluded():
+    """IBM 实盘：2026 三连链（05-08→08-10 = 94d→11-10 = 92d）全放；
+    2025-01-30（财报日巨阳 raw +12.964% artifact——HON/D138 家族）/02-10（11d
+    假对）/2024-11-12（79d 出窗）孤立行 ⛔ 放。"""
     m = _load_us_dividends()
-    assert not m._cadence_ok(["2026-06-05"])
+    released = m._chain_released_dates(
+        ["2024-11-12", "2025-01-30", "2025-02-10", "2026-05-08",
+         "2026-08-10", "2026-11-10"])
+    assert released == {dt.date(2026, 5, 8), dt.date(2026, 8, 10),
+                        dt.date(2026, 11, 10)}
 
 
-def test_d140_cadence_semiannual_false():
-    """半年度间距 182d 超 [60,120] ⇒ False（半年度支付者 hold 面注记——
-    DIS 式半年付 v1 范围外）。"""
+def test_d141_avgo_fake_pair_broken_chain_excluded():
+    """AVGO 实盘：72d 假对（2025-04-09 关税暂停日巨阳 raw +18.663% artifact →
+    06-20）/185d 断链（06-20→12-22）/182d（12-22→2026-06-22）全 ⛔ 链 ⇒ 空
+    （72d < 84d 下界排除假对——[60,120] 旧闸内假对 D141 收紧实证）。"""
     m = _load_us_dividends()
-    assert not m._cadence_ok(["2025-12-05", "2026-06-05"])
+    assert m._chain_released_dates(
+        ["2025-04-09", "2025-06-20", "2025-12-22", "2026-06-22"]) == set()
 
 
-def test_d140_cadence_weekday_mismatch_false():
-    """间距 90d ∈ [60,120] 但星期几错位（周五 vs 周四）⇒ False（季频同星期几实证面）。"""
+def test_d141_xom_quarterly_pair_released():
+    """XOM 实盘：2026-05-15→08-17 = 94d 真季对双放（2025-08-15 273d 断链
+    孤立 ⛔ 放）。"""
     m = _load_us_dividends()
-    # 2026-01-02 周五 → 2026-04-02 周四（90d）
-    assert not m._cadence_ok(["2026-01-02", "2026-04-02"])
+    released = m._chain_released_dates(
+        ["2025-08-15", "2026-05-15", "2026-08-17"])
+    assert released == {dt.date(2026, 5, 15), dt.date(2026, 8, 17)}
+
+
+def test_d141_chain_window_boundaries():
+    """链窗 [84, 98]d 边界：84d（01-01→03-26）/98d（01-01→04-09）链含；
+    83d（→03-25）/99d（→04-10）孤立 ⛔。"""
+    m = _load_us_dividends()
+    assert m._chain_released_dates(["2026-01-01", "2026-03-26"]) == {
+        dt.date(2026, 1, 1), dt.date(2026, 3, 26)}
+    assert m._chain_released_dates(["2026-01-01", "2026-04-09"]) == {
+        dt.date(2026, 1, 1), dt.date(2026, 4, 9)}
+    assert m._chain_released_dates(["2026-01-01", "2026-03-25"]) == set()
+    assert m._chain_released_dates(["2026-01-01", "2026-04-10"]) == set()
+
+
+def test_d141_long_chain_consecutive_links():
+    """长链连通语义：间距 91/98/89/92d（BKNG 98d 边界 + 真季 89-92d 家族混合）
+    相邻连链 ⇒ 5 日全放（链 = 排序后相邻间距逐对判，非全局同距）。"""
+    m = _load_us_dividends()
+    base = dt.date(2025, 6, 6)
+    dates = [base]
+    for gap in (91, 98, 89, 92):
+        dates.append(dates[-1] + dt.timedelta(days=gap))
+    released = m._chain_released_dates([d.isoformat() for d in dates])
+    assert released == set(dates)
+
+
+def test_d141_partial_chain_tail_held():
+    """部分链语义（HON 实盘）：2025-05-16→08-15→11-14（91/91d）链放；
+    2026-02-27（105d 出窗——Q4 财报季漂移）链尾孤立 ⛔ 不回拖入链。"""
+    m = _load_us_dividends()
+    released = m._chain_released_dates(
+        ["2025-05-16", "2025-08-15", "2025-11-14", "2026-02-27"])
+    assert released == {dt.date(2025, 5, 16), dt.date(2025, 8, 15),
+                        dt.date(2025, 11, 14)}
+
+
+def test_d141_weekday_drift_chain_released():
+    """星期几漂移链放（D141 核心拆除面）：IBM 2026-05-08（周五）→08-10
+    （周一）94d——同星期几硬闸下拒（结构性缺陷）、链语义下放。"""
+    m = _load_us_dividends()
+    assert m._chain_released_dates(["2026-05-08", "2026-08-10"]) == {
+        dt.date(2026, 5, 8), dt.date(2026, 8, 10)}
+
+
+def test_d141_single_date_not_released():
+    """单日期（链 ≥2 成员门槛）⇒ 空（单发 ⛔ 放行——假阳性终闸）。"""
+    m = _load_us_dividends()
+    assert m._chain_released_dates(["2026-06-05"]) == set()
+
+
+def test_d141_semiannual_gap_not_released():
+    """半年度/年度断链出窗：182d（半年付 DIS 式 v1 范围外）/175d（CRM 实盘
+    断链）⇒ 空。"""
+    m = _load_us_dividends()
+    assert m._chain_released_dates(["2025-12-05", "2026-06-05"]) == set()
+    assert m._chain_released_dates(["2025-12-18", "2026-06-11"]) == set()
 
 
 # ---- 变异臂（护栏缺失 ⇒ 红）----
@@ -290,9 +366,10 @@ def test_d140_mutation_band_unguarded_would_upsert():
             D("2.38"), D("0"))   # 带缺失 ⇒ 红（正确值 None）
 
 
-def test_d140_mutation_cadence_unguarded_would_upsert():
-    """变异臂：若季频结构护栏缺失（单发日期解锁入库）⇒ 证人红
+def test_d141_mutation_chain_unguarded_would_upsert():
+    """变异臂：若季频链护栏缺失（孤立单发放行入库）⇒ 证人红
     （孤立过带行 = 噪声巧合面直接入库 ⛔——假阳性终闸反钉）。"""
     m = _load_us_dividends()
     with pytest.raises(AssertionError):
-        assert m._cadence_ok(["2026-06-05"]) is True   # 护栏缺失 ⇒ 红（正确值 False）
+        assert m._chain_released_dates(["2026-06-05"]) == {
+            dt.date(2026, 6, 5)}   # 护栏缺失 ⇒ 红（正确值 set()）
