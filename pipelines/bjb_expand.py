@@ -290,6 +290,91 @@ def run_sina(start=None, end=None, out_name="b086-bjb-sina") -> dict:
     return rep
 
 
+def run_eod(start=None, end=None, out_name="bjb-eod") -> dict:
+    """B117 BJ EOD 增量刷新（sina 安全域——run_sina 全量扩容模式的增量变体——B042 EOD 语义）：
+    宇宙 = 库内 BJ 实物现读（⛔ 1000 段重扫——新上市发现 = run_sina 扫描扩容模式职责——两模式分工）；
+    窗口缺省 = BJ settled_max+1 → yesterday（B036 增量语义同族；K011 ⛔ 今日盘中）；
+    逐只窗口拉取 → gate（D125 除权感知）→ upsert 幂等（source_id='sina'——run_sina 同源）；
+    per-50 心跳（B097）；self-contained（B067 形态——python -c 调用）。"""
+    out_dir = ROOT / "probes" / out_name
+    store = Store(DATA / "market.duckdb")
+    t0 = dt.datetime.now(dt.timezone.utc)
+    rep: dict = {"started_iso": t0.isoformat(), "totals": {}, "source": "sina", "mode": "eod"}
+    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+
+    syms = sorted(str(r[0]) for r in store.con.execute(
+        "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE' AND symbol_id LIKE '92%'").fetchall())
+    rep["universe_n"] = len(syms)
+    print(f"[1] BJ 库内实物: {len(syms)} 只", flush=True)
+    if start is None:   # BJ 段位 settled_max+1（⛔ 记忆值——现读）
+        smax = store.con.execute(
+            "SELECT max(ts) FROM bars WHERE board='LIVE' AND symbol_id LIKE '92%'").fetchone()[0]
+        start = (dt.date.fromisoformat(str(smax)[:10]) + dt.timedelta(days=1)).isoformat()
+    w0 = start
+    w1 = end or yesterday
+    rep["window"] = [w0, w1]
+    print(f"[2] window: [{w0},{w1}]", flush=True)
+
+    adates = store.read_action_dates("LIVE", syms, w0, w1)   # D125 除权感知（run_sina 同族）
+    rep["action_dates_n"] = len(adates)
+    print(f"[3] 除权感知 actions_dates={len(adates)}", flush=True)
+    agg = {"fetched": 0, "gate_rejected": 0, "gate_suspect": 0, "upserted": 0,
+           "errors": 0, "per_sym_fetched": {}}
+    ing = dt.datetime.now(dt.timezone.utc)
+    for idx, code in enumerate(syms, 1):
+        try:
+            df = ak.stock_zh_a_daily(symbol=f"bj{code}", start_date=w0.replace("-", ""),
+                                     end_date=w1.replace("-", ""), adjust="")
+            raws = [_sina_row_to_raw(code, r) for _, r in df.iterrows()] if (df is not None and len(df)) else []
+            agg["per_sym_fetched"][code] = len(raws)
+            agg["fetched"] += len(raws)
+            if not raws:
+                rep.setdefault("empty_syms", []).append(code)   # ⛔ 静默零行——如实落账（B084 惯例）
+                continue
+            rg = gate_bars(raws, actions_dates=adates)
+            agg["gate_rejected"] += len(rg.rejected)
+            agg["gate_suspect"] += len(rg.suspect)
+            if rg.suspect:
+                rep.setdefault("suspect_detail", []).extend(
+                    [f"{s}@{c}" for s, c in rg.suspect][:5])
+            agg["upserted"] += store.upsert_bars([
+                dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
+                     open=x.open, high=x.high, low=x.low, close=x.close,
+                     volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
+                     halted=x.halted, limit_up=x.limit_up, limit_down=x.limit_down,
+                     source_id="sina", as_of=None, ingested_at=ing,
+                     freshness="DELAYED") for x in rg.accepted])
+        except Exception as e:
+            agg["errors"] += 1
+            rep.setdefault("errors_detail", []).append(f"{code}: {str(e)[:150]}")
+        if idx % 50 == 0 or idx == len(syms):   # per-50 心跳（B097 族内一致）
+            print(f"[eod] {idx}/{len(syms)} upserted={agg['upserted']} "
+                  f"errors={agg['errors']} elapsed="
+                  f"{(dt.datetime.now(dt.timezone.utc) - t0).total_seconds():.0f}s", flush=True)
+        time.sleep(0.3)   # sina 轻间隔（run_sina 同族——⛔ 零间隔 brute）
+    rate = agg["gate_suspect"] / max(agg["fetched"], 1)
+    agg["suspect_rate"] = round(rate, 6)
+    if rate > 0.01:
+        agg["suspect_rate_alarm"] = True   # K016 对策（run/run_sina 族内一致）
+    rep["totals"] = agg
+    print(f"[3] fetched={agg['fetched']} rejected={agg['gate_rejected']} "
+          f"suspect={agg['gate_suspect']}（rate={agg['suspect_rate']}） "
+          f"upserted={agg['upserted']} err={agg['errors']}", flush=True)
+
+    bj_max = store.con.execute(
+        "SELECT max(ts) FROM bars WHERE board='LIVE' AND symbol_id LIKE '92%'").fetchone()[0]
+    rep["bj_max_ts_after"] = str(bj_max)
+    rep["store_bars_total"] = store.con.execute("SELECT count(*) FROM bars").fetchone()[0]
+    rep["elapsed_s"] = round((dt.datetime.now(dt.timezone.utc) - t0).total_seconds(), 1)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "report.json").write_text(
+        json.dumps(rep, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print(f"[done] bj_max={rep['bj_max_ts_after']} bars_total={rep['store_bars_total']} "
+          f"elapsed={rep['elapsed_s']}s", flush=True)
+    store.close()
+    return rep
+
+
 if __name__ == "__main__":
     _s = sys.argv[1] if len(sys.argv) > 1 else None
     _e = sys.argv[2] if len(sys.argv) > 2 else None

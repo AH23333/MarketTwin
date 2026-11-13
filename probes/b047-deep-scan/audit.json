@@ -22,7 +22,7 @@
  ],
  "cn_a": {
   "symbols": 911,
-  "rows": 413436,
+  "rows": 416163,
   "jumps": 38,
   "jump_on_action": 35,
   "jump_off_action": 3,
@@ -49,8 +49,8 @@
     "close": "2.7500"
    }
   ],
-  "zero_vol": 353,
-  "flat": 1030,
+  "zero_vol": 356,
+  "flat": 1034,
   "physical_limit": 48,
   "pl_on_action": 43,
   "pl_off_action": 5,

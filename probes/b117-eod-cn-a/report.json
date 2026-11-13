@@ -1,0 +1,34 @@
+{
+ "started_iso": "2026-11-13T18:43:33.453585+00:00",
+ "steps": [],
+ "totals": {
+  "batches": 12,
+  "fetched": 1662,
+  "gate_rejected": 0,
+  "gate_suspect": 0,
+  "upserted": 1662,
+  "errors": 0,
+  "empty_want_days": []
+ },
+ "window": {
+  "settled_max": "2026-11-10",
+  "want": [
+   "2026-11-11",
+   "2026-11-13"
+  ],
+  "explicit": true,
+  "want_trading_days": [
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13"
+  ]
+ },
+ "universe_n": 554,
+ "slice": [
+  0,
+  554
+ ],
+ "settled_max_after": "2026-11-13",
+ "store_bars_total": 440498,
+ "elapsed_s": 132.2
+}
