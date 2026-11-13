@@ -1,0 +1,1706 @@
+{
+ "batch": "B106",
+ "date": "2026-11-13",
+ "scope": "B105 收口判词候选 B：US DIV hold 注记查证（AVGO/CRM/NVDA——D141 整标的 hold 3 标的） + HON mid-2026 异常聚簇 8-K 查证（B103 开放项）——纯审计批（零库变更零代码）",
+ "probe": "东财 hist 单发 920478 Push2RateLimitError elapsed 1.1s——K013 第十六次实证（单发即挡——同 B103 形态）——A 候选（12 案续）封账转 B（触发即止 ⛔ 重复调用）",
+ "method": "① hold 注记：sina qfq 重拉（ak.stock_us_daily——B104 同源）→ _find_candidates 全候选复现 → SEC EDGAR XBRL facts 现读（Declared+CashPaid 双 concept）→ 逐候选 _best_sec_match 对拍状态 + 申报时间线 + _chain_released_dates 链判定；② HON：CashPaid/Declared facts 时间线 + submissions 8-K 清单（2025-10-01..2025-11-30 + 2026-01-01..2026-09-30）逐件拉 primary doc → dividend/spin/金额上下文提取（Ex-99 补拉 ≤4 件）",
+ "window": [
+  "2024-11-04",
+  "2026-11-12"
+ ],
+ "holds_audit": {
+  "AVGO": {
+   "cik": "0001730168",
+   "bars_n": 508,
+   "qfq_overlap_n": 508,
+   "candidates_n": 13,
+   "splits": [],
+   "facts_n": 159,
+   "sec_declared_timeline": [
+    {
+     "start": "2023-10-30",
+     "end": "2024-08-04",
+     "val": "1.575",
+     "filed": "2024-09-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-05-06",
+     "end": "2024-08-04",
+     "val": "0.525",
+     "filed": "2024-09-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2023-10-30",
+     "end": "2024-08-04",
+     "val": "1.575",
+     "filed": "2025-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-05-06",
+     "end": "2024-08-04",
+     "val": "0.525",
+     "filed": "2025-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2023-10-30",
+     "end": "2024-11-03",
+     "val": "2.105",
+     "filed": "2024-12-20",
+     "form": "10-K",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2023-10-30",
+     "end": "2024-11-03",
+     "val": "2.105",
+     "filed": "2025-12-18",
+     "form": "10-K",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-02-02",
+     "val": "0.59",
+     "filed": "2025-03-12",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-02-02",
+     "val": "0.59",
+     "filed": "2026-03-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-05-04",
+     "val": "1.18",
+     "filed": "2025-06-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-02-03",
+     "end": "2025-05-04",
+     "val": "0.59",
+     "filed": "2025-06-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-05-04",
+     "val": "1.18",
+     "filed": "2026-06-09",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-02-03",
+     "end": "2025-05-04",
+     "val": "0.59",
+     "filed": "2026-06-09",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-08-03",
+     "val": "1.77",
+     "filed": "2025-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-05-05",
+     "end": "2025-08-03",
+     "val": "0.59",
+     "filed": "2025-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-08-03",
+     "val": "1.77",
+     "filed": "2026-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-05-05",
+     "end": "2025-08-03",
+     "val": "0.59",
+     "filed": "2026-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2024-11-04",
+     "end": "2025-11-02",
+     "val": "2.36",
+     "filed": "2025-12-18",
+     "form": "10-K",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-11-03",
+     "end": "2026-02-01",
+     "val": "0.65",
+     "filed": "2026-03-11",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-11-03",
+     "end": "2026-05-03",
+     "val": "1.3",
+     "filed": "2026-06-09",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2026-02-02",
+     "end": "2026-05-03",
+     "val": "0.65",
+     "filed": "2026-06-09",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2025-11-03",
+     "end": "2026-08-02",
+     "val": "1.95",
+     "filed": "2026-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    },
+    {
+     "start": "2026-05-04",
+     "end": "2026-08-02",
+     "val": "0.65",
+     "filed": "2026-09-10",
+     "form": "10-Q",
+     "concept": "CashPaid"
+    }
+   ],
+   "candidates": [
+    {
+     "ts": "2024-11-05",
+     "weekday": "Tue",
+     "dev_ppm": 933,
+     "derived": "0.1572200322261775843836859865",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.59",
+       "start": "2024-11-04",
+       "end": "2025-02-02",
+       "filed": "2025-03-12",
+       "concept": "CashPaid",
+       "diff_pct": -73.35
+      }
+     ]
+    },
+    {
+     "ts": "2024-12-13",
+     "weekday": "Fri",
+     "dev_ppm": 5543,
+     "derived": "1.001400820307990204914961441",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.59",
+       "start": "2024-11-04",
+       "end": "2025-02-02",
+       "filed": "2025-03-12",
+       "concept": "CashPaid",
+       "diff_pct": 69.73
+      }
+     ]
+    },
+    {
+     "ts": "2024-12-23",
+     "weekday": "Mon",
+     "dev_ppm": 3741,
+     "derived": "0.8259738755807909414235938737",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.59",
+       "start": "2024-11-04",
+       "end": "2025-02-02",
+       "filed": "2025-03-12",
+       "concept": "CashPaid",
+       "diff_pct": 40.0
+      },
+      {
+       "val": "0.59",
+       "start": "2025-02-03",
+       "end": "2025-05-04",
+       "filed": "2025-06-11",
+       "concept": "CashPaid",
+       "diff_pct": 40.0
+      }
+     ]
+    },
+    {
+     "ts": "2025-02-05",
+     "weekday": "Wed",
+     "dev_ppm": 827,
+     "derived": "0.1838750246491791250114646751",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.59",
+       "start": "2024-11-04",
+       "end": "2025-02-02",
+       "filed": "2025-03-12",
+       "concept": "CashPaid",
+       "diff_pct": -68.83
+      },
+      {
+       "val": "0.59",
+       "start": "2025-02-03",
+       "end": "2025-05-04",
+       "filed": "2025-06-11",
+       "concept": "CashPaid",
+       "diff_pct": -68.83
+      }
+     ]
+    },
+    {
+     "ts": "2025-04-09",
+     "weekday": "Wed",
+     "dev_ppm": 3905,
+     "derived": "0.6092706551072289941985527662",
+     "status": "MATCHED",
+     "v_eff": "0.59",
+     "diff_pct": 3.27
+    },
+    {
+     "ts": "2025-06-20",
+     "weekday": "Fri",
+     "dev_ppm": 2319,
+     "derived": "0.5825582615675727724114622110",
+     "status": "MATCHED",
+     "v_eff": "0.59",
+     "diff_pct": -1.26
+    },
+    {
+     "ts": "2025-09-22",
+     "weekday": "Mon",
+     "dev_ppm": 1588,
+     "derived": "0.5478693083239800457728636821",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.65",
+       "start": "2025-11-03",
+       "end": "2026-02-01",
+       "filed": "2026-03-11",
+       "concept": "CashPaid",
+       "diff_pct": -15.71
+      }
+     ]
+    },
+    {
+     "ts": "2025-10-13",
+     "weekday": "Mon",
+     "dev_ppm": 726,
+     "derived": "0.2356467846543401984159203184",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.65",
+       "start": "2025-11-03",
+       "end": "2026-02-01",
+       "filed": "2026-03-11",
+       "concept": "CashPaid",
+       "diff_pct": -63.75
+      }
+     ]
+    },
+    {
+     "ts": "2025-11-24",
+     "weekday": "Mon",
+     "dev_ppm": 769,
+     "derived": "0.2617528171942265261400814968",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.65",
+       "start": "2025-11-03",
+       "end": "2026-02-01",
+       "filed": "2026-03-11",
+       "concept": "CashPaid",
+       "diff_pct": -59.73
+      }
+     ]
+    },
+    {
+     "ts": "2025-12-22",
+     "weekday": "Mon",
+     "dev_ppm": 1943,
+     "derived": "0.6612763939892143593872899204",
+     "status": "MATCHED",
+     "v_eff": "0.65",
+     "diff_pct": 1.73
+    },
+    {
+     "ts": "2026-03-23",
+     "weekday": "Mon",
+     "dev_ppm": 2263,
+     "derived": "0.7027840707871440749854008892",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.65",
+       "start": "2026-02-02",
+       "end": "2026-05-03",
+       "filed": "2026-06-09",
+       "concept": "CashPaid",
+       "diff_pct": 8.12
+      },
+      {
+       "val": "0.65",
+       "start": "2026-05-04",
+       "end": "2026-08-02",
+       "filed": "2026-09-10",
+       "concept": "CashPaid",
+       "diff_pct": 8.12
+      }
+     ]
+    },
+    {
+     "ts": "2026-06-22",
+     "weekday": "Mon",
+     "dev_ppm": 1507,
+     "derived": "0.6201003868600385054921559788",
+     "status": "MATCHED",
+     "v_eff": "0.65",
+     "diff_pct": -4.6
+    },
+    {
+     "ts": "2026-09-21",
+     "weekday": "Mon",
+     "dev_ppm": 1821,
+     "derived": "0.6511836060062752129090095122",
+     "status": "BAND_REJECTED",
+     "nearest_facts": []
+    }
+   ],
+   "chain_released_dates": [],
+   "chain_verdict": "HELD_ALL",
+   "db_dividend_rows": 0
+  },
+  "CRM": {
+   "cik": "0001108524",
+   "bars_n": 508,
+   "qfq_overlap_n": 508,
+   "candidates_n": 10,
+   "splits": [],
+   "facts_n": 36,
+   "sec_declared_timeline": [
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2024-08-29",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2024-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2025-03-05",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2025-09-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2025-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-05-01",
+     "end": "2024-07-31",
+     "val": "0.4",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-08-01",
+     "end": "2024-10-31",
+     "val": "0.4",
+     "filed": "2024-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-08-01",
+     "end": "2024-10-31",
+     "val": "0.4",
+     "filed": "2025-03-05",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-08-01",
+     "end": "2024-10-31",
+     "val": "0.4",
+     "filed": "2025-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-08-01",
+     "end": "2024-10-31",
+     "val": "0.4",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-11-01",
+     "end": "2025-01-31",
+     "val": "0.4",
+     "filed": "2025-03-05",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-11-01",
+     "end": "2025-01-31",
+     "val": "0.4",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2025-05-29",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2025-09-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2025-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2026-05-28",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-02-01",
+     "end": "2025-04-30",
+     "val": "0.416",
+     "filed": "2026-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-05-01",
+     "end": "2025-07-31",
+     "val": "0.416",
+     "filed": "2025-09-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-05-01",
+     "end": "2025-07-31",
+     "val": "0.416",
+     "filed": "2025-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-05-01",
+     "end": "2025-07-31",
+     "val": "0.416",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-05-01",
+     "end": "2025-07-31",
+     "val": "0.416",
+     "filed": "2026-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-08-01",
+     "end": "2025-10-31",
+     "val": "0.416",
+     "filed": "2025-12-04",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-08-01",
+     "end": "2025-10-31",
+     "val": "0.416",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-11-01",
+     "end": "2026-01-31",
+     "val": "0.416",
+     "filed": "2026-03-02",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-02-01",
+     "end": "2026-04-30",
+     "val": "0.44",
+     "filed": "2026-05-28",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-02-01",
+     "end": "2026-04-30",
+     "val": "0.44",
+     "filed": "2026-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-05-01",
+     "end": "2026-07-31",
+     "val": "0.44",
+     "filed": "2026-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    }
+   ],
+   "candidates": [
+    {
+     "ts": "2024-12-04",
+     "weekday": "Wed",
+     "dev_ppm": 1022,
+     "derived": "0.3386658614018608814133001784",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.4",
+       "start": "2024-08-01",
+       "end": "2024-10-31",
+       "filed": "2024-12-04",
+       "concept": "Declared",
+       "diff_pct": -15.33
+      },
+      {
+       "val": "0.4",
+       "start": "2024-11-01",
+       "end": "2025-01-31",
+       "filed": "2025-03-05",
+       "concept": "Declared",
+       "diff_pct": -15.33
+      }
+     ]
+    },
+    {
+     "ts": "2024-12-18",
+     "weekday": "Wed",
+     "dev_ppm": 801,
+     "derived": "0.2811314078584643236810332196",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.4",
+       "start": "2024-11-01",
+       "end": "2025-01-31",
+       "filed": "2025-03-05",
+       "concept": "Declared",
+       "diff_pct": -29.72
+      },
+      {
+       "val": "0.416",
+       "start": "2025-02-01",
+       "end": "2025-04-30",
+       "filed": "2025-05-29",
+       "concept": "Declared",
+       "diff_pct": -32.42
+      }
+     ]
+    },
+    {
+     "ts": "2025-04-10",
+     "weekday": "Thu",
+     "dev_ppm": 1201,
+     "derived": "0.3184214406856244379201283743",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.416",
+       "start": "2025-02-01",
+       "end": "2025-04-30",
+       "filed": "2025-05-29",
+       "concept": "Declared",
+       "diff_pct": -23.46
+      },
+      {
+       "val": "0.416",
+       "start": "2025-05-01",
+       "end": "2025-07-31",
+       "filed": "2025-09-04",
+       "concept": "Declared",
+       "diff_pct": -23.46
+      }
+     ]
+    },
+    {
+     "ts": "2025-04-24",
+     "weekday": "Thu",
+     "dev_ppm": 556,
+     "derived": "0.1393850451559258209796783366",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.416",
+       "start": "2025-02-01",
+       "end": "2025-04-30",
+       "filed": "2025-05-29",
+       "concept": "Declared",
+       "diff_pct": -66.49
+      },
+      {
+       "val": "0.416",
+       "start": "2025-05-01",
+       "end": "2025-07-31",
+       "filed": "2025-09-04",
+       "concept": "Declared",
+       "diff_pct": -66.49
+      }
+     ]
+    },
+    {
+     "ts": "2025-06-18",
+     "weekday": "Wed",
+     "dev_ppm": 1495,
+     "derived": "0.3928041856981143789711297800",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.416",
+       "start": "2025-05-01",
+       "end": "2025-07-31",
+       "filed": "2025-09-04",
+       "concept": "Declared",
+       "diff_pct": -5.58
+      },
+      {
+       "val": "0.416",
+       "start": "2025-08-01",
+       "end": "2025-10-31",
+       "filed": "2025-12-04",
+       "concept": "Declared",
+       "diff_pct": -5.58
+      }
+     ]
+    },
+    {
+     "ts": "2025-09-17",
+     "weekday": "Wed",
+     "dev_ppm": 1842,
+     "derived": "0.4407487106484021586226700617",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.416",
+       "start": "2025-08-01",
+       "end": "2025-10-31",
+       "filed": "2025-12-04",
+       "concept": "Declared",
+       "diff_pct": 5.95
+      },
+      {
+       "val": "0.416",
+       "start": "2025-11-01",
+       "end": "2026-01-31",
+       "filed": "2026-03-02",
+       "concept": "Declared",
+       "diff_pct": 5.95
+      }
+     ]
+    },
+    {
+     "ts": "2025-12-18",
+     "weekday": "Thu",
+     "dev_ppm": 1617,
+     "derived": "0.4173219195902655766510998175",
+     "status": "MATCHED",
+     "v_eff": "0.416",
+     "diff_pct": 0.32
+    },
+    {
+     "ts": "2026-04-09",
+     "weekday": "Thu",
+     "dev_ppm": 2351,
+     "derived": "0.4146715543708946572144569747",
+     "status": "BAND_REJECTED",
+     "nearest_facts": [
+      {
+       "val": "0.44",
+       "start": "2026-02-01",
+       "end": "2026-04-30",
+       "filed": "2026-05-28",
+       "concept": "Declared",
+       "diff_pct": -5.76
+      },
+      {
+       "val": "0.44",
+       "start": "2026-05-01",
+       "end": "2026-07-31",
+       "filed": "2026-08-27",
+       "concept": "Declared",
+       "diff_pct": -5.76
+      }
+     ]
+    },
+    {
+     "ts": "2026-06-11",
+     "weekday": "Thu",
+     "dev_ppm": 2518,
+     "derived": "0.4303997986373110732025027651",
+     "status": "MATCHED",
+     "v_eff": "0.44",
+     "diff_pct": -2.18
+    },
+    {
+     "ts": "2026-09-17",
+     "weekday": "Thu",
+     "dev_ppm": 1759,
+     "derived": "0.4407740903638544582167132952",
+     "status": "BAND_REJECTED",
+     "nearest_facts": []
+    }
+   ],
+   "chain_released_dates": [],
+   "chain_verdict": "HELD_ALL",
+   "db_dividend_rows": 0
+  },
+  "NVDA": {
+   "cik": "0001045810",
+   "bars_n": 508,
+   "qfq_overlap_n": 508,
+   "candidates_n": 2,
+   "splits": [],
+   "facts_n": 195,
+   "sec_declared_timeline": [
+    {
+     "start": "2024-01-29",
+     "end": "2024-07-28",
+     "val": "0.014",
+     "filed": "2024-08-28",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-04-29",
+     "end": "2024-07-28",
+     "val": "0.01",
+     "filed": "2024-08-28",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-01-29",
+     "end": "2024-07-28",
+     "val": "0.014",
+     "filed": "2025-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-04-29",
+     "end": "2024-07-28",
+     "val": "0.01",
+     "filed": "2025-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-01-29",
+     "end": "2024-10-27",
+     "val": "0.024",
+     "filed": "2024-11-20",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-07-29",
+     "end": "2024-10-27",
+     "val": "0.01",
+     "filed": "2024-11-20",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-01-29",
+     "end": "2024-10-27",
+     "val": "0.024",
+     "filed": "2025-11-19",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-07-29",
+     "end": "2024-10-27",
+     "val": "0.01",
+     "filed": "2025-11-19",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-01-29",
+     "end": "2025-01-26",
+     "val": "0.034",
+     "filed": "2025-02-26",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2024-01-29",
+     "end": "2025-01-26",
+     "val": "0.034",
+     "filed": "2026-02-25",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2025-04-27",
+     "val": "0.01",
+     "filed": "2025-05-28",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2025-04-27",
+     "val": "0.01",
+     "filed": "2026-05-20",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2025-07-27",
+     "val": "0.02",
+     "filed": "2025-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-04-28",
+     "end": "2025-07-27",
+     "val": "0.01",
+     "filed": "2025-08-27",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2025-07-27",
+     "val": "0.02",
+     "filed": "2026-08-26",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-04-28",
+     "end": "2025-07-27",
+     "val": "0.01",
+     "filed": "2026-08-26",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2025-10-26",
+     "val": "0.03",
+     "filed": "2025-11-19",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-07-28",
+     "end": "2025-10-26",
+     "val": "0.01",
+     "filed": "2025-11-19",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2025-01-27",
+     "end": "2026-01-25",
+     "val": "0.04",
+     "filed": "2026-02-25",
+     "form": "10-K",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-01-26",
+     "end": "2026-04-26",
+     "val": "0.01",
+     "filed": "2026-05-20",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-01-26",
+     "end": "2026-04-26",
+     "val": "0.01",
+     "filed": "2026-08-26",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-01-26",
+     "end": "2026-07-26",
+     "val": "0.26",
+     "filed": "2026-08-26",
+     "form": "10-Q",
+     "concept": "Declared"
+    },
+    {
+     "start": "2026-04-27",
+     "end": "2026-07-26",
+     "val": "0.25",
+     "filed": "2026-08-26",
+     "form": "10-Q",
+     "concept": "Declared"
+    }
+   ],
+   "candidates": [
+    {
+     "ts": "2026-06-04",
+     "weekday": "Thu",
+     "dev_ppm": 1188,
+     "derived": "0.2550642739520582617301671528",
+     "status": "MATCHED",
+     "v_eff": "0.25",
+     "diff_pct": 2.03
+    },
+    {
+     "ts": "2026-09-10",
+     "weekday": "Thu",
+     "dev_ppm": 1119,
+     "derived": "0.2502797421895980664219855743",
+     "status": "BAND_REJECTED",
+     "nearest_facts": []
+    }
+   ],
+   "chain_released_dates": [],
+   "chain_verdict": "HELD_ALL",
+   "db_dividend_rows": 0
+  }
+ },
+ "hon_8k": {
+  "cik": "0000773840",
+  "db_rows": [
+   {
+    "ts": "2024-11-15",
+    "per_share_cash": "1.130000"
+   },
+   {
+    "ts": "2025-05-16",
+    "per_share_cash": "1.130000"
+   },
+   {
+    "ts": "2025-08-15",
+    "per_share_cash": "1.130000"
+   },
+   {
+    "ts": "2025-11-14",
+    "per_share_cash": "1.190000"
+   },
+   {
+    "ts": "2026-02-27",
+    "per_share_cash": "1.190000"
+   },
+   {
+    "ts": "2026-05-15",
+    "per_share_cash": "1.190000"
+   },
+   {
+    "ts": "2026-08-14",
+    "per_share_cash": "0.700000"
+   }
+  ],
+  "cash_paid_timeline": [
+   {
+    "start": "2024-01-01",
+    "end": "2024-06-30",
+    "val": "2.16",
+    "filed": "2024-07-25",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-04-01",
+    "end": "2024-06-30",
+    "val": "1.08",
+    "filed": "2024-07-25",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-01-01",
+    "end": "2024-06-30",
+    "val": "2.16",
+    "filed": "2025-07-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-04-01",
+    "end": "2024-06-30",
+    "val": "1.08",
+    "filed": "2025-07-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-04-01",
+    "end": "2024-06-30",
+    "val": "1.08",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-01-01",
+    "end": "2024-09-30",
+    "val": "3.24",
+    "filed": "2024-10-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-07-01",
+    "end": "2024-09-30",
+    "val": "1.08",
+    "filed": "2024-10-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-01-01",
+    "end": "2024-09-30",
+    "val": "3.24",
+    "filed": "2025-10-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-07-01",
+    "end": "2024-09-30",
+    "val": "1.08",
+    "filed": "2025-10-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-07-01",
+    "end": "2024-09-30",
+    "val": "1.08",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-01-01",
+    "end": "2024-12-31",
+    "val": "4.37",
+    "filed": "2025-02-14",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-01-01",
+    "end": "2024-12-31",
+    "val": "4.37",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2024-10-01",
+    "end": "2024-12-31",
+    "val": "1.13",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "val": "1.13",
+    "filed": "2025-04-29",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "val": "1.13",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-03-31",
+    "val": "1.13",
+    "filed": "2026-04-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-06-30",
+    "val": "2.26",
+    "filed": "2025-07-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "val": "1.13",
+    "filed": "2025-07-24",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "val": "1.13",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-06-30",
+    "val": "4.52",
+    "filed": "2026-07-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-04-01",
+    "end": "2025-06-30",
+    "val": "2.26",
+    "filed": "2026-07-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-09-30",
+    "val": "3.39",
+    "filed": "2025-10-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "val": "1.13",
+    "filed": "2025-10-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "val": "1.13",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-09-30",
+    "val": "6.78",
+    "filed": "2026-10-22",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-07-01",
+    "end": "2025-09-30",
+    "val": "2.26",
+    "filed": "2026-10-22",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-01-01",
+    "end": "2025-12-31",
+    "val": "4.58",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2025-10-01",
+    "end": "2025-12-31",
+    "val": "1.19",
+    "filed": "2026-02-17",
+    "form": "10-K",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2026-01-01",
+    "end": "2026-03-31",
+    "val": "1.19",
+    "filed": "2026-04-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2026-01-01",
+    "end": "2026-06-30",
+    "val": "4.76",
+    "filed": "2026-07-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2026-04-01",
+    "end": "2026-06-30",
+    "val": "2.38",
+    "filed": "2026-07-23",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2026-01-01",
+    "end": "2026-09-30",
+    "val": "5.46",
+    "filed": "2026-10-22",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   },
+   {
+    "start": "2026-07-01",
+    "end": "2026-09-30",
+    "val": "0.7",
+    "filed": "2026-10-22",
+    "form": "10-Q",
+    "concept": "CashPaid"
+   }
+  ],
+  "declared_timeline": [],
+  "filings_8k": [
+   {
+    "accession": "0000773840-25-000091",
+    "filed": "2025-10-01",
+    "report_date": "2025-09-29",
+    "primary_doc": "hon-20250929.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ch discussions contain forward-looking statements within the meaning of Section 21E of the Securities Exchange Act of 1934, as amended (the Exchange Act), including statements related to the proposed spin-off of the Company's Advanced Materials business into Solstice Advanced Materials, a standalone, publicly traded company, the proposed separation of Automation and Aerospace Technologies, and the evaluat",
+     "Exchange Act), including statements related to the proposed spin-off of the Company's Advanced Materials business into Solstice Advanced Materials, a standalone, publicly traded company, the proposed separation of Automation and Aerospace Technologies, and the evaluation of strategic alternatives for the Productivity Solutions and Services and Warehouse and Workflow Solutions businesses. Forward-looking sta",
+     "ements related to the proposed spin-off of the Company's Advanced Materials business into Solstice Advanced Materials, a standalone, publicly traded company, the proposed separation of Automation and Aerospace Technologies, and the evaluation of strategic alternatives for the Productivity Solutions and Services and Warehouse and Workflow Solutions businesses. Forward-looking statements are those that addre"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-25-000090",
+    "filed": "2025-10-01",
+    "report_date": "2025-09-26",
+    "primary_doc": "hon-20250926.htm",
+    "dividend_contexts": [
+     "d effective by the SEC on September 30, 2025. A copy of the press release, which includes the matters set forth in Item 7.01 of this Current Report on Form 8-K and announces information regarding “ex-dividend” trading of shares of the Company’s common stock and “when‑issued” trading of shares of Solstice’s common stock, is furnished herewith as Exhibit 99.1. The information contained in Item 7.01 of this",
+     "but not including) the date of purchase. The Indenture, among other things, limits Solstice’s ability and the ability of its restricted subsidiaries to incur or guarantee additional indebtedness; pay dividends or distributions on, or redeem or repurchase, capital stock and make other restricted payments; make investments; consummate certain asset sales; engage in certain transactions with affiliates; gran"
+    ],
+    "spin_contexts": [
+     "ed pursuant to Section 13(a) of the Exchange Act. ☐ Item 7.01 Regulation FD Disclosure On October 1, 2025, Honeywell International Inc. (the “ Company ”) announced, in connection with the anticipated spin-off (the “ Spin-Off ”) of the Company’s Advanced Materials business into an independent, publicly traded company named “Solstice Advanced Materials Inc.” (“ Solstice ”), that its board of directors has a",
+     "ection 13(a) of the Exchange Act. ☐ Item 7.01 Regulation FD Disclosure On October 1, 2025, Honeywell International Inc. (the “ Company ”) announced, in connection with the anticipated spin-off (the “ Spin-Off ”) of the Company’s Advanced Materials business into an independent, publicly traded company named “Solstice Advanced Materials Inc.” (“ Solstice ”), that its board of directors has approved a record",
+     "oned upon the satisfaction or waiver of certain conditions, including, among other things, the Board of Directors of the Company having formally declared the Distribution, as set forth in the form of Separation and Distribution Agreement filed with the U.S. Securities and Exchange Commission (the “ SEC ”) as part of the registration statement on Form 10, which was also declared effective by the SEC on Septe"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "nced Materials Inc.” (“ Solstice ”), that its board of directors has approved a record date of October 17, 2025 (the “ Record Date ”) for the pro rata distribution (the “ Distribution ”",
+     "at its board of directors has approved a record date of October 17, 2025 (the “ Record Date ”) for the pro rata distribution (the “ Distribution ”) of all of the issued and outstanding shares of Solstice to the h",
+     "stice to the holders of Company common stock as of the close of business on the Record Date (the “ Eligible Holders ”). The Distribution is expected to be effective as of 12:01 a.m. (New York City t"
+    ]
+   },
+   {
+    "accession": "0000773840-25-000096",
+    "filed": "2025-10-16",
+    "report_date": "2025-10-15",
+    "primary_doc": "hon-20251015.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ements of Certain Officers On October 15, 2025, Ms. Rose Lee notified the Board of Directors (the “ Board ”) of Honeywell International Inc. (the “ Company ”) that, in connection with the anticipated spin-off of the Company’s Advanced Materials business into an independent, publicly traded company (the “ Spin‑Off ”), she will be resigning from the Board, effective as of immediately prior to and conditione",
+     "rials business into an independent, publicly traded company (the “ Spin‑Off ”), she will be resigning from the Board, effective as of immediately prior to and conditioned upon the consummation of the Spin-Off. Ms. Lee’s decision to resign from the Board follows the earlier announcement that she will serve on the Board of Directors of Solstice Advanced Materials Inc. (“ Solstice ”), currently a wholly owne",
+     "lstice ”), currently a wholly owned subsidiary of the Company, and is not the result of any disagreement relating to the Company’s operations, policies, or practices. Prior to the consummation of the Spin-Off, Ms. Lee will continue to serve on the Board. The Company thanks Ms. Lee for her service and for her significant contributions to the Company throughout her tenure. Item 7.01 Regulation FD Disclosure"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "of Company common stock as of the close of business on October 17, 2025 (the “ Record Date ”). The Distribution will be effective as of 12:01 a.m. (New York City time) on Oc"
+    ]
+   },
+   {
+    "accession": "0000773840-25-000099",
+    "filed": "2025-10-22",
+    "report_date": "2025-10-22",
+    "primary_doc": "hon-20251022.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ons business, Sensing and Safety Technologies, Warehouse and Workflow Solutions, and Productivity Solutions and Services. Following the realignment, the Company’s reportable business segments will be Aerospace Technologies, Building Automation, Process Automation and Technology, and Industrial Automation. Other operations will continue to be presented in Corporate and All Other, which is not a reportable b",
+     "ion, Process Automation and Technology, and Industrial Automation. Other operations will continue to be presented in Corporate and All Other, which is not a reportable business segment. Following the spin-off of the Aerospace Technologies business, Honeywell’s businesses will continue to be led by Billal Hammoud as president and CEO of Building Automation; Peter Lau as president and CEO of Industrial Auto",
+     "omation and Technology, and Industrial Automation. Other operations will continue to be presented in Corporate and All Other, which is not a reportable business segment. Following the spin-off of the Aerospace Technologies business, Honeywell’s businesses will continue to be led by Billal Hammoud as president and CEO of Building Automation; Peter Lau as president and CEO of Industrial Automation; Jim Masso"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-25-000104",
+    "filed": "2025-10-23",
+    "report_date": "2025-10-23",
+    "primary_doc": "hon-20251023.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-25-000109",
+    "filed": "2025-10-30",
+    "report_date": "2025-10-30",
+    "primary_doc": "hon-20251030.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "l Inc. (“ Honeywell ”) announced, among other things, the consummation of the previously announced plan to spin off its Advanced Materials business into an independent, publicly traded company (the “ Spin-Off ”). Immediately prior to the consummation of the Spin-Off, Solstice Advanced Materials Inc. (“ Solstice Advanced Materials ”) was a wholly owned subsidiary of Honeywell. Effective as of 12:01 a.m. Ne",
+     "consummation of the previously announced plan to spin off its Advanced Materials business into an independent, publicly traded company (the “ Spin-Off ”). Immediately prior to the consummation of the Spin-Off, Solstice Advanced Materials Inc. (“ Solstice Advanced Materials ”) was a wholly owned subsidiary of Honeywell. Effective as of 12:01 a.m. New York City time on October 30, 2025 (the “ Distribution D",
+     "c. (“ Solstice Advanced Materials ”) was a wholly owned subsidiary of Honeywell. Effective as of 12:01 a.m. New York City time on October 30, 2025 (the “ Distribution Date ”), Honeywell completed the Spin-Off through a pro rata distribution of all of the issued and outstanding shares of common stock of Solstice Advanced Materials, par value $0.01 per share (the “ Solstice Common Stock ”), held immediately"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-25-000117",
+    "filed": "2025-11-03",
+    "report_date": "2025-11-03",
+    "primary_doc": "hon-20251103.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ry Arrangements of Certain Officers On November 3, 2025, Honeywell International Inc. (the “ Company ”) announced that Mr. James E. Currier, 59, President and Chief Executive Officer of the Company’s Aerospace Technologies segment, has been selected to become the President and Chief Executive Officer of the independent, publicly traded company to be established following the planned spin-off of the Company",
+     "the Company’s Aerospace Technologies segment, has been selected to become the President and Chief Executive Officer of the independent, publicly traded company to be established following the planned spin-off of the Company’s global aerospace business (“ Honeywell Aerospace ”). The Company also announced that Mr. Craig Arnold, 65, Retired Chairman and CEO of Eaton Corporation, has been selected to serve a",
+     "ies segment, has been selected to become the President and Chief Executive Officer of the independent, publicly traded company to be established following the planned spin-off of the Company’s global aerospace business (“ Honeywell Aerospace ”). The Company also announced that Mr. Craig Arnold, 65, Retired Chairman and CEO of Eaton Corporation, has been selected to serve as non-executive Chairman of the Bo"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000006",
+    "filed": "2026-01-29",
+    "report_date": "2026-01-29",
+    "primary_doc": "hon-20260129.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "usiness, Sensing and Safety Technologies, Warehouse and Workflow Solutions, and Productivity Solutions and Services. Following the realignment, the Company’s four reportable business segments will be Aerospace Technologies, Building Automation, Process Automation and Technology, and Industrial Automation. Other operations will continue to be presented in Corporate and All Other, which is separately reporte"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000015",
+    "filed": "2026-02-17",
+    "report_date": "2026-02-17",
+    "primary_doc": "hon-20260217.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000017",
+    "filed": "2026-03-03",
+    "report_date": "2026-03-03",
+    "primary_doc": "hon-20260303.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "e Act. ☐ Item 7.01 Regulation FD Disclosure On March 3, 2026, Honeywell International Inc. (the “ Company ”) announced the filing of a registration statement on Form 10 (the “ Form 10 ”) by Honeywell Aerospace Inc., a Delaware corporation and wholly owned subsidiary of the Company (“ Honeywell Aerospace ”), with the U.S. Securities and Exchange Commission (the “ SEC ”) in connection with the anticipated sp",
+     "“ Company ”) announced the filing of a registration statement on Form 10 (the “ Form 10 ”) by Honeywell Aerospace Inc., a Delaware corporation and wholly owned subsidiary of the Company (“ Honeywell Aerospace ”), with the U.S. Securities and Exchange Commission (the “ SEC ”) in connection with the anticipated spin-off of the Company’s Aerospace business into an independent, publicly traded company (the “",
+     "ce Inc., a Delaware corporation and wholly owned subsidiary of the Company (“ Honeywell Aerospace ”), with the U.S. Securities and Exchange Commission (the “ SEC ”) in connection with the anticipated spin-off of the Company’s Aerospace business into an independent, publicly traded company (the “ Spin-Off ”). A copy of the press release is furnished herewith as Exhibit 99.1. The information contained in It"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0001193125-26-095179",
+    "filed": "2026-03-06",
+    "report_date": "2026-03-06",
+    "primary_doc": "d71810d8k.htm",
+    "dividend_contexts": [
+     "s than zero). The obligations under the 2026 Term Loan Credit Agreement are senior unsecured obligations of Honeywell. The 2026 Term Loan Credit Agreement does not restrict Honeywell’s ability to pay dividends, nor does it contain financial covenants. The 2026 Term Loan Credit Agreement contains customary representations and warranties, affirmative and negative covenants and events of default for investme",
+     "to such public debt rating. The obligations under the 364-Day Credit Agreement are senior unsecured obligations of Honeywell. The 364-Day Credit Agreement does not restrict Honeywell’s ability to pay dividends, nor does it contain financial covenants. The 364-Day Credit Agreement contains customary representations and warranties, affirmative and negative covenants and events of default for investment grad",
+     "uch public debt rating. The obligations under the Five-Year Credit Agreement are senior unsecured obligations of Honeywell. The Five-Year Credit Agreement does not restrict Honeywell’s ability to pay dividends, nor does it contain financial covenants. The Five-Year Credit Agreement contains customary representations and warranties, affirmative and negative covenants and events of default for investment gr",
+     "e drawn, at a rate per annum equal to the applicable percentage determined by reference to such public debt rating. The Aerospace 364-Day Credit Agreement does not restrict Aerospace’s ability to pay dividends, nor does it contain financial covenants. The Aerospace 364-Day Credit Agreement contains customary representations and warranties, affirmative and negative covenants and events of default for inves"
+    ],
+    "spin_contexts": [
+     "nnounced the matters discussed below, which generally relate to efforts to optimize Honeywell’s capital and financing structure in anticipation of the consummation of the previously announced plan to spin-off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), from Honeywell and to certain other financing matters related to the Spin-Off. Item 1.01 Entry into a Material Definit",
+     "tters discussed below, which generally relate to efforts to optimize Honeywell’s capital and financing structure in anticipation of the consummation of the previously announced plan to spin-off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), from Honeywell and to certain other financing matters related to the Spin-Off. Item 1.01 Entry into a Material Definitive Agreement O",
+     ", which generally relate to efforts to optimize Honeywell’s capital and financing structure in anticipation of the consummation of the previously announced plan to spin-off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), from Honeywell and to certain other financing matters related to the Spin-Off. Item 1.01 Entry into a Material Definitive Agreement On March 6, 2026, Honey"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0001193125-26-108366",
+    "filed": "2026-03-16",
+    "report_date": "2026-03-10",
+    "primary_doc": "d107386d8k.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "2, 2024, with the banks, financial institutions and other institutional lenders party thereto, and Bank of America, N.A. (“Bank of America”), as administrative agent. Item 8.01 Other Events Honeywell Aerospace Notes Offering In connection with Honeywell’s previously announced plan to spin off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), Aerospace issued $16,000,000,000 a",
+     "ank of America, N.A. (“Bank of America”), as administrative agent. Item 8.01 Other Events Honeywell Aerospace Notes Offering In connection with Honeywell’s previously announced plan to spin off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), Aerospace issued $16,000,000,000 aggregate principal amount of senior notes in a private offering, consisting of $1,250,000,000 aggre",
+     "(“Bank of America”), as administrative agent. Item 8.01 Other Events Honeywell Aerospace Notes Offering In connection with Honeywell’s previously announced plan to spin off (the “Spin-Off”) Honeywell Aerospace Inc., a Delaware corporation (“Aerospace”), Aerospace issued $16,000,000,000 aggregate principal amount of senior notes in a private offering, consisting of $1,250,000,000 aggregate principal amount"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "the fixed rate notes on March 16 and September 16 of each year, with the first payment on September 16, 2026. Aerospace will pay interest on the 2029 floating rate notes on March 16,",
+     "on March 16, June 16, September 16 and December 16 of each year, with the first payment on June 16, 2026. The issuance of the notes and the guarantees was not registered under th"
+    ]
+   },
+   {
+    "accession": "0001193125-26-118101",
+    "filed": "2026-03-23",
+    "report_date": "2026-03-20",
+    "primary_doc": "d118295d8k.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ued a press release announcing the pricing of the Tender Offers (the “Pricing Press Release”). A copy of that press release is attached as Exhibit 99.2 and incorporated by reference herein. Honeywell Aerospace Notes Upon the settlement of the debt securities validly tendered and accepted for purchase in the tender offers, currently expected to occur on March 24, 2026 (as further described in the Pricing Pr",
+     "300% senior notes due 2031, $1,750,000,000 aggregate principal amount of 4.600% senior notes due 2033 and $3,250,000,000 aggregate principal amount of 4.950% senior notes due 2036 issued by Honeywell Aerospace Inc. (“Aerospace”) on March 16, 2026 will cease to apply. Item 9.01 Financial Statements and Exhibits (d) Exhibits The following exhibits are filed as part of this report: Exhibit# Description 99.1 P",
+     "due 2031, $1,750,000,000 aggregate principal amount of 4.600% senior notes due 2033 and $3,250,000,000 aggregate principal amount of 4.950% senior notes due 2036 issued by Honeywell Aerospace Inc. (“Aerospace”) on March 16, 2026 will cease to apply. Item 9.01 Financial Statements and Exhibits (d) Exhibits The following exhibits are filed as part of this report: Exhibit# Description 99.1 Press release of H"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000058",
+    "filed": "2026-04-23",
+    "report_date": "2026-04-23",
+    "primary_doc": "hon-20260423_d2.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "lutions business, Sensing and Safety Technologies, Warehouse and Workflow Solutions, and Productivity Solutions and Services. Following the realignment, the Company’s reportable business segments are Aerospace Technologies, Building Automation, Process Automation and Technology, and Industrial Automation. Other operations will continue to be presented in Corporate and All Other, which is separately reporte"
+    ],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000055",
+    "filed": "2026-04-23",
+    "report_date": "2026-04-23",
+    "primary_doc": "hon-20260423.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0001193125-26-242011",
+    "filed": "2026-05-27",
+    "report_date": "2026-05-22",
+    "primary_doc": "d35048d8k.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000068",
+    "filed": "2026-06-02",
+    "report_date": "2026-06-01",
+    "primary_doc": "hon-20260601.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000072",
+    "filed": "2026-06-05",
+    "report_date": "2026-06-05",
+    "primary_doc": "hon-20260605.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "incorporated by reference into any filing made under the Securities Act of 1933, as amended, or the Exchange Act, except as otherwise expressly stated in such filing. Item 8.01 Other Events Honeywell Aerospace Spin-Off On June 5, 2026, the Company announced, in connection with the anticipated spin-off (the “ Spin-Off ”) of the Company’s Aerospace Technologies business into an independent, publicly traded c",
+     "ed by reference into any filing made under the Securities Act of 1933, as amended, or the Exchange Act, except as otherwise expressly stated in such filing. Item 8.01 Other Events Honeywell Aerospace Spin-Off On June 5, 2026, the Company announced, in connection with the anticipated spin-off (the “ Spin-Off ”) of the Company’s Aerospace Technologies business into an independent, publicly traded company na",
+     "r the Exchange Act, except as otherwise expressly stated in such filing. Item 8.01 Other Events Honeywell Aerospace Spin-Off On June 5, 2026, the Company announced, in connection with the anticipated spin-off (the “ Spin-Off ”) of the Company’s Aerospace Technologies business into an independent, publicly traded company named “Honeywell Aerospace Inc.” (“ Honeywell Aerospace ”), that the Board has approve"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "other things, that its board of directors (the “ Board ”) has (i) approved the Record Date and (ii) determined to proceed with the Reverse Stock Split and Authorized Share Reduction (each as defined below). A co",
+     "eywell Aerospace Inc.” (“ Honeywell Aerospace ”), that the Board has approved a record date of June 15, 2026 (the “ Record Date ”) for the pro rata distribution (the “ Distribution ”",
+     "Aerospace ”), that the Board has approved a record date of June 15, 2026 (the “ Record Date ”) for the pro rata distribution (the “ Distribution ”) of all of the issued and outstanding shares of Honeywell Aerospa",
+     "space to the holders of Company common stock as of the close of business on the Record Date (the “ Eligible Holders ”). The Distribution is expected to be effective as of 12:01 a.m., New York City t"
+    ]
+   },
+   {
+    "accession": "0000773840-26-000080",
+    "filed": "2026-06-15",
+    "report_date": "2026-06-15",
+    "primary_doc": "hon-20260615.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "rnold, William Ayer and D. Scott Davis and Ms. Deborah Flint notified the Board of Directors (the “ Board ”) of Honeywell International Inc. (the “ Company ”) that, in connection with the anticipated spin-off of the Company’s Aerospace Technologies business into an independent, publicly traded company (the “ Spin‑Off ”), he/she will be resigning from the Board, effective as of immediately prior to and con",
+     "Scott Davis and Ms. Deborah Flint notified the Board of Directors (the “ Board ”) of Honeywell International Inc. (the “ Company ”) that, in connection with the anticipated spin-off of the Company’s Aerospace Technologies business into an independent, publicly traded company (the “ Spin‑Off ”), he/she will be resigning from the Board, effective as of immediately prior to and conditioned upon the consummat",
+     "es business into an independent, publicly traded company (the “ Spin‑Off ”), he/she will be resigning from the Board, effective as of immediately prior to and conditioned upon the consummation of the Spin-Off. Each of Messrs. Arnold’s, Ayer’s and Davis’s and Ms. Flint’s decision to resign from the Board follows the earlier announcement that he/she is expected to join the Board of Directors of Honeywell Ae"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "ers of Company common stock as of the close of business on June 15, 2026 (the “ Record Date ”). The Distribution will be effective as of 12:01 a.m. (New York City time) on Ju"
+    ]
+   },
+   {
+    "accession": "0000773840-26-000084",
+    "filed": "2026-06-29",
+    "report_date": "2026-06-25",
+    "primary_doc": "hon-20260625.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [
+     "ection 13(a) of the Exchange Act. ☐ Item 1.01 Entry Into a Material Definitive Agreement. In connection with Honeywell International Inc.’s (the “ Company ”) previously announced plan to spin off its Aerospace Technologies business into an independent, publicly traded company (the “ Spin-Off ”), the Company entered into certain agreements, more fully described below, that set forth certain terms and condit",
+     "ment. In connection with Honeywell International Inc.’s (the “ Company ”) previously announced plan to spin off its Aerospace Technologies business into an independent, publicly traded company (the “ Spin-Off ”), the Company entered into certain agreements, more fully described below, that set forth certain terms and conditions of the Spin-Off and provide a framework for the Company’s relationship with Ho",
+     "s business into an independent, publicly traded company (the “ Spin-Off ”), the Company entered into certain agreements, more fully described below, that set forth certain terms and conditions of the Spin-Off and provide a framework for the Company’s relationship with Honeywell Aerospace Inc. (“ Honeywell Aerospace ”) following the Spin-Off, including the allocation between the Company and Honeywell Aeros"
+    ],
+    "amounts_found": [],
+    "date_contexts": [
+     "Company shareowners as of the close of business on June 15, 2026, which is the record date for the Distribution. Honeywell Aerospace is now an independent public company, and Aerospace Common"
+    ]
+   },
+   {
+    "accession": "0000773840-26-000120",
+    "filed": "2026-07-23",
+    "report_date": "2026-07-23",
+    "primary_doc": "hon-20260723.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   },
+   {
+    "accession": "0000773840-26-000130",
+    "filed": "2026-08-19",
+    "report_date": "2026-08-19",
+    "primary_doc": "hon-20260819.htm",
+    "dividend_contexts": [],
+    "spin_contexts": [],
+    "amounts_found": [],
+    "date_contexts": []
+   }
+  ],
+  "extra_ex99_fetches": 2
+ },
+ "sec_requests_total": 33,
+ "elapsed_s": 61.4,
+ "verdicts": {
+  "hon_mid2026": {
+   "question": "B103 三孤立异常聚簇（qfq 断层 D138 双拦正确 + 申报基准 ×2 + 季分红 1.19→0.70 -41% 断崖）——8-K 查证",
+   "findings": {
+    "cash_paid_070": "SEC 10-Q filed 2026-10-22 CashPaid 0.70 [2026-07-01..2026-09-30]——Q3 2026 季度实付 0.70 官方实证（库内 2026-08-14 行 0.70 精确一致）",
+    "quarterly_series": "CashPaid 季度序列 1.13×4（Q4'24-Q3'25）→ 1.19×3（Q4'25-Q2'26）→ 0.70（Q3'26）——raise 2025-Q4 + drop 2026-Q3 双变点均 SEC 实证",
+    "spin_chain": "8-K 链：Solstice spin 消费 2025-10-30（0000773840-25-000109）+ Aerospace Form 10 申报 2026-03-03（0000773840-26-000017）+ Aerospace notes 发行 2026-03-16/23（0001193125-26-108366/118101）+ spin 协议 2026-06-29（0000773840-26-000084）——HON 三拆进行时（Solstice 已消费 + Aerospace spin H2 2026 落地窗口 + Automation 后续），0.70 与 Aerospace spin 后 RemainCo 分红再平衡时序吻合",
+    "declared_concept": "Declared concept 404（面不存在）——CashPaid 为 HON 唯一权威面（B103 定位维持）",
+    "dividend_8k_face": "8-K primary doc 22 件（2025-10..11 + 2026-01..09 窗口）零分红正文——HON 分红申报 = press release 惯例 ⛔ 8-K Item 面——XBRL CashPaid 为权威证据（8-K 查证面负向确认 + spin 链正向确认）"
+   },
+   "verdict": "REAL_CORPORATE_ACTION：1.19→0.70 = Aerospace spin-off 分红再平衡（-41% 非数据错误）——B103 OPEN 闭环，库内 HON 7 行全保留零变更"
+  },
+  "holds": {
+   "AVGO": {
+    "real_dividend_face": "季度现金分红实证（CashPaid 0.59 → 0.65 raise @ex 2025-12-22；FY2025 累计 2.36 = 0.59×4）",
+    "candidates_13": "matched 4：06-20/12-22/06-22 真日 + 04-09 假阳；band_rejected 9 含 2 真日（2025-09-22：SEC 季度 fact 缺口（[2025-08-04..2025-11-02] 0.59 未 XBRL 单季标注——10-K 仅累计 2.36）+ derived 0.5479 双失败；2026-03-23：fact 0.65 在窗但 derived 0.7028 +8.12% qfq 噪声单失败）；1 pending（2026-09-21 derived 0.6512 精确但 Q3'26 10-Q ~12 月未申报）",
+    "false_positive_2025_04_09": "关税暂停日巨阳（raw +18.663%——B105 注记）derived 0.609 恰入 0.59 ±5% 带（+3.27%）——D141 链闸正确排除（04-09→06-20 = 72d < 84 无链）——行级放行无链保护将误录假分红实证（D141 配反钉）",
+    "date_drift": "AVGO 周五 ex-date 检出面系统性 +1-3d 漂移（Fri → Mon：09-19→09-22/12-19→12-22/03-20→03-23/06-19→06-22）——sina qfq 复权日历粒度噪声",
+    "verdict": "HOLD_CORRECT_AND_NECESSARY：qfq 日期漂移 + derived 值噪声（-15.7%/+8.1%）+ SEC 单季 fact 缺口三重不可靠面 + 假阳在带内——D141 hold 维持；release 需更优 ex-date 源（⛔ 现面放行）"
+   },
+   "CRM": {
+    "real_dividend_face": "季度 Declared facts 实证（0.416 → 0.44 raise @2026 Q1 窗）",
+    "candidates_10": "matched 2（2025-12-18 @0.416 / 2026-06-11 @0.44）；band_rejected 8 含 3 真日边缘出带（2025-06-18 derived -5.58% / 2025-09-17 +5.95% / 2026-04-09 -5.76%——±5% 带边缘 qfq 噪声）；1 pending（2026-09-17 derived 0.4408 精确但 Q3'26 facts 未申报）",
+    "verdict": "HOLD_CORRECT：derived 边缘噪声（-5.6%~-6.0% 恰出带）+ 链断（12-18→06-11 = 175d > 98）——D141 hold 维持；0.44 系列三真日（06-11/09-17 + 边缘 04-09）注记 12 月重跑候选"
+   },
+   "NVDA": {
+    "real_dividend_face": "SEC Declared 0.25 raise 实证（[2026-04-27..2026-07-26] filed 2026-08-26 10-Q——0.01 → 0.25 季度 25 倍 raise 2026-Q2 起）",
+    "candidates_2": "matched 1（2026-06-04 @0.25 +2.03%）；pending 1（2026-09-10 derived 0.2503 精确——Q2 FY2027 10-Q ~2026-11 底申报后可对拍）",
+    "chain_boundary": "2026-06-04 → 2026-09-10 = 98d = CHAIN_MAX_DAYS 精确边界——facts 申报后重跑即成链（双行释放候选）",
+    "verdict": "HOLD_CORRECT_BUT_RELEASE_CANDIDATE：单日无链 hold 正确；98d 边界链候选（2026-12 重跑释放）"
+   }
+  },
+  "rerun_note": "PENDING_FACTS 三案（AVGO 2026-09-21 / CRM 2026-09-17 / NVDA 2026-09-10——Q3'26 10-Q ~2026-12 申报后可对拍）+ NVDA 98d 链边界 + AVGO fact 缺口面——2026-12 us_dividends 重跑释放候选刀（D142 注记）",
+  "k013_note": "东财 hist 单发 920478 Push2RateLimitError elapsed 1.1s——K013 第十六次实证（单发即挡同 B103 形态——B105 三连触发后延长惩罚态）——A 候选（12 案续）封账；触发即止 ⛔ 重复调用；续批开头探测先例维持 B085/B094/B105/B106"
+ }
+}
