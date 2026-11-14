@@ -184,6 +184,32 @@ def _accrue_short_fees(st, as_of: str):
     return st
 
 
+def _maybe_liquidate_shorts(live_store, st, as_of: str):
+    """D158：维保比例不足自动强平空头（advance 唯一 checkpoint——计提/撮合后
+    存账前调用；trade 端点 ⛔ 检查——请求驱动 advance 语义 I4）。ratio =
+    (cash + Σ 多头 mv)/(Σ 空头 qty × 价) < 1.30 触发全平（恰等不触发——
+    loan.check_margin_call 边界对称）；价 = LIVE 最近 bar close（≤ as_of——
+    停牌缺口取最近收盘；无行情兜底 = 多仓 cost_basis / 空头 avg_entry——
+    nav 同款估口径）；零空头 / live_store 未注入 ⇒ no-op。
+    kernel.shorts.liquidate_shorts 单源（费用 COVER 买边——现金透支如实）。"""
+    from decimal import Decimal as _D
+    from kernel.shorts import liquidate_shorts
+    if live_store is None or not st.shorts:
+        return st, ()
+    cache: dict = {}
+    def _pf(sym):
+        if sym not in cache:
+            rows = live_store.read_bars("LIVE", sym, "1900-01-01", as_of)
+            if rows:
+                cache[sym] = _D(str(rows[-1]["close"]))
+            else:
+                p = st.pos(sym)
+                cache[sym] = p.cost_basis if p.qty > 0 \
+                    else st.short(sym).avg_entry_price
+        return cache[sym]
+    return liquidate_shorts(st, _pf, _profile_for)
+
+
 def _shorts_view(st) -> list:
     """D154：融券空头 JSON 视图（trade 四动作/advance/account 响应共用——
     ⛔ 多处漂移；_pending_view 同族）；金额 money 两位规范（str(ZERO)="0"
@@ -812,6 +838,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "reason": rj.reason.value,
                                         "attempted_qty": rj.attempted_qty}
                                        for rj in res.rejects)
+                # D158：自动强平空头（advance 唯一 checkpoint——计提/撮合后
+                # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
+                st, liquidations = _maybe_liquidate_shorts(
+                    live_store, st, adv_day.isoformat())
                 _save_account(con, sid, st)
                 con.commit()
                 con.close()
@@ -820,6 +850,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "trade_date": str(body["trade_date"]),
                     "fills": fills_all, "rejects": rejects_all,
                     "actions_applied": actions_applied,      # D147 可见性
+                    "liquidations": [{"symbol_id": e.symbol_id, "qty": e.qty,
+                                      "price": str(e.price),
+                                      "costs_total": str(e.costs_total)}
+                                     for e in liquidations],   # D158 可见性
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
                     "shorts": _shorts_view(st),               # D154 空头视图

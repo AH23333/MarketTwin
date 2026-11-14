@@ -9,7 +9,9 @@ from .types import (
 from .fees import compute_costs, compute_slippage
 from .matching import step, expire_day_orders, parkinson_sigma, seal_quota
 from .actions import apply_action
-from .shorts import accrue_short_fee, short_margin_used
+from .shorts import (SHORT_MAINTENANCE_RATIO, ShortLiquidation,
+                     accrue_short_fee, liquidate_shorts, short_margin_used,
+                     short_maintenance_ratio)
 
 __all__ = [
     "Bar", "OrderIntent", "Fill", "Reject", "CostBreakdown", "Position",
@@ -19,4 +21,6 @@ __all__ = [
     "compute_costs", "compute_slippage", "step", "expire_day_orders",
     "parkinson_sigma", "seal_quota", "apply_action",
     "accrue_short_fee", "short_margin_used",
+    "SHORT_MAINTENANCE_RATIO", "ShortLiquidation",
+    "short_maintenance_ratio", "liquidate_shorts",
 ]
