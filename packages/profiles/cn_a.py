@@ -71,6 +71,14 @@ def cn_a_profile(**overrides) -> MarketProfile:
         # 法则实证锚 Y≈1——10% 参与率上限 × avg σ_P ⇒ 冲击 ≈ 77bp 上界）。
         spread_frac=Decimal("0.01"),
         impact_coef=Decimal("1"),
+        # D154 融券做空（公开常识口径——read_date 戳延续 B007 时效纪律）：
+        # 融券费率 0.00025/日（≈年化 9.1%——券商融券费率带简化锚）；融券保证金
+        # 比例 0.80（2023-10 沪深交易所修订：融券保证金比例最低 80%）；2026 融券
+        # 业务恢复态未知 ⇒ shorting_enabled=True 按可用口径（⛔ 关停假设——保守
+        # 关停会砍空 US 对照面，恢复态按可用 + 注记）。
+        shorting_enabled=True,
+        short_borrow_daily_rate=Decimal("0.00025"),
+        short_margin_ratio=Decimal("0.80"),
         read_date="2026-11-14",                       # 现读日期戳（E007/E008/E013/E102）
     )
     if overrides:

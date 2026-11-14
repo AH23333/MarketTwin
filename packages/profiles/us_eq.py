@@ -35,6 +35,12 @@ def us_eq_profile(**overrides) -> MarketProfile:
         segment_limits=(),
         segment_lots=(),
         dividend_withholding=Decimal("0.30"),         # NRA 法定 30%（IRS Pub 515）；开关式，默认在画像、启用在盘层（⛔ 税务建议）
+        # D154 融券做空（公开常识口径）：融券费率 0.0001/日（≈年化 3.65%——
+        # 零售 broker 借券费率带简化锚）；Reg T 初始保证金 0.50（卖空保证金
+        # 最低 50%——SEC Reg T / FINRA 4210）。
+        shorting_enabled=True,
+        short_borrow_daily_rate=Decimal("0.0001"),
+        short_margin_ratio=Decimal("0.50"),
         read_date="2026-11-08",
     )
     if overrides:

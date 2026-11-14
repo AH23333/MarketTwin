@@ -11,13 +11,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 Freshness = Literal["FRESH", "DELAYED", "STALE"]
-Side = Literal["BUY", "SELL"]
+Side = Literal["BUY", "SELL", "SHORT", "COVER"]   # D154：SHORT/COVER 融券四边
 OrderType = Literal["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]
 Tif = Literal["DAY", "GTC", "IOC", "FOK"]
 RejectReason = Literal[
     "T1_RESTRICT", "LIMIT_UP_NO_FILL", "LIMIT_DOWN_NO_FILL", "HALTED_PENDING",
     "INSUFFICIENT_CASH", "INSUFFICIENT_POSITION", "LOT_SIZE", "EXPIRED_DAY",
     "NO_TRIGGER", "NOT_FOK", "NOT_IOC_REMAINDER",
+    "SHORTING_DISABLED", "INSUFFICIENT_SHORT", "INSUFFICIENT_MARGIN",  # D154
 ]
 Split = Literal["PURGED_EMBARGO"]
 
@@ -93,11 +94,21 @@ class Position(_Wire):
     lots: list[tuple[str, int]] = []   # D148：FIFO 台账（买入日, 数量）
 
 
+class ShortPosition(_Wire):
+    """D154：融券空头台账（独立于多仓）。"""
+    symbol_id: str
+    qty: int = 0
+    avg_entry_price: Decimal = Decimal("0")
+    fee_paid: Decimal = Decimal("0")
+    fee_last_date: str = ""
+
+
 class AccountState(_Wire):
     account_id: str
     season_id: str
     cash: Decimal = Decimal("1000000")
     positions: list[Position] = []
+    shorts: list[ShortPosition] = []    # D154：融券空头台账
     last_price: list[tuple[str, Decimal]] = []
     pending_orders: list[OrderIntent] = []
     last_trade_date: str = ""
@@ -150,6 +161,9 @@ class MarketProfile(_Wire):
     dividend_tax_tiered: bool = False    # D148：A股差别化红利税开关（CN_A True）
     spread_frac: Decimal = Decimal("0")   # D149：滑点价差层标定系数（0 = OFF；cn_a 0.01）
     impact_coef: Decimal = Decimal("0")   # D149：滑点冲击层系数（0 = OFF；cn_a 1）
+    shorting_enabled: bool = False        # D154：融券开关（CN/US True；安全缺省 OFF）
+    short_borrow_daily_rate: Decimal = Decimal("0")   # D154：融券费率/日
+    short_margin_ratio: Decimal = Decimal("0")        # D154：融券保证金比例（0 = 检查 OFF）
     read_date: str = ""
 
 
@@ -175,6 +189,7 @@ class ModelRegistry(_Wire):
     server_rerun_result: str
 
 
-WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position, AccountState,
+WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position,
+               ShortPosition, AccountState,
                StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
                ModelRegistry]

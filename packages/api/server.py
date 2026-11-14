@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS loans (
 CREATE TABLE IF NOT EXISTS account_states (
   season_id TEXT NOT NULL PRIMARY KEY,
   account_id TEXT NOT NULL, cash TEXT NOT NULL,
-  positions TEXT NOT NULL,
+  positions TEXT NOT NULL, shorts TEXT NOT NULL DEFAULT '',
   loan_principal TEXT NOT NULL, loan_interest_accrued TEXT NOT NULL,
   last_trade_date TEXT NOT NULL DEFAULT '',
   last_price TEXT NOT NULL DEFAULT '',
@@ -50,10 +50,11 @@ def _load_account(con: sqlite3.Connection, sid: str):
     挂单跨请求丢失——advance 推进前提）。"""
     from decimal import Decimal as _D
     from kernel.types import (AccountState, OrderIntent, OrderType, Position,
-                              Side, Tif)
+                              ShortPosition, Side, Tif)
     row = con.execute("SELECT account_id, cash, positions, loan_principal,"
                       " loan_interest_accrued, last_trade_date, last_price,"
-                      " pending_orders, last_action_date FROM account_states"
+                      " pending_orders, last_action_date, shorts"
+                      " FROM account_states"
                       " WHERE season_id=?",
                       (sid,)).fetchone()
     if row is None:
@@ -66,6 +67,11 @@ def _load_account(con: sqlite3.Connection, sid: str):
                                           for l in p.get("lots", ()))
                                )                     # D148：lots 反解（旧行缺键 ⇒ () 回退档）
                       for p in json.loads(row[2]))
+    shorts = tuple(ShortPosition(symbol_id=s["symbol_id"], qty=int(s["qty"]),
+                                 avg_entry_price=_D(s["avg_entry_price"]),
+                                 fee_paid=_D(s["fee_paid"]),
+                                 fee_last_date=s.get("fee_last_date", ""))
+                   for s in json.loads(row[9])) if row[9] else ()   # D154 反解
     last_price = tuple((k, _D(v)) for k, v in json.loads(row[6]).items()) \
         if row[6] else ()
     pending = tuple(OrderIntent(
@@ -76,7 +82,8 @@ def _load_account(con: sqlite3.Connection, sid: str):
         strategy_id=o.get("strategy_id", ""))
         for o in json.loads(row[7])) if row[7] else ()
     return AccountState(account_id=row[0], season_id=sid, cash=_D(row[1]),
-                        positions=positions, loan_principal=_D(row[3]),
+                        positions=positions, shorts=shorts,
+                        loan_principal=_D(row[3]),
                         loan_interest_accrued=_D(row[4]),
                         last_trade_date=row[5] or "",
                         last_price=last_price, pending_orders=pending,
@@ -93,6 +100,11 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
           "bought_today": p.bought_today, "cost_basis": str(p.cost_basis),
           "lots": [[d, q] for d, q in p.lots]}      # D148：FIFO 台账序列化
          for p in st.positions], sort_keys=True)
+    shorts_json = json.dumps(                       # D154：融券空头台账序列化
+        [{"symbol_id": s.symbol_id, "qty": s.qty,
+          "avg_entry_price": str(s.avg_entry_price),
+          "fee_paid": str(s.fee_paid), "fee_last_date": s.fee_last_date}
+         for s in st.shorts], sort_keys=True) if st.shorts else ""
     last_price_json = json.dumps({s: str(v) for s, v in st.last_price},
                                  sort_keys=True) if st.last_price else ""
     pending_json = json.dumps(
@@ -103,11 +115,11 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
           "strategy_id": o.strategy_id} for o in st.pending_orders],
         sort_keys=True) if st.pending_orders else ""
     con.execute("INSERT OR REPLACE INTO account_states"
-                " (season_id, account_id, cash, positions, loan_principal,"
-                "  loan_interest_accrued, last_trade_date, last_price,"
-                "  pending_orders, last_action_date, updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (sid, st.account_id, str(st.cash), positions_json,
+                " (season_id, account_id, cash, positions, shorts,"
+                "  loan_principal, loan_interest_accrued, last_trade_date,"
+                "  last_price, pending_orders, last_action_date, updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (sid, st.account_id, str(st.cash), positions_json, shorts_json,
                  str(st.loan_principal), str(st.loan_interest_accrued),
                  st.last_trade_date, last_price_json, pending_json,
                  st.last_action_date,
@@ -133,7 +145,8 @@ def _apply_due_actions(live_store, st, as_of: str):
         return replace(st, last_action_date=as_of), []
     if as_of <= cursor:
         return st, []
-    syms = sorted({p.symbol_id for p in st.positions if p.qty > 0})
+    syms = sorted({p.symbol_id for p in st.positions if p.qty > 0}
+                  | {s.symbol_id for s in st.shorts if s.qty > 0})   # D154 空头双面
     rows = []
     for sym in syms:
         rows.extend(live_store.read_actions("LIVE", sym, cursor, as_of))
@@ -159,6 +172,27 @@ def _profile_for(symbol_id: str):
         return cn_a_profile()
     from profiles.us_eq import us_eq_profile
     return us_eq_profile()
+
+
+def _accrue_short_fees(st, as_of: str):
+    """D154：融券费 checkpoint 计提（trade 四动作/advance/settle 三入口单源
+    ⛔ 三处漂移）——逐 short 画像路由费率（kernel.shorts.accrue_short_fee：
+    fee = avg×qty×自然日×rate，计提即扣现金，as_of ≤ 游标幂等）。"""
+    from kernel.shorts import accrue_short_fee
+    for s in list(st.shorts):
+        st = accrue_short_fee(st, s.symbol_id, as_of, _profile_for(s.symbol_id))
+    return st
+
+
+def _shorts_view(st) -> list:
+    """D154：融券空头 JSON 视图（trade 四动作/advance/account 响应共用——
+    ⛔ 多处漂移；_pending_view 同族）；金额 money 两位规范（str(ZERO)="0"
+    陷阱——与 costs/positions 视图 2dp 一致）。"""
+    from kernel.types import money
+    return [{"symbol_id": s.symbol_id, "qty": s.qty,
+             "avg_entry_price": str(money(s.avg_entry_price)),
+             "fee_paid": str(money(s.fee_paid)),
+             "fee_last_date": s.fee_last_date} for s in st.shorts]
 
 
 def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
@@ -218,6 +252,9 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "last_action_date" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " last_action_date TEXT NOT NULL DEFAULT ''")   # D147 游标列
+    if cols and "shorts" not in cols:
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " shorts TEXT NOT NULL DEFAULT ''")   # D154 融券空头台账列
 
 
 DEFAULT_LIQ_CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / \
@@ -442,6 +479,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     st = _load_account(con, sid)
                     from kernel.loan import margin_ratio
                     _ratio = margin_ratio(st)              # D106：服务端权威（前端 ⛔ 重算净值口径）
+                    from kernel.shorts import short_margin_used
+                    _smu = short_margin_used(st, _profile_for)   # D154：逐 short 画像路由
                     con.close()
                     return self._json(200, {
                         "season_id": sid, "account_id": st.account_id,
@@ -449,6 +488,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                        "cost_basis": str(p.cost_basis)}
                                       for p in st.positions],
+                        "shorts": _shorts_view(st),             # D154 空头视图
+                        "short_margin_used": str(_smu),         # D154 保证金占用仪表
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
                         "pending_orders": _pending_view(st),
@@ -566,12 +607,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "loan_principal": str(st2.loan_principal),
                                         "interest_accrued": str(st2.loan_interest_accrued)})
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "trade" \
-                    and parts[3] in ("buy", "sell"):
+                    and parts[3] in ("buy", "sell", "short", "cover"):
                 # D103 一期（四期分期——用户拍板）：市价单 MVP——成交价 = 信号日次日 bar
                 # open（G019 前视防线标准语义——用户拍板——⛔ 用信号 bar close 成交）。
                 # 撮合复用 kernel.step（⛔ 第二套口径——G015–G019 全继承）；价格源 =
                 # live_store.read_bars("LIVE", ...) 现读（服务端权威 D71/D72/D83 同族——
                 # ⛔ body 传价）；完整强平自动变现留二期（D102 注记延续）。
+                # D154：short（融券卖出）/cover（买券还券）四动作扩——成交前置
+                # 融券费 checkpoint 计提（_accrue_short_fees——存量空头费游标推进）。
                 if not self._check_secret():
                     return self._json(401, {"error": "⛔ secret 校验失败"})
                 sid = parts[1]
@@ -647,7 +690,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "limit_price/stop_price ⛔ 缺失或非正数"
                                              "（type 语义必填——D104）"})
                 intent = OrderIntent(order_id=oid, symbol_id=symbol_id,
-                                     side=Side.BUY if action == "buy" else Side.SELL,
+                                     side={"buy": Side.BUY, "sell": Side.SELL,
+                                           "short": Side.SHORT,
+                                           "cover": Side.COVER}[action],   # D154 四动作
                                      type=OrderType(otype_s), qty=qty, tif=Tif(tif_s),
                                      limit_price=limit_price, stop_price=stop_price)
                 segment = ("star" if symbol_id.startswith("688")
@@ -659,6 +704,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
                 st, actions_applied = _apply_due_actions(live_store, st, bar.ts)
+                st = _accrue_short_fees(st, bar.ts)   # D154：融券费 checkpoint 计提
                 res = kernel_step(st, bar, (intent,), prof, segment)
                 # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
                 _save_account(con, sid, res.new_state)
@@ -676,6 +722,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "actions_applied": actions_applied,      # D147 可见性
                     "pending": _pending_view(res.new_state),
                     "cash": str(res.new_state.cash), "nav": str(res.nav),
+                    "shorts": _shorts_view(res.new_state),   # D154 空头视图
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
@@ -717,6 +764,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 应用——窗口内除权除息先落账再触发挂单）。
                 st, actions_applied = _apply_due_actions(live_store, st,
                                                          adv_day.isoformat())
+                st = _accrue_short_fees(st, adv_day.isoformat())   # D154：融券费 checkpoint
                 fills_all: list = []
                 rejects_all: list = []
                 for sym in sorted({o.symbol_id for o in st.pending_orders}):
@@ -762,6 +810,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "actions_applied": actions_applied,      # D147 可见性
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
+                    "shorts": _shorts_view(st),               # D154 空头视图
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
@@ -806,8 +855,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
                     st, settle_actions = _apply_due_actions(
                         live_store, st, end_ts)
-                    if settle_actions:
-                        _save_account(con, sid, st)    # 无贷款路径原只读——行动落账需持久化
+                    _pre_cash = st.cash
+                    st = _accrue_short_fees(st, end_ts)    # D154：融券费 checkpoint（计息/强平前）
+                    if settle_actions or st.cash != _pre_cash:
+                        _save_account(con, sid, st)    # 无贷款路径原只读——行动/计提落账需持久化
                 if st.loan_principal + st.loan_interest_accrued > 0:
                     from kernel.loan import (accrue_interest, apply_repay,
                                              check_margin_call, margin_ratio)

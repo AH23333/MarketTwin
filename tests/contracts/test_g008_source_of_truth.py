@@ -20,7 +20,8 @@ from kernel import types as K
 _PAIRS = [
     (K.Bar, C.Bar), (K.OrderIntent, C.OrderIntent), (K.CostBreakdown, C.CostBreakdown),
     (K.Fill, C.Fill), (K.Reject, C.Reject), (K.Position, C.Position),
-    (K.AccountState, C.AccountState), (K.StepResult, C.StepResult),
+    (K.ShortPosition, C.ShortPosition), (K.AccountState, C.AccountState),
+    (K.StepResult, C.StepResult),
     (K.CorporateAction, C.CorporateAction), (K.FeeTable, C.FeeTable),
     (K.MarketProfile, C.MarketProfile),
 ]
@@ -44,7 +45,7 @@ def test_generated_ts_covers_all_models():
         for name in ccls.model_fields:
             assert name in ts
     assert "AUTO-GENERATED" in ts
-    assert len(C.WIRE_MODELS) == 13
+    assert len(C.WIRE_MODELS) == 14   # D154：+ShortPosition（13→14）
 
 
 def test_ts_mapping_rules():

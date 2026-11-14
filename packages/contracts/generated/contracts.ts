@@ -21,7 +21,7 @@ export interface Bar {
 export interface OrderIntent {
   order_id: string;
   symbol_id: string;
-  side: "BUY" | "SELL";
+  side: "BUY" | "SELL" | "SHORT" | "COVER";
   type: "MARKET" | "LIMIT" | "STOP" | "STOP_LIMIT";
   qty: number;
   tif?: "DAY" | "GTC" | "IOC" | "FOK";
@@ -54,7 +54,7 @@ export interface Fill {
 
 export interface Reject {
   order_id: string;
-  reason: "T1_RESTRICT" | "LIMIT_UP_NO_FILL" | "LIMIT_DOWN_NO_FILL" | "HALTED_PENDING" | "INSUFFICIENT_CASH" | "INSUFFICIENT_POSITION" | "LOT_SIZE" | "EXPIRED_DAY" | "NO_TRIGGER" | "NOT_FOK" | "NOT_IOC_REMAINDER";
+  reason: "T1_RESTRICT" | "LIMIT_UP_NO_FILL" | "LIMIT_DOWN_NO_FILL" | "HALTED_PENDING" | "INSUFFICIENT_CASH" | "INSUFFICIENT_POSITION" | "LOT_SIZE" | "EXPIRED_DAY" | "NO_TRIGGER" | "NOT_FOK" | "NOT_IOC_REMAINDER" | "SHORTING_DISABLED" | "INSUFFICIENT_SHORT" | "INSUFFICIENT_MARGIN";
   attempted_qty: number;
   filled_qty?: number;
 }
@@ -68,11 +68,20 @@ export interface Position {
   lots?: [string, number][];
 }
 
+export interface ShortPosition {
+  symbol_id: string;
+  qty?: number;
+  avg_entry_price?: string;
+  fee_paid?: string;
+  fee_last_date?: string;
+}
+
 export interface AccountState {
   account_id: string;
   season_id: string;
   cash?: string;
   positions?: Position[];
+  shorts?: ShortPosition[];
   last_price?: [string, string][];
   pending_orders?: OrderIntent[];
   last_trade_date?: string;
@@ -125,6 +134,9 @@ export interface MarketProfile {
   dividend_tax_tiered?: boolean;
   spread_frac?: string;
   impact_coef?: string;
+  shorting_enabled?: boolean;
+  short_borrow_daily_rate?: string;
+  short_margin_ratio?: string;
   read_date?: string;
 }
 

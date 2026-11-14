@@ -18,6 +18,8 @@ def money(x: Decimal) -> Decimal:
 class Side(str, Enum):
     BUY = "BUY"
     SELL = "SELL"
+    SHORT = "SHORT"       # D154：融券卖出（开空）
+    COVER = "COVER"       # D154：买券还券（平空）
 
 
 class OrderType(str, Enum):
@@ -46,6 +48,9 @@ class RejectReason(str, Enum):
     NO_TRIGGER = "NO_TRIGGER"          # 限价/止损未触发（≠错误，但按未成交落账）
     NOT_FOK = "NOT_FOK"
     NOT_IOC_REMAINDER = "NOT_IOC_REMAINDER"
+    SHORTING_DISABLED = "SHORTING_DISABLED"        # D154：画像未开融券
+    INSUFFICIENT_SHORT = "INSUFFICIENT_SHORT"      # D154：还券量超空头持仓
+    INSUFFICIENT_MARGIN = "INSUFFICIENT_MARGIN"    # D154：融券保证金不足
 
 
 @dataclass(frozen=True)
@@ -132,11 +137,22 @@ class Position:
 
 
 @dataclass(frozen=True)
+class ShortPosition:
+    """D154：融券空头台账（独立于多仓——⛔ 负 qty 污染 FIFO/T1/税档面）。"""
+    symbol_id: str
+    qty: int = 0
+    avg_entry_price: Decimal = ZERO   # 融券卖出均价（entry notional = avg × qty）
+    fee_paid: Decimal = ZERO          # 累计融券费（计提即扣现金——仪表）
+    fee_last_date: str = ""           # 计提游标（开仓日 = 成交日——含起不含止）
+
+
+@dataclass(frozen=True)
 class AccountState:
     account_id: str
     season_id: str
     cash: Decimal = Decimal("1000000")
     positions: tuple[Position, ...] = ()      # tuple 保序 ⇒ 确定性（D21）
+    shorts: tuple[ShortPosition, ...] = ()    # D154：融券空头台账（独立 ShortPosition）
     last_price: tuple[tuple[str, Decimal], ...] = ()
     pending_orders: tuple[OrderIntent, ...] = ()
     last_trade_date: str = ""                 # T+1 解锁幂等锚（同 bar 多次 step ⛔ 重复解锁）
@@ -164,6 +180,31 @@ class AccountState:
             out.append(p)
         return replace(self, positions=tuple(out))
 
+    def short(self, symbol_id: str) -> "ShortPosition":
+        """D154：空头便捷访问（无 ⇒ 空 ShortPosition——pos() 同款）。"""
+        for s in self.shorts:
+            if s.symbol_id == symbol_id:
+                return s
+        return ShortPosition(symbol_id)
+
+    def with_short(self, s: ShortPosition) -> "AccountState":
+        seen = False
+        out = []
+        for t in self.shorts:
+            if t.symbol_id == s.symbol_id:
+                out.append(s)
+                seen = True
+            else:
+                out.append(t)
+        if not seen:
+            out.append(s)
+        return replace(self, shorts=tuple(out))
+
+    def without_short(self, symbol_id: str) -> "AccountState":
+        """D154：空头清仓移除（qty 归零不残留台账——cover 全平口径）。"""
+        return replace(self, shorts=tuple(s for s in self.shorts
+                                          if s.symbol_id != symbol_id))
+
     def price_of(self, symbol_id: str) -> Decimal | None:
         for s, v in self.last_price:
             if s == symbol_id:
@@ -182,12 +223,17 @@ class AccountState:
         return replace(self, last_price=tuple(out))
 
     def nav(self) -> Decimal:
-        """nav = cash + Σ qty×last_price（⛔ 无 last_price 的持仓按成本估，标注义务在报告层）。"""
+        """D154：nav = cash + Σ long mv − Σ short mv（⛔ 无 last_price 的持仓按
+        成本估——多仓 cost_basis / 空头 avg_entry_price 兜底——标注义务在报告层）。"""
         mv = ZERO
         for p in self.positions:
             lp = self.price_of(p.symbol_id)
             mv += Decimal(p.qty) * (lp if lp is not None else p.cost_basis)
-        return money(self.cash + mv)
+        smv = ZERO
+        for s in self.shorts:
+            lp = self.price_of(s.symbol_id)
+            smv += Decimal(s.qty) * (lp if lp is not None else s.avg_entry_price)
+        return money(self.cash + mv - smv)
 
 
 @dataclass(frozen=True)
@@ -238,6 +284,9 @@ class MarketProfile:
     dividend_tax_tiered: bool = False       # A股差别化红利税开关（D148——CN_A True）
     spread_frac: Decimal = ZERO             # 滑点价差层标定系数（D149——0 = OFF；σ_P 驱动——flat bar ⇒ 0）
     impact_coef: Decimal = ZERO             # 滑点冲击层系数（D149——0 = OFF；平方根法则锚 cn_a=1）
+    shorting_enabled: bool = False          # D154：融券开关（安全缺省 OFF——CN/US 画像 True）
+    short_borrow_daily_rate: Decimal = ZERO # D154：融券费率/日（CN 0.00025 / US 0.0001）
+    short_margin_ratio: Decimal = ZERO      # D154：融券保证金比例（CN 0.80 / US 0.50；0 = 检查 OFF）
     read_date: str = ""                     # 画像现读日期戳（B007 时效教训）
 
     def limit_pct(self, segment: str) -> Decimal | None:

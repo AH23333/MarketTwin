@@ -10,7 +10,8 @@ from decimal import Decimal
 from .fees import compute_costs, compute_slippage
 from .types import (
     AccountState, Bar, CostBreakdown, Fill, MarketProfile, OrderIntent,
-    OrderType, Position, Reject, RejectReason, Side, StepResult, Tif, money,
+    OrderType, Position, Reject, RejectReason, ShortPosition, Side, StepResult,
+    Tif, money,
 )
 
 ZERO = Decimal("0")
@@ -27,8 +28,9 @@ def parkinson_sigma(bar: Bar) -> Decimal:
 
 
 def _sort_key(o: OrderIntent):
-    """确定性执行序：卖先于买（现金依赖），同侧按 order_id 字典序。"""
-    return (0 if o.side == Side.SELL else 1, o.order_id)
+    """确定性执行序：卖先于买（现金依赖），同侧按 order_id 字典序。
+    D154 四边：现金生成侧（SELL/SHORT）先 / 现金消耗侧（BUY/COVER）后。"""
+    return (0 if o.side in (Side.SELL, Side.SHORT) else 1, o.order_id)
 
 
 def seal_quota(season_id: str, symbol_id: str, ts: str, volume: int) -> int:
@@ -46,12 +48,14 @@ def seal_quota(season_id: str, symbol_id: str, ts: str, volume: int) -> int:
 
 
 def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
-    """bar 内触发判定（docs/06 §5.1，D22 简化）。返回 (可成交, 基准价)。"""
+    """bar 内触发判定（docs/06 §5.1，D22 简化）。返回 (可成交, 基准价)。
+    D154：buy-like = BUY/COVER、sell-like = SELL/SHORT 双桶映射。"""
+    _buy_like = o.side in (Side.BUY, Side.COVER)
     if o.type == OrderType.MARKET:
         return True, bar.open                      # 市价：本 bar open（= 信号 bar 的下一根，G019）
     if o.type == OrderType.LIMIT:
         lp = o.limit_price
-        if o.side == Side.BUY:
+        if _buy_like:
             if bar.low < lp:
                 return True, lp
             if bar.low == lp:                       # 排队（D22：与 low<lp 同按参与率 cap）
@@ -65,7 +69,7 @@ def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
             return False, None
     if o.type == OrderType.STOP:
         sp = o.stop_price
-        if o.side == Side.SELL:
+        if not _buy_like:
             if bar.low <= sp:
                 return True, min(bar.open, sp)      # ⛔ 按触发价精确成交（跳空更差 ⇒ min）
             return False, None
@@ -75,7 +79,7 @@ def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
             return False, None
     if o.type == OrderType.STOP_LIMIT:              # 触发后转限价
         sp, lp = o.stop_price, o.limit_price
-        if o.side == Side.SELL:
+        if not _buy_like:
             if bar.low <= sp:
                 if bar.high > lp or bar.high == lp:
                     return True, lp
@@ -128,11 +132,30 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         quota_left = seal_quota(st.season_id, bar.symbol_id, bar.ts, bar.volume)
 
     for o in sorted(all_orders, key=_sort_key):
-        sealed = (bar.limit_up and o.side == Side.BUY) or \
-                 (bar.limit_down and o.side == Side.SELL)
-        # ---- 制度检查：最小单位 / T+1 / 持仓 ----
+        # D154：封板映射四边（涨停挡买向 BUY/COVER / 跌停挡卖向 SELL/SHORT）
+        _buy_like = o.side in (Side.BUY, Side.COVER)
+        sealed = (bar.limit_up and _buy_like) or \
+                 (bar.limit_down and not _buy_like)
+        # ---- 制度检查：最小单位 / T+1 / 持仓 / 融券 ----
         lot = profile.lot(segment)
-        if o.side == Side.BUY:
+        if o.side == Side.SHORT:
+            # D154：融券卖出——画像闸门 + 整手同买入（star 200 起）
+            if not profile.shorting_enabled:
+                rejects.append(Reject(o.order_id, RejectReason.SHORTING_DISABLED, o.qty)); continue
+            if segment == "star":
+                if o.qty < 200:
+                    rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+            elif o.qty % lot != 0:
+                rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+        elif o.side == Side.COVER:
+            # D154：买券还券——空头足量 + 尾差还清例外（o.qty == short.qty 放行
+            # 零股——还清口径 ⛔ 奇股空头死锁；部分还券仍按整手）。
+            sh = st.short(o.symbol_id)
+            if o.qty > sh.qty:
+                rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_SHORT, o.qty)); continue
+            if o.qty % lot != 0 and o.qty != sh.qty:
+                rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+        elif o.side == Side.BUY:
             if segment == "star":
                 if o.qty < 200:
                     rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
@@ -162,7 +185,7 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         if sealed:
             if quota_left is not None and quota_left <= 0:
                 rejects.append(Reject(o.order_id,
-                                      RejectReason.LIMIT_UP_NO_FILL if o.side == Side.BUY
+                                      RejectReason.LIMIT_UP_NO_FILL if _buy_like
                                       else RejectReason.LIMIT_DOWN_NO_FILL, o.qty))
                 continue
             cap_qty = min(cap_qty, quota_left)
@@ -197,13 +220,44 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         if spread_c or impact_c:
             costs = replace(costs, spread_cost=spread_c, impact_cost=impact_c)
 
-        # ---- 现金约束（买入）----
-        if o.side == Side.BUY and notional + costs.total > st.cash:
+        # ---- 现金约束（买入/买券还券）----
+        if o.side in (Side.BUY, Side.COVER) and notional + costs.total > st.cash:
             rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_CASH, o.qty)); continue
 
+        # ---- 融券保证金约束（D154 per-symbol 合并口径：成交后现金（含融券所得）≥
+        # （本 symbol 存量 entry notional + 本单 notional）× ratio；跨 symbol 合并
+        # 留二期（与自动强平同期））。----
+        if o.side == Side.SHORT and profile.short_margin_ratio > ZERO:
+            sh = st.short(o.symbol_id)
+            entry_total = sh.avg_entry_price * Decimal(sh.qty) + notional
+            if st.cash + notional - costs.total < entry_total * profile.short_margin_ratio:
+                rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_MARGIN,
+                                      o.qty)); continue
+
         # ---- 落账 ----
-        pos = st.pos(o.symbol_id)
-        if o.side == Side.BUY:
+        if o.side == Side.SHORT:
+            # D154：开空/追加——合并均价（entry notional 加权）；追加 ⛔ 重置计提
+            # 游标（fee_last_date 保留——已计提区间 ⛔ 重复计提）。
+            sh = st.short(o.symbol_id)
+            if sh.qty > 0:
+                new_qty = sh.qty + filled
+                new_avg = money((sh.avg_entry_price * Decimal(sh.qty) + notional)
+                                / Decimal(new_qty))
+                sh = replace(sh, qty=new_qty, avg_entry_price=new_avg)
+            else:
+                sh = ShortPosition(symbol_id=o.symbol_id, qty=filled,
+                                   avg_entry_price=price, fee_last_date=bar.ts)
+            st = replace(st, cash=st.cash + notional - costs.total).with_short(sh)
+        elif o.side == Side.COVER:
+            # D154：买券还券——qty 递减、均价不变（entry 锚定）；清仓移除台账。
+            sh = st.short(o.symbol_id)
+            if sh.qty - filled > 0:
+                st = st.with_short(replace(sh, qty=sh.qty - filled))
+            else:
+                st = st.without_short(o.symbol_id)
+            st = replace(st, cash=st.cash - notional - costs.total)
+        elif o.side == Side.BUY:
+            pos = st.pos(o.symbol_id)
             new_qty = pos.qty + filled
             new_cost = money((pos.cost_basis * Decimal(pos.qty) + notional + costs.total)
                              / Decimal(new_qty)) if new_qty else ZERO
@@ -221,6 +275,7 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                           cost_basis=new_cost, lots=lots)
             st = replace(st, cash=st.cash - notional - costs.total).with_pos(pos)
         else:
+            pos = st.pos(o.symbol_id)
             # D148：SELL FIFO 弹出（先买先卖——税档随卖出让渡）；台账空（旧账户
             # 追溯前持仓）⇒ 跳过（分红走回退档）。
             lots = pos.lots
@@ -264,7 +319,7 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         if remainder > 0:
             if sealed and o.tif == Tif.DAY:
                 rejects.append(Reject(o.order_id,
-                                      RejectReason.LIMIT_UP_NO_FILL if o.side == Side.BUY
+                                      RejectReason.LIMIT_UP_NO_FILL if _buy_like
                                       else RejectReason.LIMIT_DOWN_NO_FILL,
                                       remainder, filled))
             elif o.tif == Tif.DAY:
