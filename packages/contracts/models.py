@@ -127,7 +127,8 @@ class StepResult(_Wire):
 
 
 class CorporateAction(_Wire):
-    type: Literal["DIVIDEND", "SPLIT"]
+    # D160：+ST_HAT_ON/ST_HAT_OFF（戴帽/摘帽信息性事件——库内派生行 ⛔ 真源）。
+    type: Literal["DIVIDEND", "SPLIT", "ST_HAT_ON", "ST_HAT_OFF"]
     symbol_id: str
     ts: str
     per_share_cash: Decimal | None = None

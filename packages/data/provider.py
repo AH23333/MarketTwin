@@ -29,7 +29,7 @@ class RawBar:
 class RawAction:
     symbol_id: str
     ts: str                      # 除权除息日
-    type: str                    # DIVIDEND | SPLIT
+    type: str                    # DIVIDEND | SPLIT（真源行动面；ST_HAT_ON/OFF 为库内派生 ⛔ RawAction——D160）
     per_share_cash: Decimal | None = None
     split_ratio: int | None = None
 

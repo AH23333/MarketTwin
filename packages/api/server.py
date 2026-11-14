@@ -136,7 +136,9 @@ def _apply_due_actions(live_store, st, as_of: str):
     差别化三档红利税（D148）/ US 字母码（US.AAPL 形态）= 30% NRA 预扣
     （us_eq 画像）——⛔ 错画像税制应用防线）；(ts, type) 排序——同日 DIVIDEND
     先 SPLIT 后（10派5送3 同日双行 D125 口径：per_share_cash 为拆前股本口径
-    ——先派后拆）。返回 (st, applied)。"""
+    ——先派后拆）；D160：ST_HAT_ON/OFF 信息性行（库内派生——apply_action
+    no-op 分支）同路流过——actions_applied 可见面（持有期跨转换日事件可见）。
+    返回 (st, applied)。"""
     from dataclasses import replace
     from kernel.actions import apply_action
     from kernel.types import CorporateAction
@@ -247,7 +249,7 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
     for r in sorted(live_store.read_actions("LIVE", symbol_id, str(cur_row["ts"]),
                                             str(cur_row["ts"])),
                     key=lambda a: str(a[3])):          # DIVIDEND 先 SPLIT 后
-        if str(r[3]) == "DIVIDEND" and r[4] is not None:
+        if str(r[3]) == "DIVIDEND" and r[4] is not None:   # ST_HAT_* 行 type-guard 天然跳过（D160）
             ref -= _D(str(r[4]))
         elif str(r[3]) == "SPLIT" and r[5] is not None:
             ref = ref / _D(str(r[5]))

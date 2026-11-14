@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS corporate_actions (
     board           VARCHAR NOT NULL,
     symbol_id       VARCHAR NOT NULL,
     ts              DATE NOT NULL,            -- 除权除息日（dividOperateDate 口径）
-    type            VARCHAR NOT NULL,         -- DIVIDEND | SPLIT
+    type            VARCHAR NOT NULL,         -- DIVIDEND | SPLIT | ST_HAT_ON | ST_HAT_OFF（D160——后两型库内派生：per_share_cash/split_ratio NULL）
     per_share_cash  DECIMAL(18,6),            -- 每股税前现金（DIVIDEND）
     split_ratio     DECIMAL(18,6),            -- 扩张倍数：1送1 ⇒ 1.5（SPLIT——D79/B052 口径）
     source_id       VARCHAR NOT NULL,

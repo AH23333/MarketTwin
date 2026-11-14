@@ -248,7 +248,7 @@ class StepResult:
 
 @dataclass(frozen=True)
 class CorporateAction:
-    type: str                     # DIVIDEND | SPLIT
+    type: str                     # DIVIDEND | SPLIT | ST_HAT_ON | ST_HAT_OFF（D160 戴帽/摘帽信息性事件——后两型 per_share_cash/split_ratio 恒 None）
     symbol_id: str
     ts: str
     per_share_cash: Decimal | None = None   # 每股现金红利（含税前口径）

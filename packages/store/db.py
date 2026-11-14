@@ -83,14 +83,17 @@ class Store:
 
     def read_action_dates(self, board: str, symbols, start: str, end: str) -> set[tuple[str, str]]:
         """已知公司行动除权日集 {(symbol_id, ts)}——批量读（D125 gate 除权感知接线面）。
-        窗口/标的过滤；空集入参 ⇒ 空集（⛔ 全表扫）。"""
+        窗口/标的过滤；空集入参 ⇒ 空集（⛔ 全表扫）。
+        D160：type 过滤 DIVIDEND|SPLIT only——ST_HAT_ON/OFF 行 ⛔ 混入（戴帽日
+        跳变 = 真实市场动 ⛔ 除权豁免——D125 语义 = 除权除息日集）。"""
         syms = sorted(set(symbols))
         if not syms:
             return set()
         qs = ", ".join(["?"] * len(syms))
         rows = self.con.execute(
             f"SELECT symbol_id, ts FROM corporate_actions WHERE board=? "
-            f"AND symbol_id IN ({qs}) AND ts BETWEEN ? AND ?",
+            f"AND symbol_id IN ({qs}) AND type IN ('DIVIDEND', 'SPLIT') "
+            f"AND ts BETWEEN ? AND ?",
             [board, *syms, dt.date.fromisoformat(start),
              dt.date.fromisoformat(end)]).fetchall()
         return {(str(r[0]), str(r[1])) for r in rows}

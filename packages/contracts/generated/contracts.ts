@@ -99,7 +99,7 @@ export interface StepResult {
 }
 
 export interface CorporateAction {
-  type: "DIVIDEND" | "SPLIT";
+  type: "DIVIDEND" | "SPLIT" | "ST_HAT_ON" | "ST_HAT_OFF";
   symbol_id: string;
   ts: string;
   per_share_cash?: string | null;

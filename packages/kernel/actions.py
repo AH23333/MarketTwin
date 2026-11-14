@@ -79,6 +79,31 @@ def apply_action(state: AccountState, action: CorporateAction,
         lp = st.price_of(action.symbol_id)
         if lp is not None:                                  # 估值同步 ⇒ 净值 ⛔ 跳变
             st = st.with_price(action.symbol_id, money(lp / r))
+    elif action.type in ("ST_HAT_ON", "ST_HAT_OFF"):
+        # D160：戴帽/摘帽信息性事件——账户面零变动（真实机制不涉资金/股本——
+        # per_share_cash/split_ratio 恒 NULL——entitlement 语义 = 信息面；
+        # 可见性 = server actions_applied：玩家持有期跨转换日 ⇒ 事件流可见）。
+        return st
     else:
         raise ValueError(f"unknown corporate action type: {action.type}")
     return st
+
+
+# D160：戴帽/摘帽转换事件派生（corporate_actions 新 type——st_status → 事件）。
+def derive_hat_events(trading_days, st_days):
+    """D160：ST 戴帽/摘帽转换事件派生（st_status 正行 × 交易日轴 → 事件列）。
+    trading_days = 该 symbol 交易日轴（升序——LIVE bars ts 序：实际可交易轴，
+    停牌日不在轴 ⇒ 停牌跨转换不产事件）；st_days = ST 正行日集（缺日 ⇒ 非 ST
+    ——D155 正行语义复用）。逐相邻轴日对 (d_prev, d)：非 ST→ST ⇒ ST_HAT_ON @d
+    （戴帽）；ST→非 ST ⇒ ST_HAT_OFF @d（摘帽）。轴首无前态不产事件（左删失——
+    ⛔ 追溯 D147 同族语义——窗前已戴帽符号不补发）；轴尾仍 ST ⇒ 无 OFF（右删失）。
+    返回升序 [(ts, type)]（ts/type 两元——upsert_actions 行面由调用方补齐）。"""
+    st_set = set(st_days)
+    out = []
+    for d_prev, d in zip(trading_days, trading_days[1:]):
+        was, cur = d_prev in st_set, d in st_set
+        if not was and cur:
+            out.append((d, "ST_HAT_ON"))
+        elif was and not cur:
+            out.append((d, "ST_HAT_OFF"))
+    return out
