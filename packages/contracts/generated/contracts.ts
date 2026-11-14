@@ -118,6 +118,8 @@ export interface FeeTable {
   sec_fee_rate?: string;
   finra_taf_per_share?: string;
   finra_taf_cap?: string;
+  taf_suspension_start?: string;
+  taf_suspension_end?: string;
 }
 
 export interface MarketProfile {

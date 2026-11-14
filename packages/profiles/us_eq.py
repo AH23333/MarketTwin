@@ -14,12 +14,19 @@ US_EQ_FEES = FeeTable(
     commission_min=Decimal("0"),
     commission_cap_rate=Decimal("0"),
     sec_fee_rate=Decimal("20.60") / Decimal("1000000"),  # $20.60/百万，卖出单边（2026-04-04 起）
-    finra_taf_per_share=Decimal("0.000195"),          # 名义费率（暂停期内实际征收=0，见注）
+    finra_taf_per_share=Decimal("0.000195"),          # 名义费率（暂停窗内实际征收=0——见下）
     finra_taf_cap=Decimal("9.79"),
+    # D162：TAF 暂停窗数据面（E012：SR-FINRA-2026-021 即时生效 2026-10-01~12-31）
+    # ——窗内卖出/融券卖出边免征（kernel/fees.compute_costs ts 开关）；matching 传
+    # bar.ts / settle 强平变现传最新 bar ts；空串 = 无窗（CN 恒空）。
+    taf_suspension_start="2026-10-01",
+    taf_suspension_end="2026-12-31",
 )
 
 # ⚠ TAF 暂停期：2026-10-01 ~ 2026-12-31（SR-FINRA-2026-021 即时生效）。
-# 画像层用 read_date 戳 + 本注记；征收开关 taf_suspended 由调用方按日期窗判断 ⇒ M1 data/season 层实现。
+# D162：暂停窗落 FeeTable 数据面（taf_suspension_start/end）+ kernel/fees.compute_costs
+# ts 参数征收开关（原「征收开关由调用方按日期窗判断 ⇒ M1 data/season 层实现」注记
+# 废止——窗进画像、开关进费用层、日期上下文由撮合/清算调用点传入）。
 US_EQ_NOTES = "TAF suspended 2026-10-01..12-31 (SR-FINRA-2026-021); SEC fee FY2026 $20.60/M since 2026-04-04"
 
 

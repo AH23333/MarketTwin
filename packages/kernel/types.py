@@ -268,6 +268,12 @@ class FeeTable:
     sec_fee_rate: Decimal = ZERO            # US 20.60/1e6
     finra_taf_per_share: Decimal = ZERO     # US 0.000195
     finra_taf_cap: Decimal = ZERO           # US 9.79
+    # D162：TAF 暂停窗（E012：SR-FINRA-2026-021 即时生效 2026-10-01~12-31）——
+    # 窗内卖出/融券卖出边免征（compute_costs ts 命中 [start, end] 两端含 ⇒ TAF=0）；
+    # 空串 = 无窗（CN/缺省——名义征收语义不变）；ts=None（无日期上下文调用面）
+    # ⇒ 名义征收（向后兼容——存量调用点零漂移）。
+    taf_suspension_start: str = ""
+    taf_suspension_end: str = ""
 
 
 @dataclass(frozen=True)

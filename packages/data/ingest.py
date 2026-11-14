@@ -40,6 +40,17 @@ _LIMIT_BY_BOARD = (
     (re.compile(r"^(8|4|92)"), 0.305),    # D114 北交所（83x/87x/88x/4xx/920xxx——±30% + 0.5pt 容差）
 )
 
+# D161：ST 段位审计扩展（D155 ⑦「ST 感知 physical_limit 深检留续刀」+ ⑩ 二期注记
+# 兑现——E013/E104）：施行日 2026-07-06 前主板风险警示 ±5% 旧规（D155 定案时间线）
+# ⇒ 审计阈值 0.055 = 0.05 + 0.5pt 同构容差；施行日（含）起主板 ST 统一 ±10%（段位
+# 阈 0.105——无级差）；创/科 ST 同板位 ±20% 无 ST 分支；北交所无风险警示机制。
+# 主板判别 = _LIMIT_BY_BOARD 首位模式（⛔ 第二份正则——K015 多声明点教训）。
+# ⚠ 双实现对照纪律（D85）：deep_scan._ST_* 同口径独立定义（⛔ import 同错）——
+# 漂移由 G071 对拍钉死；profiles/cn_a D155 常量同源注记。
+_ST_MAIN_LIMIT_OLD = 0.05          # 主板 ST 旧幅率（施行日前——profiles/cn_a 同源）
+_ST_MAIN_THRESHOLD = 0.055         # 主板 ST 审计阈（0.05 + 0.5pt 容差同构）
+_ST_UNIFY_DATE = "2026-07-06"      # 2026 修订施行日（主板 ST 统一 10%）
+
 @dataclass
 class QualityReport:
     accepted: list[RawBar] = field(default_factory=list)
@@ -50,8 +61,11 @@ class QualityReport:
 
 
 def gate_bars(rows: list[RawBar], actions_dates: set[tuple[str, str]] | None = None,
-              expected_trading_days: list[str] | None = None) -> QualityReport:
-    """actions_dates: {(symbol_id, ts)} 公司行动除权日集（G026：adj 跳变须有记录）。"""
+              expected_trading_days: list[str] | None = None,
+              st_days: set[tuple[str, str]] | None = None) -> QualityReport:
+    """actions_dates: {(symbol_id, ts)} 公司行动除权日集（G026：adj 跳变须有记录）。
+    st_days: {(symbol_id, ts)} 正行 ST 日集（D161——st_status 表口径 E104；
+    None = 无感知面，段位阈值现状语义零漂移）。"""
     rep = QualityReport()
     by_symbol: dict[str, list[RawBar]] = {}
     for b in rows:
@@ -88,6 +102,11 @@ def gate_bars(rows: list[RawBar], actions_dates: set[tuple[str, str]] | None = N
     # D125 gate 除权感知：公司行动除权日（(symbol_id, ts) ∈ actions_dates）缺口不受涨跌幅
     # 约束（B054 已知假阳面——B088 北交所实证 14/16 suspect = 送转除权日）⇒ 豁免标记；
     # actions_dates=None ⇒ 无感知面，保持全标（现状语义——bjb_expand 接线后由库内 actions 驱动）。
+    # D161 ST 感知审计：主板段位 ∧ 施行日前 ∧ (symbol_id, ts) ∈ st_days ⇒ 逐日阈值
+    # 0.055（旧规 ±5% + 容差）替代段位阈 0.105——施行日前 ST 股 (5.5%, 10.5%] 超限
+    # 行从漏报面落审计面（D155 ⑦「零误报面」注记的盲区补全——suspect 语义不变）；
+    # 施行日起新规统一 10% ⇒ 段位阈照用（无级差——ST/*ST 同幅率 D161 定案）。
+    main_pat = _LIMIT_BY_BOARD[0][0]        # 主板段位模式（首位即主板——ST 旧规判别面）
     for sym, lst in by_symbol.items():
         limit = next((t for pat, t in _LIMIT_BY_BOARD if pat.match(sym)), None)
         if limit is None:
@@ -95,9 +114,13 @@ def gate_bars(rows: list[RawBar], actions_dates: set[tuple[str, str]] | None = N
         lst_sorted = sorted(lst, key=lambda x: x.ts)
         for prev, cur in zip(lst_sorted, lst_sorted[1:]):
             if actions_dates is not None and (sym, cur.ts) in actions_dates:
-                continue   # D125：除权日豁免（⛔ 整段豁免——仅命中日）
+                continue   # D125：除权日豁免（⛔ 整段豁免——仅命中日；豁免序在 ST 阈前）
+            day_limit = limit
+            if (st_days is not None and main_pat.match(sym)
+                    and cur.ts < _ST_UNIFY_DATE and (sym, cur.ts) in st_days):
+                day_limit = _ST_MAIN_THRESHOLD
             pc = float(prev.close)
-            if pc > 0 and abs(float(cur.close) / pc - 1.0) > limit:
+            if pc > 0 and abs(float(cur.close) / pc - 1.0) > day_limit:
                 rep.suspect.append((f"{sym}@{cur.ts}", "PHYSICAL_LIMIT_EXCEEDED"))
 
     # 缺口检测：日历应有而 rows 缺席 ⇒ 源缺失 gaps（停牌 bar 应已在 rows 带 halted）
@@ -260,7 +283,13 @@ class IngestPipeline:
                 actions = []
                 transfer_log.append(f"{p.id} 公司行动端点降级（need 不要求）：{str(e_a)[:80]}")
             adates = {(a.symbol_id, a.ts) for a in actions}
-            rep = gate_bars(raw, actions_dates=adates)
+            # D161：ST 正行日集（st_status 表——E104；batch symbols 窗读）——
+            # 空表/US 面 ⇒ 空集零影响（st_days=None 现状语义）。
+            st_days = set()
+            for s in symbols:
+                st_days.update((str(r["symbol_id"]), str(r["ts"]))
+                               for r in self.store.read_st_status(board, s, start, end))
+            rep = gate_bars(raw, actions_dates=adates, st_days=st_days)
             if rep.warnings:
                 transfer_log.append(f"{p.id} 质量告警: {rep.warnings}")
             # 落库（accepted；可疑 bar 带标记入库——suspect 列表在 quality 里）

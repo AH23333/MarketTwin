@@ -47,6 +47,15 @@ _DLIMITS = (
     (re.compile(r"^(8|4|92)"), 0.305),
 )
 
+# D161：ST 段位审计扩展（D155 ⑦ 续刀兑现——E013/E104）：施行日 2026-07-06 前
+# 主板风险警示 ±5% 旧规 ⇒ 深检阈 0.055 = 0.05 + 0.5pt 同构容差（gate ingest._ST_*
+# 同口径独立实现——双实现对照 ⛔ import 同错——漂移由 G071 对拍钉死）；施行日
+# （含）起主板 ST 统一 ±10%（段位阈照用——无级差——ST/*ST 同幅率 D161 定案）；
+# 创/科 ST 同板位无 ST 分支；北交所无风险警示机制。主板判别 = _DLIMITS 首位模式。
+_ST_MAIN_LIMIT_OLD = 0.05          # 主板 ST 旧幅率（施行日前——profiles/cn_a 同源）
+_ST_MAIN_THRESHOLD = 0.055         # 主板 ST 深检阈（0.05 + 0.5pt 容差同构）
+_ST_UNIFY_DATE = "2026-07-06"      # 2026 修订施行日（主板 ST 统一 10%）
+
 
 def _limit_of(sym):
     return next((t for pat, t in _DLIMITS if pat.match(sym)), None)
@@ -59,15 +68,17 @@ def _jump_threshold(sym, is_us):
     return next((t for pat, t in _JUMP_BY_BOARD if pat.match(sym)), JUMP_THRESHOLD)
 
 
-def scan_symbol(rows, actions_dates, is_us):
+def scan_symbol(rows, actions_dates, is_us, st_days=None):
     """rows = 按 ts 排序的库内行 dict；返回该 symbol 的统计增量。
-    limit = 该 symbol 段位阈值（None = 段位外/US——physical_limit 面 ⛔ 检查）。"""
+    limit = 该 symbol 段位阈值（None = 段位外/US——physical_limit 面 ⛔ 检查）。
+    st_days = {(symbol_id, ts)} 正行 ST 日集（D161——None = 无感知面段位阈现状）。"""
     limit = None if is_us else _limit_of(str(rows[0]["symbol_id"])) if rows else None
     jt = _jump_threshold(str(rows[0]["symbol_id"]), is_us) if rows else JUMP_THRESHOLD
     st = {"rows": len(rows), "jumps": 0, "jump_on_action": 0, "jump_off_action": 0,
           "jump_samples": [], "zero_vol": 0, "flat": 0,
           "physical_limit": 0, "pl_on_action": 0, "pl_off_action": 0, "pl_samples": [],
-          "ohlc_bad": 0, "ohlc_samples": []}
+          "pl_st": 0, "ohlc_bad": 0, "ohlc_samples": []}
+    main_pat = _DLIMITS[0][0]        # 主板段位模式（首位即主板——ST 旧规判别面）
     for prev, cur in zip(rows, rows[1:]):
         pc, cc = prev["close"], cur["close"]
         if pc and cc and float(pc) > 0:
@@ -83,17 +94,27 @@ def scan_symbol(rows, actions_dates, is_us):
                         st["jump_samples"].append(
                             {"symbol": str(cur["symbol_id"]), "ts": str(cur["ts"]),
                              "chg": round(chg, 4), "prev_close": str(pc), "close": str(cc)})
-            if limit is not None and abs(chg) > limit:
-                st["physical_limit"] += 1
-                key = (str(cur["symbol_id"]), str(cur["ts"]))
-                if key in actions_dates:
-                    st["pl_on_action"] += 1
-                else:
-                    st["pl_off_action"] += 1
-                    if len(st["pl_samples"]) < 8:
-                        st["pl_samples"].append(
-                            {"symbol": str(cur["symbol_id"]), "ts": str(cur["ts"]),
-                             "chg": round(chg, 4), "prev_close": str(pc), "close": str(cc)})
+            if limit is not None:
+                # D161：主板 ST 施行日前正行 ⇒ 逐日阈 0.055 替代段位阈（pl_st 单列
+                # 计数——审计可见性）；除权豁免序同 gate（on_action 在前——D125）。
+                sym_id, ts_ = str(cur["symbol_id"]), str(cur["ts"])
+                day_limit = limit
+                if (st_days is not None and main_pat.match(sym_id)
+                        and ts_ < _ST_UNIFY_DATE and (sym_id, ts_) in st_days):
+                    day_limit = _ST_MAIN_THRESHOLD
+                if abs(chg) > day_limit:
+                    st["physical_limit"] += 1
+                    if day_limit == _ST_MAIN_THRESHOLD:
+                        st["pl_st"] += 1
+                    key = (sym_id, ts_)
+                    if key in actions_dates:
+                        st["pl_on_action"] += 1
+                    else:
+                        st["pl_off_action"] += 1
+                        if len(st["pl_samples"]) < 8:
+                            st["pl_samples"].append(
+                                {"symbol": sym_id, "ts": ts_,
+                                 "chg": round(chg, 4), "prev_close": str(pc), "close": str(cc)})
         if int(cur["volume"]) == 0:
             st["zero_vol"] += 1
         if cur["open"] == cur["high"] == cur["low"] == cur["close"]:
@@ -112,7 +133,7 @@ def scan_symbol(rows, actions_dates, is_us):
 
 def merge(acc, st):
     for k in ("rows", "jumps", "jump_on_action", "jump_off_action", "zero_vol", "flat",
-              "physical_limit", "pl_on_action", "pl_off_action", "ohlc_bad"):
+              "physical_limit", "pl_on_action", "pl_off_action", "pl_st", "ohlc_bad"):
         acc[k] += st[k]
     for k in ("jump_samples", "pl_samples", "ohlc_samples"):
         acc[k].extend(st[k])
@@ -122,7 +143,7 @@ def _acc():
     return {"rows": 0, "jumps": 0, "jump_on_action": 0, "jump_off_action": 0,
             "jump_samples": [], "zero_vol": 0, "flat": 0,
             "physical_limit": 0, "pl_on_action": 0, "pl_off_action": 0, "pl_samples": [],
-            "ohlc_bad": 0, "ohlc_samples": []}
+            "pl_st": 0, "ohlc_bad": 0, "ohlc_samples": []}
 
 
 def main():
@@ -135,14 +156,16 @@ def main():
 
     actions_dates = {(str(r[0]), str(r[1])) for r in s.con.execute(
         "SELECT symbol_id, ts FROM corporate_actions").fetchall()}
+    st_days = {(str(r[0]), str(r[1])) for r in s.con.execute(
+        "SELECT symbol_id, ts FROM st_status").fetchall()}   # D161：正行 ST 日集（E104）
     acc_cn = _acc()
     acc_us = _acc()   # B057：独立构造（⛔ dict(acc_cn) 浅拷贝陷阱——三样本列共享引用）
     for sid in cn_syms:
         rows = s.read_bars("LIVE", sid, "2024-01-01", "2026-12-31")
-        merge(acc_cn, scan_symbol(rows, actions_dates, is_us=False))
+        merge(acc_cn, scan_symbol(rows, actions_dates, is_us=False, st_days=st_days))
     for sid in us_syms:
         rows = s.read_bars("LIVE", sid, "2024-01-01", "2026-12-31")
-        merge(acc_us, scan_symbol(rows, actions_dates, is_us=True))
+        merge(acc_us, scan_symbol(rows, actions_dates, is_us=True, st_days=st_days))
     s.close()
 
     audit = {
@@ -165,6 +188,9 @@ def main():
             "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 "
             "同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——"
             "600165 已 D82 翻案真实特殊交易日人工解释先例）；US ⛔ 检查",
+            "ST 段位深检（D161）：主板 ST 施行日 2026-07-06 前正行日阈 0.055（0.05+0.5pt——"
+            "D155 旧规 ±5%——pl_st 单列计数）；施行日起新规统一 10%（无级差——ST/*ST 定案）；"
+            "创/科 ST 同板位无 ST 分支；北交所无风险警示机制",
             "ohlc_bad = OHLC 自洽存量复验（gate OHLC_INCONSISTENT 存量面——K016 修复后预期零）",
         ],
     }

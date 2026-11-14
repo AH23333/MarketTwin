@@ -11,10 +11,11 @@ ZERO = Decimal("0")
 
 
 def compute_costs(notional: Decimal, qty: int, side: Side,
-                  profile: MarketProfile) -> CostBreakdown:
+                  profile: MarketProfile, ts: str | None = None) -> CostBreakdown:
     """按【未复权实际成交金额】计费（G020：⛔ 用复权价）。
 
     notional = fill_price × filled_qty（实际成交价×实际成交量）。
+    ts: 成交日（D162——TAF 暂停窗征收开关：命中窗 ⇒ 免征；None = 名义征收向后兼容）。
     """
     f: FeeTable = profile.fees
     n = Decimal(notional)
@@ -49,8 +50,14 @@ def compute_costs(notional: Decimal, qty: int, side: Side,
         sec = money(n * f.sec_fee_rate)
     else:
         sec = ZERO
+    # D162：TAF 暂停窗征收开关——ts 命中窗（两端含）⇒ 免征（E012：SR-FINRA-2026-021
+    # 2026-10-01~12-31 即时生效——us_eq 画像窗字段）；ts=None（无日期上下文调用面）
+    # ⇒ 名义征收（向后兼容——存量调用点零漂移）；窗字段空串 = 无窗恒征（CN 画像）。
+    suspended = bool(f.taf_suspension_start and ts is not None
+                     and f.taf_suspension_start <= ts <= f.taf_suspension_end)
     taf = ZERO
-    if side in (Side.SELL, Side.SHORT) and f.finra_taf_per_share:
+    if (side in (Side.SELL, Side.SHORT) and f.finra_taf_per_share
+            and not suspended):
         taf = money(min(Decimal(qty) * f.finra_taf_per_share, f.finra_taf_cap))
 
     return CostBreakdown(

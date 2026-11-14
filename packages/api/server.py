@@ -937,7 +937,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             px = money(_D(str(rows[-1]["close"])))   # 最新 bar close（用户拍板——money D20 精度语义 ⛔ 裸 Decimal str "12.0000"）
                             notional = money(px * _D(p.qty))
                             costs = compute_costs(notional, p.qty, Side.SELL,
-                                                  _profile_for(p.symbol_id))   # D153 逐持仓画像路由
+                                                  _profile_for(p.symbol_id),
+                                                  ts=str(rows[-1]["ts"]))   # D153 逐持仓画像路由 + D162 TAF 暂停窗（最新 bar 日上下文）
                             proceeds += notional - costs.total
                             st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0,
                                                         lots=()))  # D148：台账同清（清仓后再买重置起算）

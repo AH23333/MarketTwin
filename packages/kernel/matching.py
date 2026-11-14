@@ -223,7 +223,8 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
             base = bar.close
         price = money(base)
         notional = money(price * Decimal(filled))
-        costs = compute_costs(notional, filled, o.side, profile)
+        costs = compute_costs(notional, filled, o.side, profile,
+                              ts=bar.ts)   # D162：TAF 暂停窗征收开关（成交日上下文）
 
         # ---- 滑点/冲击成本线（D149——第 2/3 层标定兑现）----
         # σ_P bar 派生（flat ⇒ 0 ⇒ 存量 flat-bar golden 零影响）；市价化成交

@@ -147,6 +147,8 @@ class FeeTable(_Wire):
     sec_fee_rate: Decimal = Decimal("0")
     finra_taf_per_share: Decimal = Decimal("0")
     finra_taf_cap: Decimal = Decimal("0")
+    taf_suspension_start: str = ""   # D162：TAF 暂停窗起（空 = 无窗——CN/缺省）
+    taf_suspension_end: str = ""     # D162：TAF 暂停窗止（两端含）
 
 
 class MarketProfile(_Wire):

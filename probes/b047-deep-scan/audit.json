@@ -51,10 +51,17 @@
   ],
   "zero_vol": 356,
   "flat": 1034,
-  "physical_limit": 48,
-  "pl_on_action": 43,
-  "pl_off_action": 5,
+  "physical_limit": 50,
+  "pl_on_action": 44,
+  "pl_off_action": 6,
   "pl_samples": [
+   {
+    "symbol": "000430",
+    "ts": "2025-12-29",
+    "chg": -0.0873,
+    "prev_close": "7.9000",
+    "close": "7.2100"
+   },
    {
     "symbol": "000615",
     "ts": "2025-12-29",
@@ -91,6 +98,7 @@
     "close": "2.7500"
    }
   ],
+  "pl_st": 5,
   "ohlc_bad": 0,
   "ohlc_samples": [],
   "jump_rate": 9.2e-05
@@ -108,6 +116,7 @@
   "pl_on_action": 0,
   "pl_off_action": 0,
   "pl_samples": [],
+  "pl_st": 0,
   "ohlc_bad": 0,
   "ohlc_samples": [],
   "jump_rate": 0.000512
@@ -120,6 +129,7 @@
   "US 拆股跳变 ∈ actions 表 ⇒ jump_on_action（B099/D136 us_actions SPLIT 补录接线）；US 未对照跳变 ⛔ off_action 计入（B047 原口径保持）",
   "flat 行 = 一字板或数据异常——只计数不判定",
   "physical_limit = 段位超限（主板 ±10.5%/创业板科创板 ±20.5%——D85 与 gate D82/D84 同口径独立实现对照 ⛔ import 同错）；pl_off_action = 未对照超限（候选 ⛔ 定罪——600165 已 D82 翻案真实特殊交易日人工解释先例）；US ⛔ 检查",
+  "ST 段位深检（D161）：主板 ST 施行日 2026-07-06 前正行日阈 0.055（0.05+0.5pt——D155 旧规 ±5%——pl_st 单列计数）；施行日起新规统一 10%（无级差——ST/*ST 定案）；创/科 ST 同板位无 ST 分支；北交所无风险警示机制",
   "ohlc_bad = OHLC 自洽存量复验（gate OHLC_INCONSISTENT 存量面——K016 修复后预期零）"
  ]
 }
