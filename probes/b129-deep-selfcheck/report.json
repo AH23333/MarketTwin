@@ -1,0 +1,63 @@
+{
+  "batch": "B129",
+  "kind": "deep-selfcheck",
+  "date": "2026-11-14",
+  "command_basis": "user: Continue if you have next steps (queue item 4)",
+  "faces": {
+    "git": {
+      "head": "d4a6c3d (docs(work) B128 收口)",
+      "tree_clean_at_start": true
+    },
+    "counters": {
+      "B": 129,
+      "G": 62,
+      "G_gaps": [],
+      "E": 104,
+      "E_gaps": [],
+      "K": 18,
+      "K_gaps": [],
+      "D_max": 155,
+      "D_rows": 155,
+      "D_gaps": [],
+      "O": 8,
+      "code_files_lsfiles": 155
+    },
+    "db_readonly": {
+      "bars": 441613,
+      "bars_segments": {
+        "BJ": [143041, 357],
+        "CN_A": [273122, 554],
+        "US_EQ": [25450, 50]
+      },
+      "bars_max_ts_all_segments": "2026-11-13",
+      "corporate_actions": 1892,
+      "trade_dates": 8797,
+      "st_status": 12491,
+      "st_symbols": 49,
+      "st_window": ["2024-11-04", "2026-11-13"]
+    },
+    "contracts_regen": {
+      "generate_py": "packages/contracts/generate.py write_generated()",
+      "git_diff": "empty"
+    },
+    "pytest_full": {
+      "collected_sum": 474,
+      "collected_files": 61,
+      "dots": "72x6+42=474",
+      "passed": 474,
+      "elapsed_s": 138.26,
+      "rc": 0
+    }
+  },
+  "findings": [
+    {
+      "id": 1,
+      "severity": "docs-reading-typo",
+      "where": "E104 收口读数（work/04 x2 + work/07 x2）",
+      "what": "「施行日后 32 只维持 ST」笔误",
+      "truth": "施行日后 33 只戴帽；其中 3 只 7-8 月摘帽（600165 止 2026-08-25 / 000820 止 2026-07-29 / 000711 止 2026-08-28）；30 只维持至窗口尾 2026-11-13",
+      "fix": "四处已修正（B129 批内 docs 面——零代码零库变更）"
+    }
+  ],
+  "verdict": "五面全过——发现 1（E104 读数笔误）当场修正——纯审计批零代码零库变更"
+}
