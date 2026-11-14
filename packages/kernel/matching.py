@@ -8,6 +8,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 from .fees import compute_costs, compute_slippage
+from .shorts import short_margin_used
 from .types import (
     AccountState, Bar, CostBreakdown, Fill, MarketProfile, OrderIntent,
     OrderType, Position, Reject, RejectReason, ShortPosition, Side, StepResult,
@@ -95,11 +96,16 @@ def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
 
 
 def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
-         profile: MarketProfile, segment: str = "main") -> StepResult:
+         profile: MarketProfile, segment: str = "main",
+         profile_for=None) -> StepResult:
     """处理一根 bar：pending（GTC 续挂）+ 本批新单 ⇒ fills/rejects/costs/new_state/nav。
 
     调用约定（G019 前视防线）：信号在 bar t 收盘后产生的订单，必须作为 `orders`
     随 **bar t+1** 传入。内核以传入 bar 的 open 为市价成交基准 ⇒ ⛔ 用信号 bar close 成交。
+
+    D157：`profile_for(symbol_id) -> MarketProfile` 可选注入（盘层 =
+    server._profile_for）——融券保证金账户级净额合并需跨 symbol 画像 ratio；
+    未注入 ⇒ 退化为本 symbol 画像（单 symbol 状态与旧 per-symbol 口径恒等）。
     """
     # T+1 解锁：仅当进入新交易日（bar.ts ≠ last_trade_date ⇒ 幂等，同 bar 多次 step ⛔ 重复解锁）
     st = state
@@ -224,13 +230,16 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         if o.side in (Side.BUY, Side.COVER) and notional + costs.total > st.cash:
             rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_CASH, o.qty)); continue
 
-        # ---- 融券保证金约束（D154 per-symbol 合并口径：成交后现金（含融券所得）≥
-        # （本 symbol 存量 entry notional + 本单 notional）× ratio；跨 symbol 合并
-        # 留二期（与自动强平同期））。----
+        # ---- 融券保证金约束（D157 账户级净额合并：req = Σ 全 symbol 空头
+        # entry × 各自画像 ratio（short_margin_used 单源）+ 本单增量
+        # notional × ratio；现金侧含本单融券所得（cash + notional）。
+        # profile_for 未注入 ⇒ 退化本 symbol 画像（D154 旧 per-symbol 口径
+        # 对单 symbol 状态恒等——存量证人零漂移）。----
         if o.side == Side.SHORT and profile.short_margin_ratio > ZERO:
-            sh = st.short(o.symbol_id)
-            entry_total = sh.avg_entry_price * Decimal(sh.qty) + notional
-            if st.cash + notional - costs.total < entry_total * profile.short_margin_ratio:
+            pf = profile_for if profile_for is not None else (lambda _s: profile)
+            req = short_margin_used(st, pf) \
+                + notional * profile.short_margin_ratio
+            if st.cash + notional - costs.total < req:
                 rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_MARGIN,
                                       o.qty)); continue
 

@@ -38,8 +38,9 @@ def accrue_short_fee(state: AccountState, symbol_id: str, as_of: str,
 def short_margin_used(state: AccountState, profile_for) -> Decimal:
     """D154：账户级融券保证金占用仪表（Σ entry notional × 画像 margin ratio——
     profile_for 可注入（盘层 = server._profile_for 逐 short 路由；kernel 证人 =
-    lambda 恒画像）。跨 symbol 合并口径 vs step 内 per-symbol 检查口径差异注记
-    （自动强平二期整合）。"""
+    lambda 恒画像）。D157：口径统一——本函数即账户级保证金 requirement 单源
+    （matching SHORT 分支合并消费：Σ 存量 + 本单增量 × ratio；D154「仪表 vs
+    step per-symbol 检查口径差异」注记废止）。"""
     total = ZERO
     for s in state.shorts:
         if s.qty > 0:

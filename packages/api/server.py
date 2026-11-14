@@ -715,7 +715,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
                 st, actions_applied = _apply_due_actions(live_store, st, bar.ts)
                 st = _accrue_short_fees(st, bar.ts)   # D154：融券费 checkpoint 计提
-                res = kernel_step(st, bar, (intent,), prof, segment)
+                res = kernel_step(st, bar, (intent,), prof, segment,
+                                  profile_for=_profile_for)   # D157 账户级保证金合并
                 # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
                 _save_account(con, sid, res.new_state)
                 con.commit()
@@ -800,7 +801,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                else "bjb" if sym.startswith(("8", "4", "92"))
                                else "main")   # O8 板别判定先例 + D114 北交所 bjb
                     # D153：逐 symbol 画像路由（CN/US 混合挂单账户）
-                    res = kernel_step(st, bar, (), _profile_for(sym), segment)
+                    res = kernel_step(st, bar, (), _profile_for(sym), segment,
+                                      profile_for=_profile_for)   # D157 账户级保证金合并
                     st = res.new_state
                     fills_all.extend({"order_id": f.order_id, "qty": f.qty,
                                       "price": str(f.price),
