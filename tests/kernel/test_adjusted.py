@@ -21,13 +21,23 @@ def _orders():
 
 
 def witness_g020(impl):
-    """adj_factor 变 ⇒ 成交价/费用 ⛔ 变（费用只认实际成交额）。"""
+    """adj_factor 变 ⇒ 成交价/费用 ⛔ 变（费用只认实际成交额）。
+    D149 随动：ranged bar ⇒ 滑点/冲击双线加成（E102 标定 cn_a spread_frac=0.01/
+    impact_coef=1——独立复算）；显性层 26.00 不变（万2.5 含规费：25+0+1）。"""
+    from decimal import ROUND_HALF_UP
     s = AccountState(account_id="A", season_id="S", cash=D("1000000"))
     r1 = impl(s, _bar("1"), _orders(), P)
     r2 = impl(s, _bar("1.5"), _orders(), P)
     assert r1.fills == r2.fills and r1.costs.total == r2.costs.total
     assert r1.fills[0].price == D("10.00")            # 实际价，⛔ 复权价 15
-    assert r1.costs.total == D("26.00")               # 万2.5 含规费：25+0+1
+    ln_hl = (D("10.50") / D("9.80")).ln()             # σ_P 独立复算（⛔ import 实现）
+    sigma = (ln_hl * ln_hl / (D(4) * D(2).ln())).sqrt()
+    q = D("0.01")
+    spread = (D("100000") * D("0.01") * sigma).quantize(q, rounding=ROUND_HALF_UP)
+    impact = (D("100000") * sigma * (D("10000") / D("100000")).sqrt()).quantize(
+        q, rounding=ROUND_HALF_UP)
+    assert r1.costs.spread_cost == spread and r1.costs.impact_cost == impact
+    assert r1.costs.total == D("26.00") + spread + impact   # 显性 26 + 滑点双线
 
 
 def test_g020_positive():

@@ -6,13 +6,14 @@ from .types import (
     AccountState, StepResult, CorporateAction, MarketProfile, FeeTable,
     Side, OrderType, Tif, RejectReason, money,
 )
-from .fees import compute_costs
-from .matching import step, expire_day_orders
+from .fees import compute_costs, compute_slippage
+from .matching import step, expire_day_orders, parkinson_sigma
 from .actions import apply_action
 
 __all__ = [
     "Bar", "OrderIntent", "Fill", "Reject", "CostBreakdown", "Position",
     "AccountState", "StepResult", "CorporateAction", "MarketProfile", "FeeTable",
     "Side", "OrderType", "Tif", "RejectReason", "money",
-    "compute_costs", "step", "expire_day_orders", "apply_action",
+    "compute_costs", "compute_slippage", "step", "expire_day_orders",
+    "parkinson_sigma", "apply_action",
 ]

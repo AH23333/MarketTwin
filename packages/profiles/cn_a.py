@@ -48,7 +48,14 @@ def cn_a_profile(**overrides) -> MarketProfile:
         segment_lots=CN_A_SEGMENT_LOTS,
         dividend_withholding=Decimal("0"),           # 开关默认 OFF（D23）
         dividend_tax_tiered=True,                    # A股差别化红利税（D148——三档 20%/10%/0%）
-        read_date="2026-11-08",                       # 现读日期戳（E007/E008/E013）
+        # D149 滑点标定（E102 探针 2026-11-14：CN LIVE 416,163 行 avg_close=20.3861
+        # / avg_σ_P=0.0244964）——半价差目标 = 半 tick 0.005/avg_close ≈ 2.45bp
+        # ⇒ spread_frac = 0.000245/0.024496 = 0.01（σ_P 的 1%——波幅联动：
+        # 波动聚集 ⇒ 价差扩张的真实方向；flat bar ⇒ 0）；impact_coef = 1（平方根
+        # 法则实证锚 Y≈1——10% 参与率上限 × avg σ_P ⇒ 冲击 ≈ 77bp 上界）。
+        spread_frac=Decimal("0.01"),
+        impact_coef=Decimal("1"),
+        read_date="2026-11-14",                       # 现读日期戳（E007/E008/E013/E102）
     )
     if overrides:
         from dataclasses import replace

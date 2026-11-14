@@ -48,9 +48,19 @@ def test_g035_positive_parity_kernel_vs_runner():
     fa = ra.fills[0][1]        # (bar_ts, Fill)
     fb = fills_b[0]            # 手搭是纯 Fill
     assert (fa.order_id, fa.qty, fa.price, fa.fill_ratio) == (fb.order_id, fb.qty, fb.price, fb.fill_ratio)
-    assert fa.costs.total == fb.costs.total == D("5.01")
     # 真 golden 计算（不是记忆）：100×10.15=1015 元 ⇒ 佣金 max(0.25375,5)=5.00【最低佣金生效】
-    # + 过户 1015×0.00001=0.010150→0.01 ⇒ 5.01；10 万场景的 26.00 是另一码事（G012/B011 golden）
+    # + 过户 1015×0.00001=0.010150→0.01 ⇒ 5.01；10 万场景的 26.00 是另一码事（G012/B011 golden）。
+    # D149 随动：ranged bar ⇒ 滑点/冲击双线加成（E102 标定 cn_a spread_frac=0.01/
+    # impact_coef=1——σ_P/参与率独立复算 ⛔ import 实现）；显性层 5.01 不变。
+    from decimal import ROUND_HALF_UP
+    b1 = bars[1]
+    ln_hl = (b1.high / b1.low).ln()
+    sigma = (ln_hl * ln_hl / (D(4) * D(2).ln())).sqrt()
+    q = D("0.01")
+    spread = (D("1015") * D("0.01") * sigma).quantize(q, rounding=ROUND_HALF_UP)
+    impact = (D("1015") * sigma * (D(100) / D(b1.volume)).sqrt()).quantize(
+        q, rounding=ROUND_HALF_UP)
+    assert fa.costs.total == fb.costs.total == D("5.01") + spread + impact
     assert ra.track[-1][1] == navs_b[-1]
 
 

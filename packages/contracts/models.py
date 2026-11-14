@@ -148,6 +148,8 @@ class MarketProfile(_Wire):
     segment_lots: list[tuple[str, int]] = []
     dividend_withholding: Decimal = Decimal("0")
     dividend_tax_tiered: bool = False    # D148：A股差别化红利税开关（CN_A True）
+    spread_frac: Decimal = Decimal("0")   # D149：滑点价差层标定系数（0 = OFF；cn_a 0.01）
+    impact_coef: Decimal = Decimal("0")   # D149：滑点冲击层系数（0 = OFF；cn_a 1）
     read_date: str = ""
 
 

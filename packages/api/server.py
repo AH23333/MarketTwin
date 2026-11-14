@@ -735,6 +735,17 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)               # D102：账户状态真加载
+                # D150：settle 尾部行动应用（D146 ④——盲盘快照窗口整合）：计息/强平前
+                # (cursor, 盲盘窗末] 行动到账——建仓后不再交易直接 settle 的窗内
+                # 分红/拆股死线（窗口端 = 盲盘快照 max ts——赛季数据面边界 ⛔ 越季）。
+                settle_actions: list = []
+                if snap["blind_bars"] and live_store is not None:
+                    end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
+                    from profiles.cn_a import cn_a_profile
+                    st, settle_actions = _apply_due_actions(
+                        live_store, st, cn_a_profile(), end_ts)
+                    if settle_actions:
+                        _save_account(con, sid, st)    # 无贷款路径原只读——行动落账需持久化
                 if st.loan_principal + st.loan_interest_accrued > 0:
                     from kernel.loan import (accrue_interest, apply_repay,
                                              check_margin_call, margin_ratio)
@@ -799,6 +810,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
                                         "divergence": r["divergence"],
                                         "diverged": r["diverged"],
+                                        "actions_applied": settle_actions,   # D150 可见性
                                         "loan": loan_note,
                                         "margin_call": margin_call,
                                         "liquidation": liquidation,

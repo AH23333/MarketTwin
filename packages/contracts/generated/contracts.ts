@@ -123,6 +123,8 @@ export interface MarketProfile {
   segment_lots?: [string, number][];
   dividend_withholding?: string;
   dividend_tax_tiered?: boolean;
+  spread_frac?: string;
+  impact_coef?: string;
   read_date?: string;
 }
 

@@ -236,6 +236,8 @@ class MarketProfile:
     segment_lots: tuple[tuple[str, int], ...] = ()         # 板别最小单位（科创板 200 起）
     dividend_withholding: Decimal = ZERO    # 开关默认 OFF（D23）
     dividend_tax_tiered: bool = False       # A股差别化红利税开关（D148——CN_A True）
+    spread_frac: Decimal = ZERO             # 滑点价差层标定系数（D149——0 = OFF；σ_P 驱动——flat bar ⇒ 0）
+    impact_coef: Decimal = ZERO             # 滑点冲击层系数（D149——0 = OFF；平方根法则锚 cn_a=1）
     read_date: str = ""                     # 画像现读日期戳（B007 时效教训）
 
     def limit_pct(self, segment: str) -> Decimal | None:

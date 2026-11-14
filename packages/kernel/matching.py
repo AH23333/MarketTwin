@@ -6,13 +6,23 @@ from __future__ import annotations
 from dataclasses import replace
 from decimal import Decimal
 
-from .fees import compute_costs
+from .fees import compute_costs, compute_slippage
 from .types import (
     AccountState, Bar, CostBreakdown, Fill, MarketProfile, OrderIntent,
     OrderType, Position, Reject, RejectReason, Side, StepResult, Tif, money,
 )
 
 ZERO = Decimal("0")
+FOUR_LN2 = Decimal("4") * Decimal("2").ln()   # Parkinson 分母（D149——确定性常量）
+
+
+def parkinson_sigma(bar: Bar) -> Decimal:
+    """D149：Parkinson 日波幅 σ_P = √(ln(H/L)² / (4·ln2))——bar 派生、无 I/O、
+    确定性（Decimal 原生 ln/sqrt）；flat bar（一字板/合成桩）⇒ 0 ⇒ 滑点双零。"""
+    if bar.high <= bar.low or bar.low <= ZERO:
+        return ZERO
+    r = (bar.high / bar.low).ln()
+    return (r * r / FOUR_LN2).sqrt()
 
 
 def _sort_key(o: OrderIntent):
@@ -151,6 +161,17 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         notional = money(price * Decimal(filled))
         costs = compute_costs(notional, filled, o.side, profile)
 
+        # ---- 滑点/冲击成本线（D149——第 2/3 层标定兑现）----
+        # σ_P bar 派生（flat ⇒ 0 ⇒ 存量 flat-bar golden 零影响）；市价化成交
+        # （MARKET/STOP）付价差（吃单方），限价化（LIMIT/STOP_LIMIT）⛔（限价保护）。
+        sigma = parkinson_sigma(bar)
+        participation = Decimal(filled) / Decimal(bar.volume)
+        spread_c, impact_c = compute_slippage(
+            notional, sigma, participation,
+            o.type in (OrderType.MARKET, OrderType.STOP), profile)
+        if spread_c or impact_c:
+            costs = replace(costs, spread_cost=spread_c, impact_cost=impact_c)
+
         # ---- 现金约束（买入）----
         if o.side == Side.BUY and notional + costs.total > st.cash:
             rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_CASH, o.qty)); continue
@@ -195,7 +216,8 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
             st = replace(st, cash=st.cash + notional - costs.total).with_pos(pos)
 
         fills.append(Fill(o.order_id, bar.ts, filled, price,
-                          money(Decimal(filled) / Decimal(o.qty)), costs))
+                          money(Decimal(filled) / Decimal(o.qty)), costs,
+                          estimated_costs=bool(spread_c or impact_c)))   # D149 估计标记
         total = CostBreakdown(
             commission=total.commission + costs.commission,
             stamp_tax=total.stamp_tax + costs.stamp_tax,
@@ -204,6 +226,8 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
             regulatory_fee=total.regulatory_fee + costs.regulatory_fee,
             sec_fee=total.sec_fee + costs.sec_fee,
             finra_taf=total.finra_taf + costs.finra_taf,
+            spread_cost=total.spread_cost + costs.spread_cost,
+            impact_cost=total.impact_cost + costs.impact_cost,
         )
 
         # ---- 剩余量按 TIF（G018）----

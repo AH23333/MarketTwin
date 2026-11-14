@@ -55,5 +55,30 @@ def compute_costs(notional: Decimal, qty: int, side: Side,
         regulatory_fee=regulatory,
         sec_fee=sec,
         finra_taf=taf,
-        # spread_cost / impact_cost：MVP 接口形状，Y 未标定 ⇒ 0 + 估计标记在 Fill 层（D22，M2 标定）
+        # spread_cost / impact_cost：D149 起由 compute_slippage 计算（matching 接线）——
+        # 显性费用层（本函数）恒 0；E102 标定（cn_a spread_frac=0.01 / impact_coef=1）。
     )
+
+
+def compute_slippage(notional: Decimal, sigma: Decimal, participation: Decimal,
+                     market_priced: bool,
+                     profile: MarketProfile) -> tuple[Decimal, Decimal]:
+    """D149：滑点/冲击成本线（七层成本第 2/3 层——D22 接口形状的标定兑现）。
+
+    - 价差层：spread = notional × spread_frac × σ_P——市价化成交（MARKET/STOP）
+      付（吃单方跨价差）；限价化（LIMIT/STOP_LIMIT）⛔（限价保护——D22 排队
+      语义已有参与率 cap 保守）。
+    - 冲击层：impact = notional × impact_coef × σ_P × √participation——一切成交
+      付（平方根法则；参与率 = filled/volume）。
+    - σ_P 由调用方按 bar 派生（Parkinson——flat bar ⇒ 0 ⇒ 双零——一字板/合成桩
+      存量 golden 零影响锚）；两系数 0（OFF 画像）⇒ 双零。
+    - 成本线承载：成交价 ⛔ 变（Fill.estimated_costs 标记——D22「estimated 标记」兑现）。
+    """
+    spread = ZERO
+    if market_priced and profile.spread_frac and sigma > ZERO:
+        spread = money(Decimal(notional) * profile.spread_frac * sigma)
+    impact = ZERO
+    if profile.impact_coef and sigma > ZERO and participation > ZERO:
+        impact = money(Decimal(notional) * profile.impact_coef * sigma
+                       * participation.sqrt())
+    return spread, impact
