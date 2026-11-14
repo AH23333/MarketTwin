@@ -97,7 +97,7 @@
  },
  "us_eq": {
   "symbols": 50,
-  "rows": 25400,
+  "rows": 25450,
   "jumps": 13,
   "jump_on_action": 2,
   "jump_off_action": 0,
@@ -110,7 +110,7 @@
   "pl_samples": [],
   "ohlc_bad": 0,
   "ohlc_samples": [],
-  "jump_rate": 0.000513
+  "jump_rate": 0.000512
  },
  "notes": [
   "跳变日 ∈ actions 表 = 除权除息未复权预期（adj_factor 恒 1 口径——D49/B011）",
