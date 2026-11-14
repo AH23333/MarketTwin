@@ -200,8 +200,11 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
     封锁在 live 盘从未生效的补救）。涨停价 = ROUND_HALF_UP(前收 × (1+板位幅率),
     0.01)（A 股四舍五入到分口径）；封板 ⇔ close ≥ 涨停价 / close ≤ 跌停价
     （schema DECIMAL(18,4) 精确无浮点噪）。板位幅率 = profiles.cn_a
-    CN_A_BOARD_LIMITS 前缀表（主板 10%/创业板·科创板 20%/北交所 30%——ST 2026
-    新规幅率同板位 ⇒ 前缀口径无 ST 洞）。除权除息日参考价校正 = (前收 − 现金红利)
+    CN_A_BOARD_LIMITS 前缀表（主板 10%/创业板·科创板 20%/北交所 30%）。D155：
+    ST 动态段位——主板段位 ∧ ts < CN_A_ST_UNIFY_DATE（2026-07-06 施行——E013）
+    ∧ live_store.is_st（正行 st_status 表——缺行 False）⇒ 幅率 0.05
+    （CN_A_ST_MAIN_LIMIT_OLD——旧规主板 ST ±5% 补洞；施行日后统一 10%；
+    创/科 ST 幅率同板位无 ST 分支）。除权除息日参考价校正 = (前收 − 现金红利)
     / 拆股倍数（同日先派后拆 D125 口径——大额送转除权日 ⛔ 假跌停封锁卖单）；
     参考价 ≤ 0（异常数据）⇒ 不派生。无前收（新股/首日/无行情）⇒ (False, False)
     （上市首日无涨跌幅近似）。D153：US 字母码 ⇒ (False, False)（US 无涨跌幅
@@ -212,7 +215,8 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
     if prev_row is None:
         return False, False
     from decimal import Decimal as _D, ROUND_HALF_UP as _RHU
-    from profiles.cn_a import CN_A_BOARD_LIMITS, CN_A_MAIN_LIMIT
+    from profiles.cn_a import (CN_A_BOARD_LIMITS, CN_A_MAIN_LIMIT,
+                               CN_A_ST_MAIN_LIMIT_OLD, CN_A_ST_UNIFY_DATE)
     ref = _D(str(prev_row["close"]))
     for r in sorted(live_store.read_actions("LIVE", symbol_id, str(cur_row["ts"]),
                                             str(cur_row["ts"])),
@@ -228,6 +232,12 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
         if symbol_id.startswith(pref):
             lim = v
             break
+    # D155：ST 动态段位——主板段位（前缀表未命中 ⇒ lim==主板幅率）∧ 施行日前
+    # ∧ is_st（正行表单日查——缺行 False 保守缺省）⇒ 旧规 ±5%。
+    if (lim == CN_A_MAIN_LIMIT
+            and str(cur_row["ts"]) < CN_A_ST_UNIFY_DATE
+            and live_store.is_st("LIVE", symbol_id, str(cur_row["ts"]))):
+        lim = CN_A_ST_MAIN_LIMIT_OLD
     up = (ref * (_D(1) + lim)).quantize(_D("0.01"), rounding=_RHU)
     dn = (ref * (_D(1) - lim)).quantize(_D("0.01"), rounding=_RHU)
     close = _D(str(cur_row["close"]))

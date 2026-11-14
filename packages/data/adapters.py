@@ -52,6 +52,27 @@ class BaostockProvider:
             bs.logout()
         return out
 
+    def fetch_st_status(self, symbols, start, end):
+        """D155：ST 风险警示逐日状态（query_history_k_data_plus isST 字段——E006/E018 端点）。
+        返回正行 [(symbol_id, ts)]（isST=='1' 的日 only——ST 稀疏正行存储，缺 ⇒ 非 ST）。"""
+        import baostock as bs
+        bs.login()
+        out = []
+        try:
+            for sym in symbols:
+                code = sym if sym.startswith(("sh.", "sz.")) else _to_bs_code(sym)
+                rs = bs.query_history_k_data_plus(
+                    code, "date,isST", start_date=start, end_date=end,
+                    frequency="d", adjustflag="3")
+                while rs.error_code == "0" and rs.next():
+                    d = rs.get_row_data()
+                    # ⛔ 字段序钉（B042 家族）：fields = date,isST ⇒ d[0]=date d[1]=isST
+                    if d[1] == "1":
+                        out.append((sym, d[0]))
+        finally:
+            bs.logout()
+        return out
+
     def fetch_corporate_actions(self, symbols, start, end):
         import baostock as bs
         bs.login()

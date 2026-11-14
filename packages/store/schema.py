@@ -51,6 +51,20 @@ CREATE TABLE IF NOT EXISTS trade_dates (
 )
 """
 
+# D155：ST 风险警示状态（正行存储——is_st=1 行 only；缺行 ⇒ 非 ST——保守缺省零误封）。
+# 数据源 = baostock query_history_k_data_plus isST（逐 symbol 逐日 0/1——E006/E018 端点）。
+ST_STATUS_DDL = """
+CREATE TABLE IF NOT EXISTS st_status (
+    board       VARCHAR NOT NULL,             -- LIVE
+    symbol_id   VARCHAR NOT NULL,
+    ts          DATE NOT NULL,                -- 状态日（逐交易日）
+    is_st       BOOLEAN NOT NULL,             -- 恒 TRUE（正行存储）
+    source_id   VARCHAR NOT NULL,
+    ingested_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (board, symbol_id, ts)
+)
+"""
+
 # 列清单唯一出处（G007 grep 证人 + data 层 normalize 对齐用）
 BARS_COLUMNS = (
     "board", "season_id", "symbol_id", "ts",

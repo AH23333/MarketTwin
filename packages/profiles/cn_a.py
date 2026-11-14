@@ -37,7 +37,8 @@ CN_A_SEGMENT_LOTS = (
 # 前缀→幅率：主板（沪 60x / 深 000/001/002/003）±10%（默认——CN_A_MAIN_LIMIT）；
 # 创业板 300/301/302 + 科创板 688/689 ±20%；北交所 8x/4x/920xxx ±30%。
 # ST 2026 新规风险警示幅率同板位（st_main 10% / st_chinext 20% / st_star 20%——
-# E013）⇒ 前缀口径无 ST 洞（ST 识别不可得也不失真）。
+# E013）⇒ 前缀口径无 ST 洞——**仅施行日 2026-07-06 后成立**（D155：施行日前
+# 主板 ST ±5% ⇒ _derive_seal ST 感知分支补洞，见 CN_A_ST_UNIFY_DATE）。
 # ⚠ 双声明交叉引用：data/ingest._LIMIT_BY_BOARD = 同源幅率 + 0.5pt 容差（suspect
 # 审计口径）——改此处必查彼处（K015 多声明点教训）；段位名口径见 CN_A_SEGMENT_LIMITS。
 CN_A_MAIN_LIMIT = Decimal("0.10")
@@ -48,6 +49,12 @@ CN_A_BOARD_LIMITS = (
     ("8", Decimal("0.30")), ("4", Decimal("0.30")),
     ("92", Decimal("0.30")),                                 # 北交所（D114）
 )
+
+# D155：ST 动态段位时间线（E013 一手实测）——2026-07-06 施行日前主板风险警示
+# ±5%（旧规），施行日统一入 ±10%。库窗跨施行日 ⇒ _derive_seal 按日分界：
+# 主板段位 ∧ ts < 施行日 ∧ is_st ⇒ 幅率 0.05（正行 st_status 表——缺行 False）。
+CN_A_ST_MAIN_LIMIT_OLD = Decimal("0.05")   # 主板 ST 旧幅率（施行日前）
+CN_A_ST_UNIFY_DATE = "2026-07-06"          # 2026 修订施行日（主板 ST 统一 10%）
 
 
 def cn_a_profile(**overrides) -> MarketProfile:

@@ -9,7 +9,7 @@ from pathlib import Path
 import duckdb
 
 from .schema import (BARS_COLUMNS, BARS_DDL, BOARD_VALUES, FRESHNESS_VALUES,
-                     CORPORATE_ACTIONS_DDL, TRADE_DATES_DDL)
+                     CORPORATE_ACTIONS_DDL, TRADE_DATES_DDL, ST_STATUS_DDL)
 
 _BAR_PLACEHOLDERS = ", ".join(["?"] * len(BARS_COLUMNS))
 
@@ -27,6 +27,7 @@ class Store:
         self.con.execute(BARS_DDL)
         self.con.execute(CORPORATE_ACTIONS_DDL)
         self.con.execute(TRADE_DATES_DDL)
+        self.con.execute(ST_STATUS_DDL)
 
     # ---------- bars ----------
     def upsert_bars(self, rows) -> int:
@@ -108,12 +109,43 @@ class Store:
             [market, dt.date.fromisoformat(d)]).fetchone()
         return None if r is None else bool(r[0])
 
+    # ---------- ST 风险警示状态（D155：正行存储——缺行 ⇒ 非 ST） ----------
+    def upsert_st_status(self, rows) -> int:
+        """rows: iterable[dict]（board/symbol_id/ts/is_st/source_id——ingested_at 缺省 now）。
+        正行 upsert（is_st=1 行）幂等；(board,symbol_id,ts) 主键替换。"""
+        batch = [(r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),
+                  bool(r["is_st"]), r["source_id"],
+                  r.get("ingested_at", dt.datetime.now(dt.timezone.utc)))
+                 for r in rows]
+        if batch:
+            self.con.executemany(
+                "INSERT OR REPLACE INTO st_status VALUES (?, ?, ?, ?, ?, ?)", batch)
+        return len(batch)
+
+    def read_st_status(self, board: str, symbol_id: str, start: str, end: str) -> list[dict]:
+        cols = [d[0] for d in self.con.execute(
+            "SELECT column_name FROM duckdb_columns() WHERE table_name='st_status' "
+            "ORDER BY column_index").fetchall()]
+        rows = self.con.execute(
+            "SELECT * FROM st_status WHERE board=? AND symbol_id=? "
+            "AND ts BETWEEN ? AND ? ORDER BY ts",
+            [board, symbol_id, dt.date.fromisoformat(start),
+             dt.date.fromisoformat(end)]).fetchall()
+        return [dict(zip(cols, r)) for r in rows]
+
+    def is_st(self, board: str, symbol_id: str, d: str) -> bool:
+        """单日 ST 状态；缺行/空表 ⇒ False（保守缺省零误封——D155）。"""
+        r = self.con.execute(
+            "SELECT is_st FROM st_status WHERE board=? AND symbol_id=? AND ts=?",
+            [board, symbol_id, dt.date.fromisoformat(d)]).fetchone()
+        return bool(r[0]) if r is not None else False
+
     # ---------- Parquet 导出/导入（duckdb 原生，⛔ pyarrow） ----------
     def export_parquet(self, out_dir: str | Path) -> list[str]:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         written = []
-        for table in ("bars", "corporate_actions", "trade_dates"):
+        for table in ("bars", "corporate_actions", "trade_dates", "st_status"):
             p = out / f"{table}.parquet"
             self.con.execute(f"COPY {table} TO '{p.as_posix()}' (FORMAT PARQUET)")
             written.append(str(p))
