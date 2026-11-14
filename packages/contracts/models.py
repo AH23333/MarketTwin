@@ -90,6 +90,7 @@ class Position(_Wire):
     avail_qty: int = 0
     bought_today: int = 0
     cost_basis: Decimal = Decimal("0")
+    lots: list[tuple[str, int]] = []   # D148：FIFO 台账（买入日, 数量）
 
 
 class AccountState(_Wire):
@@ -100,6 +101,7 @@ class AccountState(_Wire):
     last_price: list[tuple[str, Decimal]] = []
     pending_orders: list[OrderIntent] = []
     last_trade_date: str = ""
+    last_action_date: str = ""        # D147：企业行动游标（'' = 未起算 ⛔ 追溯）
     loan_principal: Decimal = Decimal("0")           # D109：契约欠账补齐（B069 kernel 加字段未随动——B080 全量回归暴露——潜伏 10 批）
     loan_interest_accrued: Decimal = Decimal("0")    # D109：同上（G008 字段集对拍 assert_fields_aligned）
 
@@ -145,6 +147,7 @@ class MarketProfile(_Wire):
     segment_limits: list[tuple[str, Decimal]] = []
     segment_lots: list[tuple[str, int]] = []
     dividend_withholding: Decimal = Decimal("0")
+    dividend_tax_tiered: bool = False    # D148：A股差别化红利税开关（CN_A True）
     read_date: str = ""
 
 

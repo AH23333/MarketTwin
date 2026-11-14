@@ -47,6 +47,7 @@ def cn_a_profile(**overrides) -> MarketProfile:
         segment_limits=CN_A_SEGMENT_LIMITS,
         segment_lots=CN_A_SEGMENT_LOTS,
         dividend_withholding=Decimal("0"),           # 开关默认 OFF（D23）
+        dividend_tax_tiered=True,                    # A股差别化红利税（D148——三档 20%/10%/0%）
         read_date="2026-11-08",                       # 现读日期戳（E007/E008/E013）
     )
     if overrides:

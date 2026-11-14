@@ -65,6 +65,7 @@ export interface Position {
   avail_qty?: number;
   bought_today?: number;
   cost_basis?: string;
+  lots?: [string, number][];
 }
 
 export interface AccountState {
@@ -75,6 +76,7 @@ export interface AccountState {
   last_price?: [string, string][];
   pending_orders?: OrderIntent[];
   last_trade_date?: string;
+  last_action_date?: string;
   loan_principal?: string;
   loan_interest_accrued?: string;
 }
@@ -120,6 +122,7 @@ export interface MarketProfile {
   segment_limits?: [string, string][];
   segment_lots?: [string, number][];
   dividend_withholding?: string;
+  dividend_tax_tiered?: boolean;
   read_date?: string;
 }
 

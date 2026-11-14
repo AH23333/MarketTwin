@@ -128,6 +128,7 @@ class Position:
     avail_qty: int = 0              # T+1 解锁后可卖
     bought_today: int = 0           # 当日买入锁定（G015）
     cost_basis: Decimal = ZERO      # 摊薄成本（未复权口径）
+    lots: tuple[tuple[str, int], ...] = ()   # FIFO 持股台账 (买入日, 数量)——红利税定档载体（D148）
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class AccountState:
     last_price: tuple[tuple[str, Decimal], ...] = ()
     pending_orders: tuple[OrderIntent, ...] = ()
     last_trade_date: str = ""                 # T+1 解锁幂等锚（同 bar 多次 step ⛔ 重复解锁）
+    last_action_date: str = ""                # 企业行动游标（D147——(cursor, as_of] 窗口——'' = 未起算 ⛔ 追溯）
     loan_principal: Decimal = ZERO            # 贷款未偿本金（D97 一期——Decimal 原生 D39）
     loan_interest_accrued: Decimal = ZERO     # 贷款应计利息（单利——只对本金计息）
 
@@ -233,6 +235,7 @@ class MarketProfile:
     segment_limits: tuple[tuple[str, Decimal], ...] = ()   # 板别涨跌幅子表（E013）
     segment_lots: tuple[tuple[str, int], ...] = ()         # 板别最小单位（科创板 200 起）
     dividend_withholding: Decimal = ZERO    # 开关默认 OFF（D23）
+    dividend_tax_tiered: bool = False       # A股差别化红利税开关（D148——CN_A True）
     read_date: str = ""                     # 画像现读日期戳（B007 时效教训）
 
     def limit_pct(self, segment: str) -> Decimal | None:

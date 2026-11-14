@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS account_states (
   last_trade_date TEXT NOT NULL DEFAULT '',
   last_price TEXT NOT NULL DEFAULT '',
   pending_orders TEXT NOT NULL DEFAULT '',
+  last_action_date TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 """
@@ -52,14 +53,18 @@ def _load_account(con: sqlite3.Connection, sid: str):
                               Side, Tif)
     row = con.execute("SELECT account_id, cash, positions, loan_principal,"
                       " loan_interest_accrued, last_trade_date, last_price,"
-                      " pending_orders FROM account_states WHERE season_id=?",
+                      " pending_orders, last_action_date FROM account_states"
+                      " WHERE season_id=?",
                       (sid,)).fetchone()
     if row is None:
         return AccountState(account_id="acct-" + sid, season_id=sid)   # 默认初始态
     positions = tuple(Position(symbol_id=p["symbol_id"], qty=int(p["qty"]),
                                avail_qty=int(p["avail_qty"]),
                                bought_today=int(p["bought_today"]),
-                               cost_basis=_D(p["cost_basis"]))
+                               cost_basis=_D(p["cost_basis"]),
+                               lots=tuple((l[0], int(l[1]))
+                                          for l in p.get("lots", ()))
+                               )                     # D148：lots 反解（旧行缺键 ⇒ () 回退档）
                       for p in json.loads(row[2]))
     last_price = tuple((k, _D(v)) for k, v in json.loads(row[6]).items()) \
         if row[6] else ()
@@ -74,7 +79,8 @@ def _load_account(con: sqlite3.Connection, sid: str):
                         positions=positions, loan_principal=_D(row[3]),
                         loan_interest_accrued=_D(row[4]),
                         last_trade_date=row[5] or "",
-                        last_price=last_price, pending_orders=pending)
+                        last_price=last_price, pending_orders=pending,
+                        last_action_date=row[8] or "")
 
 
 def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
@@ -84,7 +90,8 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
     import datetime as _dt
     positions_json = json.dumps(
         [{"symbol_id": p.symbol_id, "qty": p.qty, "avail_qty": p.avail_qty,
-          "bought_today": p.bought_today, "cost_basis": str(p.cost_basis)}
+          "bought_today": p.bought_today, "cost_basis": str(p.cost_basis),
+          "lots": [[d, q] for d, q in p.lots]}      # D148：FIFO 台账序列化
          for p in st.positions], sort_keys=True)
     last_price_json = json.dumps({s: str(v) for s, v in st.last_price},
                                  sort_keys=True) if st.last_price else ""
@@ -98,12 +105,47 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
     con.execute("INSERT OR REPLACE INTO account_states"
                 " (season_id, account_id, cash, positions, loan_principal,"
                 "  loan_interest_accrued, last_trade_date, last_price,"
-                "  pending_orders, updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                "  pending_orders, last_action_date, updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (sid, st.account_id, str(st.cash), positions_json,
                  str(st.loan_principal), str(st.loan_interest_accrued),
                  st.last_trade_date, last_price_json, pending_json,
+                 st.last_action_date,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
+
+
+def _apply_due_actions(live_store, st, prof, as_of: str):
+    """D147：G021 通道接线——企业行动到账（(last_action_date, as_of] 窗口现读现应用）。
+    游标 ''（新账户/存量行）⇒ 窗口空 + 游标起算（⛔ 追溯——历史行动不补发——玩家
+    未持有期的行动误发防线）；as_of ≤ cursor ⇒ 空窗（⛔ 游标回退——旧 trade_date 重放）。
+    数据源 = live_store.read_actions（Store 既有面——行 = schema 序元组：
+    board/symbol_id/ts/type/per_share_cash/split_ratio/...）；持仓 qty>0 的 CN 段
+    symbol 逐个读——US 字母代码跳过（server 单画像 CN_A——多市场画像路由二期注记，
+    ⛔ 错画像税制应用）；(ts, type) 排序——同日 DIVIDEND 先 SPLIT 后（10派5送3 同日
+    双行 D125 口径：per_share_cash 为拆前股本口径——先派后拆）。返回 (st, applied)。"""
+    from dataclasses import replace
+    from kernel.actions import apply_action
+    from kernel.types import CorporateAction
+    cursor = st.last_action_date
+    if not cursor:
+        return replace(st, last_action_date=as_of), []
+    if as_of <= cursor:
+        return st, []
+    syms = sorted({p.symbol_id for p in st.positions
+                   if p.qty > 0 and p.symbol_id.isdigit()})
+    rows = []
+    for sym in syms:
+        rows.extend(live_store.read_actions("LIVE", sym, cursor, as_of))
+    rows = [r for r in rows if str(r[2]) > cursor]   # BETWEEN 含端——cursor 当日已发排除
+    rows.sort(key=lambda r: (str(r[2]), str(r[3])))
+    applied = []
+    for r in rows:
+        act = CorporateAction(type=str(r[3]), symbol_id=str(r[1]), ts=str(r[2]),
+                              per_share_cash=r[4], split_ratio=r[5])
+        st = apply_action(st, act, prof)
+        applied.append({"type": act.type, "symbol_id": act.symbol_id,
+                        "ts": act.ts})
+    return replace(st, last_action_date=as_of), applied
 
 
 def _ensure_schema(con: sqlite3.Connection) -> None:
@@ -121,6 +163,9 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "pending_orders" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " pending_orders TEXT NOT NULL DEFAULT ''")
+    if cols and "last_action_date" not in cols:
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " last_action_date TEXT NOT NULL DEFAULT ''")   # D147 游标列
 
 
 DEFAULT_LIQ_CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / \
@@ -553,6 +598,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)
+                # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
+                # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
+                st, actions_applied = _apply_due_actions(live_store, st,
+                                                         cn_a_profile(), bar.ts)
                 res = kernel_step(st, bar, (intent,), cn_a_profile(), segment)
                 # 画像复用 profiles.cn_a（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
                 _save_account(con, sid, res.new_state)
@@ -567,6 +616,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
                                  "attempted_qty": rj.attempted_qty}
                                 for rj in res.rejects],
+                    "actions_applied": actions_applied,      # D147 可见性
                     "pending": _pending_view(res.new_state),
                     "cash": str(res.new_state.cash), "nav": str(res.nav),
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
@@ -608,6 +658,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)
+                # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
+                # 应用——窗口内除权除息先落账再触发挂单）。
+                st, actions_applied = _apply_due_actions(live_store, st, prof,
+                                                         adv_day.isoformat())
                 fills_all: list = []
                 rejects_all: list = []
                 for sym in sorted({o.symbol_id for o in st.pending_orders}):
@@ -642,6 +696,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "season_id": sid, "action": "advance",
                     "trade_date": str(body["trade_date"]),
                     "fills": fills_all, "rejects": rejects_all,
+                    "actions_applied": actions_applied,      # D147 可见性
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
@@ -713,7 +768,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             costs = compute_costs(notional, p.qty, Side.SELL,
                                                   cn_a_profile())
                             proceeds += notional - costs.total
-                            st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0))
+                            st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0,
+                                                        lots=()))  # D148：台账同清（清仓后再买重置起算）
                             sold.append({"symbol_id": p.symbol_id, "qty": p.qty,
                                          "price": str(px),
                                          "costs_total": str(costs.total)})

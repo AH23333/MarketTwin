@@ -161,12 +161,37 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
             new_qty = pos.qty + filled
             new_cost = money((pos.cost_basis * Decimal(pos.qty) + notional + costs.total)
                              / Decimal(new_qty)) if new_qty else ZERO
+            # D148：FIFO 台账落账——同日成交合并一段（序列化瘦身）；台账与持仓
+            # 漂移（强平清仓后再买先例）⇒ 重置起算（⛔ 带病台账定档）。
+            lots = pos.lots
+            if lots and sum(q for _, q in lots) != pos.qty:
+                lots = ()
+            if lots and lots[-1][0] == bar.ts:
+                lots = lots[:-1] + ((bar.ts, lots[-1][1] + filled),)
+            else:
+                lots = lots + ((bar.ts, filled),)
             pos = replace(pos, qty=new_qty,
                           bought_today=pos.bought_today + filled,
-                          cost_basis=new_cost)
+                          cost_basis=new_cost, lots=lots)
             st = replace(st, cash=st.cash - notional - costs.total).with_pos(pos)
         else:
-            pos = replace(pos, qty=pos.qty - filled, avail_qty=pos.avail_qty - filled)
+            # D148：SELL FIFO 弹出（先买先卖——税档随卖出让渡）；台账空（旧账户
+            # 追溯前持仓）⇒ 跳过（分红走回退档）。
+            lots = pos.lots
+            if lots:
+                remaining = filled
+                kept = []
+                for d, q in lots:
+                    if remaining <= 0:
+                        kept.append((d, q))
+                        continue
+                    take = q if q <= remaining else remaining
+                    remaining -= take
+                    if q - take > 0:
+                        kept.append((d, q - take))
+                lots = tuple(kept)
+            pos = replace(pos, qty=pos.qty - filled, avail_qty=pos.avail_qty - filled,
+                          lots=lots)
             st = replace(st, cash=st.cash + notional - costs.total).with_pos(pos)
 
         fills.append(Fill(o.order_id, bar.ts, filled, price,
