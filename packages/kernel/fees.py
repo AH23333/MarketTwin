@@ -41,10 +41,12 @@ def compute_costs(notional: Decimal, qty: int, side: Side,
     # 过户费：双边
     transfer = money(n * f.transfer_rate)
 
-    # 美股项（CN_A 画像下恒 0）
+    # 美股项（CN_A 画像下恒 0）；SEC §31 费 + FINRA TAF 均卖出单边
+    # （D153 实证钉住：TAF 原双边收取 ⇒ US 买单误收 0.02——FINRA Schedule A §3
+    # 卖出语义——单画像时代潜伏、US 路由激活暴露）。
     sec = money(n * f.sec_fee_rate) if (side == Side.SELL and f.sec_fee_rate) else ZERO
     taf = ZERO
-    if f.finra_taf_per_share:
+    if side == Side.SELL and f.finra_taf_per_share:
         taf = money(min(Decimal(qty) * f.finra_taf_per_share, f.finra_taf_cap))
 
     return CostBreakdown(

@@ -114,15 +114,17 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
 
 
-def _apply_due_actions(live_store, st, prof, as_of: str):
+def _apply_due_actions(live_store, st, as_of: str):
     """D147：G021 通道接线——企业行动到账（(last_action_date, as_of] 窗口现读现应用）。
     游标 ''（新账户/存量行）⇒ 窗口空 + 游标起算（⛔ 追溯——历史行动不补发——玩家
     未持有期的行动误发防线）；as_of ≤ cursor ⇒ 空窗（⛔ 游标回退——旧 trade_date 重放）。
     数据源 = live_store.read_actions（Store 既有面——行 = schema 序元组：
-    board/symbol_id/ts/type/per_share_cash/split_ratio/...）；持仓 qty>0 的 CN 段
-    symbol 逐个读——US 字母代码跳过（server 单画像 CN_A——多市场画像路由二期注记，
-    ⛔ 错画像税制应用）；(ts, type) 排序——同日 DIVIDEND 先 SPLIT 后（10派5送3 同日
-    双行 D125 口径：per_share_cash 为拆前股本口径——先派后拆）。返回 (st, applied)。"""
+    board/symbol_id/ts/type/per_share_cash/split_ratio/...）；持仓 qty>0 的 symbol
+    逐个读——D153 多市场画像路由：行动按 symbol 形态路由画像应用（CN 数字码 =
+    差别化三档红利税（D148）/ US 字母码（US.AAPL 形态）= 30% NRA 预扣
+    （us_eq 画像）——⛔ 错画像税制应用防线）；(ts, type) 排序——同日 DIVIDEND
+    先 SPLIT 后（10派5送3 同日双行 D125 口径：per_share_cash 为拆前股本口径
+    ——先派后拆）。返回 (st, applied)。"""
     from dataclasses import replace
     from kernel.actions import apply_action
     from kernel.types import CorporateAction
@@ -131,8 +133,7 @@ def _apply_due_actions(live_store, st, prof, as_of: str):
         return replace(st, last_action_date=as_of), []
     if as_of <= cursor:
         return st, []
-    syms = sorted({p.symbol_id for p in st.positions
-                   if p.qty > 0 and p.symbol_id.isdigit()})
+    syms = sorted({p.symbol_id for p in st.positions if p.qty > 0})
     rows = []
     for sym in syms:
         rows.extend(live_store.read_actions("LIVE", sym, cursor, as_of))
@@ -142,10 +143,22 @@ def _apply_due_actions(live_store, st, prof, as_of: str):
     for r in rows:
         act = CorporateAction(type=str(r[3]), symbol_id=str(r[1]), ts=str(r[2]),
                               per_share_cash=r[4], split_ratio=r[5])
-        st = apply_action(st, act, prof)
+        st = apply_action(st, act, _profile_for(act.symbol_id))
         applied.append({"type": act.type, "symbol_id": act.symbol_id,
                         "ts": act.ts})
     return replace(st, last_action_date=as_of), applied
+
+
+def _profile_for(symbol_id: str):
+    """D153：多市场画像路由（D147 注记兑现——server 单画像 CN_A 现状废除）。
+    按 symbol 形态路由市场画像：纯数字码（600000/300100）⇒ CN_A；字母码
+    （US.AAPL——库内 US 段 US. 前缀形态）⇒ US_EQ。费用/税制/单位/滑点全画像面
+    经此路由——⛔ 调用方硬编码单画像（错画像税制应用防线）。"""
+    if symbol_id.isdigit():
+        from profiles.cn_a import cn_a_profile
+        return cn_a_profile()
+    from profiles.us_eq import us_eq_profile
+    return us_eq_profile()
 
 
 def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
@@ -157,7 +170,11 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
     新规幅率同板位 ⇒ 前缀口径无 ST 洞）。除权除息日参考价校正 = (前收 − 现金红利)
     / 拆股倍数（同日先派后拆 D125 口径——大额送转除权日 ⛔ 假跌停封锁卖单）；
     参考价 ≤ 0（异常数据）⇒ 不派生。无前收（新股/首日/无行情）⇒ (False, False)
-    （上市首日无涨跌幅近似）。返回 (limit_up, limit_down)。"""
+    （上市首日无涨跌幅近似）。D153：US 字母码 ⇒ (False, False)（US 无涨跌幅
+    制度——⛔ CN 前缀表误派生封板——±10% 行情误封锁防线）。返回 (limit_up,
+    limit_down)。"""
+    if not symbol_id.isdigit():
+        return False, False
     if prev_row is None:
         return False, False
     from decimal import Decimal as _D, ROUND_HALF_UP as _RHU
@@ -591,7 +608,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                              f"（{symbol_id} 无行情或已至最新——D103）"})
                 from kernel.matching import step as kernel_step
                 from kernel.types import Bar, OrderIntent, OrderType, Side, Tif
-                from profiles.cn_a import cn_a_profile
+                prof = _profile_for(symbol_id)   # D153 多市场画像路由
                 r0 = rows[0]
                 # D152：封板标记盘层派生（DB flag 恒 False——前收现读 + 除权参考价
                 # 校正 + 板位前缀幅率）∪ DB flag——union 语义（合成桩置位仍生效）。
@@ -641,10 +658,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 st = _load_account(con, sid)
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
-                st, actions_applied = _apply_due_actions(live_store, st,
-                                                         cn_a_profile(), bar.ts)
-                res = kernel_step(st, bar, (intent,), cn_a_profile(), segment)
-                # 画像复用 profiles.cn_a（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
+                st, actions_applied = _apply_due_actions(live_store, st, bar.ts)
+                res = kernel_step(st, bar, (intent,), prof, segment)
+                # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
                 _save_account(con, sid, res.new_state)
                 con.commit()
                 con.close()
@@ -694,14 +710,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "trade_date ⛔ 格式（YYYY-MM-DD）"})
                 from kernel.matching import step as kernel_step
                 from kernel.types import Bar
-                from profiles.cn_a import cn_a_profile
-                prof = cn_a_profile()
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
                 st = _load_account(con, sid)
                 # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
                 # 应用——窗口内除权除息先落账再触发挂单）。
-                st, actions_applied = _apply_due_actions(live_store, st, prof,
+                st, actions_applied = _apply_due_actions(live_store, st,
                                                          adv_day.isoformat())
                 fills_all: list = []
                 rejects_all: list = []
@@ -727,7 +741,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     segment = ("star" if sym.startswith("688")
                                else "bjb" if sym.startswith(("8", "4", "92"))
                                else "main")   # O8 板别判定先例 + D114 北交所 bjb
-                    res = kernel_step(st, bar, (), prof, segment)
+                    # D153：逐 symbol 画像路由（CN/US 混合挂单账户）
+                    res = kernel_step(st, bar, (), _profile_for(sym), segment)
                     st = res.new_state
                     fills_all.extend({"order_id": f.order_id, "qty": f.qty,
                                       "price": str(f.price),
@@ -789,9 +804,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 settle_actions: list = []
                 if snap["blind_bars"] and live_store is not None:
                     end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
-                    from profiles.cn_a import cn_a_profile
                     st, settle_actions = _apply_due_actions(
-                        live_store, st, cn_a_profile(), end_ts)
+                        live_store, st, end_ts)
                     if settle_actions:
                         _save_account(con, sid, st)    # 无贷款路径原只读——行动落账需持久化
                 if st.loan_principal + st.loan_interest_accrued > 0:
@@ -811,7 +825,6 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         from decimal import Decimal as _D
                         from kernel.fees import compute_costs
                         from kernel.types import Side, money
-                        from profiles.cn_a import cn_a_profile
                         st3 = _replace(st2, pending_orders=())   # 强平撤销全部挂单
                         sold = []
                         proceeds = _D("0")
@@ -825,7 +838,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             px = money(_D(str(rows[-1]["close"])))   # 最新 bar close（用户拍板——money D20 精度语义 ⛔ 裸 Decimal str "12.0000"）
                             notional = money(px * _D(p.qty))
                             costs = compute_costs(notional, p.qty, Side.SELL,
-                                                  cn_a_profile())
+                                                  _profile_for(p.symbol_id))   # D153 逐持仓画像路由
                             proceeds += notional - costs.total
                             st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0,
                                                         lots=()))  # D148：台账同清（清仓后再买重置起算）
