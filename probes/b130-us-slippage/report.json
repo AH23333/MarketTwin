@@ -1,0 +1,28 @@
+{
+  "batch": "B130",
+  "evidence": "E106",
+  "kind": "us-slippage-calibration",
+  "date": "2026-11-14",
+  "method": "E102 复刻（parkinson sigma = |ln(H/L)|/sqrt(4 ln 2)；flat bar => 0；半价差锚 = 半 tick/avg_close；spread_frac = 半价差/avg_sigma_p；impact_coef = 1 平方根法则锚——跨市场一致）",
+  "cn_anchor_recheck": {
+    "rows": 416163,
+    "avg_close": 20.386077,
+    "avg_sigma_p": 0.02449637,
+    "avg_range_pct_hl_over_c": 4.08,
+    "note": "E102 两决定性统计量全位复现（avg_close/avg_sigma_p）；avg_range 口径差注记：本探针 (H-L)/C = 4.08% vs E102 原记 4.22%——描述性统计非标定输入",
+    "spread_frac_backsolve": 0.010012
+  },
+  "us_target": {
+    "rows": 25450,
+    "avg_close_usd": 314.069337,
+    "avg_sigma_p": 0.01494047,
+    "avg_range_pct_hl_over_c": 2.4874,
+    "half_tick_usd": 0.005,
+    "half_spread_bp": 0.1592,
+    "spread_frac_raw": 0.001066,
+    "spread_frac_landed": "0.001",
+    "impact_coef_landed": "1",
+    "sanity": "半价差 = 0.001 x 0.014940 = 1.494bp x $314.07 = $0.0047 ≈ 半 tick $0.005 ✓；冲击 10% 参与上界 = 0.014940 x 1 x sqrt(0.10) ≈ 4.7bp"
+  },
+  "verdict": "D156 US 滑点标定：spread_frac=0.001 + impact_coef=1 落 profiles/us_eq——B126 开放项「US 滑点标定」清账——contracts 零变更（字段 D149 已在）——纯标定批零库变更"
+}

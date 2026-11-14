@@ -208,7 +208,9 @@ def test_g058_us_gtc_limit_advance_lot1(srv):
     assert obj["fills"][0]["symbol_id"] == "US.G"
     assert obj["fills"][0]["qty"] == 7
     assert obj["fills"][0]["price"] == "85.00"
-    assert obj["fills"][0]["costs_total"] == "0.00"
+    # E106 随动（B130 US 滑点标定落账）：impact = 595 × 1 × σ_P(ln(90/84)) × √(7/1e5)
+    # = 0.2063 → 0.21（LIMIT ⛔ 价差线；冲击线一切成交付——独立复算 50 位精度）。
+    assert obj["fills"][0]["costs_total"] == "0.21"
 
 
 def test_g058_cn_seal_regression(srv):

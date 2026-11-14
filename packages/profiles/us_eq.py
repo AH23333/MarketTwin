@@ -41,7 +41,14 @@ def us_eq_profile(**overrides) -> MarketProfile:
         shorting_enabled=True,
         short_borrow_daily_rate=Decimal("0.0001"),
         short_margin_ratio=Decimal("0.50"),
-        read_date="2026-11-08",
+        # E106 US 滑点标定（2026-11-14 duckdb 只读 25,450 行现读：avg_close=$314.07
+        # / avg_σ_P=0.014940 / 半价差目标 = 半 tick $0.005/314.07 ≈ 0.159bp
+        # ⇒ spread_frac=0.001（0.001066 取净——σ_P 驱动波幅联动——落账后半价差
+        # 0.149bp/$0.0047 ≈ 半 tick 6% 内）；impact_coef=1（平方根法则锚——
+        # cn_a E102 同款跨市场一致；flat bar ⇒ 双零）。B126 开放项「US 滑点标定」清账。
+        spread_frac=Decimal("0.001"),
+        impact_coef=Decimal("1"),
+        read_date="2026-11-14",
     )
     if overrides:
         from dataclasses import replace
