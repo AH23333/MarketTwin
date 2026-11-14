@@ -1,0 +1,41 @@
+{
+  "batch": "B124",
+  "kind": "deep-selfcheck-audit",
+  "date": "2026-11-14",
+  "git": {
+    "head": "7e8ff25",
+    "tree_clean": true
+  },
+  "counters": {
+    "B_exec": 124,
+    "G_gates": 55,
+    "E_evidence": 102,
+    "K_pitfalls": 18,
+    "D_decisions": 151,
+    "D_continuity": "D01..D151 continuous (151 unique rows)",
+    "O_defaults": 8,
+    "code_files": 146
+  },
+  "library": {
+    "bars_total": 441613,
+    "segments": {
+      "BJ": {"bars": 143041, "symbols": 357, "max_ts": "2026-11-13"},
+      "CN_A": {"bars": 273122, "symbols": 554, "max_ts": "2026-11-13"},
+      "US": {"bars": 25450, "symbols": 50, "max_ts": "2026-11-13"}
+    },
+    "bars_selftest": "441613 == 143041+273122+25450 True",
+    "corporate_actions": 1892,
+    "trade_dates": 8797
+  },
+  "contracts_dual_track": {
+    "regenerated": "packages/contracts/generate.py write_generated()",
+    "git_diff": "empty (zero drift vs committed contracts.ts)"
+  },
+  "full_pytest": {
+    "exit_code": 0,
+    "suite_self_report": "409 passed in 129.75s (0:02:09)",
+    "inference": "400 baseline (B121) + 9 new witnesses (B122 G054/G055) == 409",
+    "channels": "exit 0 + self-report 409 + inference 400+9 (three-channel)"
+  },
+  "verdict": "ALL-AXIS-PASS: git/counters/library/contracts/pytest five faces zero drift"
+}
