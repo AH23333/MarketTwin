@@ -148,6 +148,41 @@ def _apply_due_actions(live_store, st, prof, as_of: str):
     return replace(st, last_action_date=as_of), applied
 
 
+def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
+    """D152：live 封板标记盘层派生（DB flag 恒 False——ingest ⛔ 置位——G016 二值
+    封锁在 live 盘从未生效的补救）。涨停价 = ROUND_HALF_UP(前收 × (1+板位幅率),
+    0.01)（A 股四舍五入到分口径）；封板 ⇔ close ≥ 涨停价 / close ≤ 跌停价
+    （schema DECIMAL(18,4) 精确无浮点噪）。板位幅率 = profiles.cn_a
+    CN_A_BOARD_LIMITS 前缀表（主板 10%/创业板·科创板 20%/北交所 30%——ST 2026
+    新规幅率同板位 ⇒ 前缀口径无 ST 洞）。除权除息日参考价校正 = (前收 − 现金红利)
+    / 拆股倍数（同日先派后拆 D125 口径——大额送转除权日 ⛔ 假跌停封锁卖单）；
+    参考价 ≤ 0（异常数据）⇒ 不派生。无前收（新股/首日/无行情）⇒ (False, False)
+    （上市首日无涨跌幅近似）。返回 (limit_up, limit_down)。"""
+    if prev_row is None:
+        return False, False
+    from decimal import Decimal as _D, ROUND_HALF_UP as _RHU
+    from profiles.cn_a import CN_A_BOARD_LIMITS, CN_A_MAIN_LIMIT
+    ref = _D(str(prev_row["close"]))
+    for r in sorted(live_store.read_actions("LIVE", symbol_id, str(cur_row["ts"]),
+                                            str(cur_row["ts"])),
+                    key=lambda a: str(a[3])):          # DIVIDEND 先 SPLIT 后
+        if str(r[3]) == "DIVIDEND" and r[4] is not None:
+            ref -= _D(str(r[4]))
+        elif str(r[3]) == "SPLIT" and r[5] is not None:
+            ref = ref / _D(str(r[5]))
+    if ref <= 0:
+        return False, False
+    lim = CN_A_MAIN_LIMIT
+    for pref, v in CN_A_BOARD_LIMITS:
+        if symbol_id.startswith(pref):
+            lim = v
+            break
+    up = (ref * (_D(1) + lim)).quantize(_D("0.01"), rounding=_RHU)
+    dn = (ref * (_D(1) - lim)).quantize(_D("0.01"), rounding=_RHU)
+    close = _D(str(cur_row["close"]))
+    return close >= up, close <= dn
+
+
 def _ensure_schema(con: sqlite3.Connection) -> None:
     """建表 + 幂等迁移（D103：account_states 加 last_trade_date/last_price——
     D104：加 pending_orders——CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——
@@ -558,12 +593,18 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 from kernel.types import Bar, OrderIntent, OrderType, Side, Tif
                 from profiles.cn_a import cn_a_profile
                 r0 = rows[0]
+                # D152：封板标记盘层派生（DB flag 恒 False——前收现读 + 除权参考价
+                # 校正 + 板位前缀幅率）∪ DB flag——union 语义（合成桩置位仍生效）。
+                prev_rows = live_store.read_bars("LIVE", symbol_id, "1900-01-01",
+                                                 sig_day.isoformat())
+                d_lu, d_ld = _derive_seal(live_store, symbol_id,
+                                          prev_rows[-1] if prev_rows else None, r0)
                 bar = Bar(symbol_id=symbol_id, ts=str(r0["ts"]),
                           open=_D(str(r0["open"])), high=_D(str(r0["high"])),
                           low=_D(str(r0["low"])), close=_D(str(r0["close"])),
                           volume=int(r0["volume"]), halted=bool(r0["halted"]),
-                          limit_up=bool(r0["limit_up"]),
-                          limit_down=bool(r0["limit_down"]))
+                          limit_up=bool(r0["limit_up"]) or d_lu,
+                          limit_down=bool(r0["limit_down"]) or d_ld)
                 action = parts[3]
                 oid = str(body.get("order_id") or
                           f"{sid}:{action}:{symbol_id}:{body['trade_date']}:{qty}")
@@ -670,12 +711,19 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if not rows:
                         continue                       # 无该日 bar ⇒ 挂单保留（如实）
                     r0 = rows[0]
+                    # D152：封板标记盘层派生（同 trade 端点——前收 = 推进日前最后
+                    # 一根 bar——停牌缺口日跨多日仍取最近前收，复牌涨跌幅参考正确）。
+                    prev_rows = live_store.read_bars(
+                        "LIVE", sym, "1900-01-01",
+                        (adv_day - _dt.timedelta(days=1)).isoformat())
+                    d_lu, d_ld = _derive_seal(live_store, sym,
+                                              prev_rows[-1] if prev_rows else None, r0)
                     bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
                               open=_D(str(r0["open"])), high=_D(str(r0["high"])),
                               low=_D(str(r0["low"])), close=_D(str(r0["close"])),
                               volume=int(r0["volume"]), halted=bool(r0["halted"]),
-                              limit_up=bool(r0["limit_up"]),
-                              limit_down=bool(r0["limit_down"]))
+                              limit_up=bool(r0["limit_up"]) or d_lu,
+                              limit_down=bool(r0["limit_down"]) or d_ld)
                     segment = ("star" if sym.startswith("688")
                                else "bjb" if sym.startswith(("8", "4", "92"))
                                else "main")   # O8 板别判定先例 + D114 北交所 bjb

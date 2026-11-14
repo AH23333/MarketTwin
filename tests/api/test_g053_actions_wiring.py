@@ -18,14 +18,17 @@ SECRET = "witness-secret-D65"
 
 
 def _live_store(tmp_path):
-    """LIVE 盘只读数据源（tmp Store——2 syms × 4 ts + 双行动行：0000001 DIVIDEND
-    ex 2026-01-07 每股 0.5 / 0000002 SPLIT ex 2026-01-07 ×2）。"""
+    """LIVE 盘只读数据源（tmp Store——2 syms × 4 ts + 双行动行：3000001 DIVIDEND
+    ex 2026-01-07 每股 0.5 / 3000002 SPLIT ex 2026-01-07 ×2）。
+    D152 随动：符号→创业板（20% 幅率——10→11 恰主板涨停不再误触派生封锁）；
+    3000002 ex 日价随拆腰斩（22 → 11.5——除权日 close vs 前收 22 无校正 ⇒
+    假跌停封锁——D152 参考价校正的 fixture 侧前提）。"""
     import datetime as dt
     from decimal import Decimal as D
 
     from store import Store
     st = Store(tmp_path / "live.duckdb")
-    px = {"0000001": [10.0, 11.0, 12.0, 12.5], "0000002": [20.0, 22.0, 25.0, 26.0]}
+    px = {"3000001": [10.0, 11.0, 12.0, 12.5], "3000002": [20.0, 22.0, 11.5, 12.0]}
     tss = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"]
     rows = []
     for sym, closes in sorted(px.items()):
@@ -40,9 +43,9 @@ def _live_store(tmp_path):
                              freshness="DELAYED"))
     st.upsert_bars(rows)
     st.upsert_actions([
-        dict(board="LIVE", symbol_id="0000001", ts="2026-01-07", type="DIVIDEND",
+        dict(board="LIVE", symbol_id="3000001", ts="2026-01-07", type="DIVIDEND",
              per_share_cash=D("0.500000"), split_ratio=None, source_id="witness"),
-        dict(board="LIVE", symbol_id="0000002", ts="2026-01-07", type="SPLIT",
+        dict(board="LIVE", symbol_id="3000002", ts="2026-01-07", type="SPLIT",
              per_share_cash=None, split_ratio=D("2.000000"), source_id="witness"),
     ])
     return st
@@ -85,7 +88,7 @@ def test_g053_dividend_wiring_and_idempotence(srv):
     from decimal import Decimal as D
     # 建仓：100 股 @11.0（exec 2026-01-06）——首触游标起算（actions_applied 空）
     code, obj = _post(srv + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100,
+                      {"symbol_id": "3000001", "qty": 100,
                        "trade_date": "2026-01-05"})
     assert code == 200
     assert obj["actions_applied"] == []                 # 游标 '' ⇒ ⛔ 追溯（窗口空）
@@ -93,28 +96,28 @@ def test_g053_dividend_wiring_and_idempotence(srv):
     # 卖出：exec 2026-01-07 ∈ (cursor 01-06, 01-07] ⇒ DIVIDEND 到账（20% 档：
     # 01-06 买入 → 01-07 除息 = 1 日 → 税 10.00）+ 卖出回款
     code, obj = _post(srv + "/season/S2026Q1/trade/sell",
-                      {"symbol_id": "0000001", "qty": 100,
+                      {"symbol_id": "3000001", "qty": 100,
                        "trade_date": "2026-01-06"})
     assert code == 200
     assert obj["actions_applied"] == [{"type": "DIVIDEND",
-                                       "symbol_id": "0000001",
+                                       "symbol_id": "3000001",
                                        "ts": "2026-01-07"}]
     # 998894.99 + 分红净额 40.00（100×0.5×(1−20%)）+ 卖出 1200 − 5.61
     assert D(obj["cash"]) == D("1000129.38")
     # 幂等：同 exec 日（as_of == cursor）再交易 ⇒ 窗口空 ⛔ 双发
     code, obj = _post(srv + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000002", "qty": 100,
+                      {"symbol_id": "3000002", "qty": 100,
                        "trade_date": "2026-01-06"})
     assert code == 200
     assert obj["actions_applied"] == []                 # (01-07, 01-07] = ∅
-    assert D(obj["cash"]) == D("997624.35")             # 1000129.38 − 2500 − 5.03（exec 01-07 @25.0）
+    assert D(obj["cash"]) == D("998974.37")             # 1000129.38 − 1150 − 5.01（exec 01-07 @11.5——SPLIT 除权价）
 
 
 def test_g053_split_via_advance(srv):
     """D147：advance 推进日窗内 SPLIT 到账（qty ×2、cost ÷2、台账随拆）。"""
     from decimal import Decimal as D
     code, obj = _post(srv + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000002", "qty": 100,
+                      {"symbol_id": "3000002", "qty": 100,
                        "trade_date": "2026-01-05"})
     assert code == 200
     assert D(obj["positions"][0]["cost_basis"]) == D("22.05")   # (2200+5.02)/100
@@ -122,7 +125,7 @@ def test_g053_split_via_advance(srv):
                       {"trade_date": "2026-01-07"})
     assert code == 200
     assert obj["actions_applied"] == [{"type": "SPLIT",
-                                       "symbol_id": "0000002",
+                                       "symbol_id": "3000002",
                                        "ts": "2026-01-07"}]
     code, acc = _get(srv + "/season/S2026Q1/account")
     assert code == 200
@@ -149,12 +152,12 @@ def test_g053_legacy_row_no_retroactive(tmp_path):
             "INSERT OR REPLACE INTO account_states (season_id, account_id, cash,"
             " positions, loan_principal, loan_interest_accrued, updated_at)"
             " VALUES ('S2026Q1', 'acct-S2026Q1', '500000', ?, '0', '0', 'x')",
-            (json.dumps([{"symbol_id": "0000001", "qty": 100, "avail_qty": 100,
+            (json.dumps([{"symbol_id": "3000001", "qty": 100, "avail_qty": 100,
                           "bought_today": 0, "cost_basis": "10.00"}]),))
         con.commit()
         con.close()
         code, obj = _post(url + "/season/S2026Q1/trade/sell",
-                          {"symbol_id": "0000001", "qty": 100,
+                          {"symbol_id": "3000001", "qty": 100,
                            "trade_date": "2026-01-06"})
         assert code == 200
         # 游标 '' ⇒ 窗口空：2026-01-07 DIVIDEND 不补发（⛔ 追溯——entitlement 不可考）

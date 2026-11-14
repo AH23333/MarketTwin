@@ -33,6 +33,22 @@ CN_A_SEGMENT_LOTS = (
     ("bjb", 100),                       # D114 北交所 MVP 100 股起（1 股递增语义留注记——二期核实）
 )
 
+# D152：板位涨跌幅前缀表（盘层封板标记派生用——精确幅率 ⛔ 容差口径）。
+# 前缀→幅率：主板（沪 60x / 深 000/001/002/003）±10%（默认——CN_A_MAIN_LIMIT）；
+# 创业板 300/301/302 + 科创板 688/689 ±20%；北交所 8x/4x/920xxx ±30%。
+# ST 2026 新规风险警示幅率同板位（st_main 10% / st_chinext 20% / st_star 20%——
+# E013）⇒ 前缀口径无 ST 洞（ST 识别不可得也不失真）。
+# ⚠ 双声明交叉引用：data/ingest._LIMIT_BY_BOARD = 同源幅率 + 0.5pt 容差（suspect
+# 审计口径）——改此处必查彼处（K015 多声明点教训）；段位名口径见 CN_A_SEGMENT_LIMITS。
+CN_A_MAIN_LIMIT = Decimal("0.10")
+CN_A_BOARD_LIMITS = (
+    ("688", Decimal("0.20")), ("689", Decimal("0.20")),      # 科创板
+    ("300", Decimal("0.20")), ("301", Decimal("0.20")),
+    ("302", Decimal("0.20")),                                # 创业板（含 302 新编码段）
+    ("8", Decimal("0.30")), ("4", Decimal("0.30")),
+    ("92", Decimal("0.30")),                                 # 北交所（D114）
+)
+
 
 def cn_a_profile(**overrides) -> MarketProfile:
     """CN_A 画像。overrides 仅测试/配置用（⛔ 生产路径改常量口径）。"""

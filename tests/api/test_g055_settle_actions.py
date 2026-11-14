@@ -18,11 +18,11 @@ SECRET = "witness-secret-D65"
 
 
 def _live_store(tmp_path):
-    """LIVE 盘只读数据源（tmp Store）：0000001 flat 3 ts + DIVIDEND ex 2026-01-07
+    """LIVE 盘只读数据源（tmp Store）：3000001 flat 3 ts + DIVIDEND ex 2026-01-07
     每股 0.5（窗内行动——settle 到账目标）。"""
     from store import Store
     st = Store(tmp_path / "live.duckdb")
-    px = {"0000001": [10.0, 11.0, 12.0]}
+    px = {"3000001": [10.0, 11.0, 12.0]}
     tss = ["2026-01-05", "2026-01-06", "2026-01-07"]
     rows = []
     for sym, closes in sorted(px.items()):
@@ -37,7 +37,7 @@ def _live_store(tmp_path):
                              freshness="DELAYED"))
     st.upsert_bars(rows)
     st.upsert_actions([
-        dict(board="LIVE", symbol_id="0000001", ts="2026-01-07", type="DIVIDEND",
+        dict(board="LIVE", symbol_id="3000001", ts="2026-01-07", type="DIVIDEND",
              per_share_cash=D("0.500000"), split_ratio=None, source_id="witness"),
     ])
     return st
@@ -107,7 +107,7 @@ def test_g055_settle_tail_dividend_lands(srv):
     DIVIDEND 到账：20% 档（01-06 买入 → 01-07 除息 = 1 日 ≤30）净额 40.00——
     响应 actions_applied + 持久化（GET /account 对照）+ 二连 settle ⛔ 双发。"""
     code, obj = _post(srv + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100,
+                      {"symbol_id": "3000001", "qty": 100,
                        "trade_date": "2026-01-05"})
     assert code == 200
     assert D(obj["cash"]) == D("998894.99")            # 100 万 − 1100 − 5.01（exec 01-06 @11.0）
@@ -115,7 +115,7 @@ def test_g055_settle_tail_dividend_lands(srv):
                       {"client_claim": _expected_metrics()})
     assert code == 200
     assert obj["actions_applied"] == [{"type": "DIVIDEND",
-                                       "symbol_id": "0000001",
+                                       "symbol_id": "3000001",
                                        "ts": "2026-01-07"}]
     code, acc = _get(srv + "/season/S2026Q1/account")
     assert code == 200

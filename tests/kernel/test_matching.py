@@ -57,18 +57,34 @@ def test_g015_mutation_t0_allowed():
         witness_g015(t0_impl)
 
 
-# ---------------- G016 涨停 ⛔ 成交 ----------------
+# ---------------- G016 涨停封单配额（D152 升级：封板 ⛔ 二值全拒） ----------------
+def _seal_quota_of(season_id, symbol_id, ts, volume):
+    """独立复算封单配额（⛔ import 实现——G054 先例）：u = sha256 前 8 字节/2^64；
+    m = 10^(1+3u) 对数均匀 [10, 10^4)；quota = ⌊volume/m⌋。"""
+    import hashlib
+    d = hashlib.sha256(f"{season_id}|{symbol_id}|{ts}".encode()).digest()
+    u = D(int.from_bytes(d[:8], "big")) / D(2 ** 64)
+    return int(D(volume) / (D(10) ** (D(1) + D(3) * u)))
+
+
 def witness_g016(impl):
     st0 = fresh_state()
+    q = _seal_quota_of("S1", "600000", "2026-01-06", 10_000)   # 冻结锚 = 136（m ≈ 73.46）
     r = impl(st0, bar(lu=True), (order("B1", Side.BUY, 1000),), P)
-    assert not r.fills                                # 封板 ⇒ 0 成交
-    assert r.rejects[0].reason == RejectReason.LIMIT_UP_NO_FILL   # 但落账
-    assert r.new_state.cash == st0.cash               # 现金不动
-    # 对称：跌停卖单
+    assert len(r.fills) == 1 and r.fills[0].qty == q    # 封单配额内成交（136 < 1000）
+    assert r.fills[0].price == D("10.20")               # 封板成交价 = close ⛔ open(10.00)
+    assert r.rejects[0].reason == RejectReason.LIMIT_UP_NO_FILL   # 剩余因封单落账
+    assert r.rejects[0].attempted_qty == 1000 - q and r.rejects[0].filled_qty == q
+    assert r.new_state.cash == st0.cash - D("10.20") * q - r.fills[0].costs.total
+    # 对称：跌停卖单（配额语义对称——卖出量同受封单配额约束）
+    q2 = _seal_quota_of("S1", "600000", "2026-01-07", 10_000)   # 冻结锚 = 31
     st = impl(st0, bar(), (order("B0", Side.BUY, 1000),), P).new_state
     r2 = impl(replace(st, last_trade_date=""), bar(ts="2026-01-07", ld=True),
               (order("S1", Side.SELL, 1000),), P)
-    assert not r2.fills and r2.rejects[0].reason == RejectReason.LIMIT_DOWN_NO_FILL
+    assert len(r2.fills) == 1 and r2.fills[0].qty == q2
+    assert r2.fills[0].price == D("10.20")              # 封板成交价 = close
+    assert r2.rejects[0].reason == RejectReason.LIMIT_DOWN_NO_FILL
+    assert r2.rejects[0].attempted_qty == 1000 - q2 and r2.rejects[0].filled_qty == q2
 
 
 def test_g016_positive():
@@ -76,7 +92,7 @@ def test_g016_positive():
 
 
 def test_g016_mutation_limit_up_fills_full():
-    """变异臂：涨停也全额成交 ⇒ 红。"""
+    """变异臂：涨停也全额成交 ⇒ 红（qty 1000 ≠ 配额 136 + 价 open ≠ 封板价双锁）。"""
     def naive(state, b, orders, profile, segment="main"):
         return step(state, replace(b, limit_up=False, limit_down=False), orders, profile, segment)
     with pytest.raises(AssertionError):

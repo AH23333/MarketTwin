@@ -7,7 +7,7 @@ from .types import (
     Side, OrderType, Tif, RejectReason, money,
 )
 from .fees import compute_costs, compute_slippage
-from .matching import step, expire_day_orders, parkinson_sigma
+from .matching import step, expire_day_orders, parkinson_sigma, seal_quota
 from .actions import apply_action
 
 __all__ = [
@@ -15,5 +15,5 @@ __all__ = [
     "AccountState", "StepResult", "CorporateAction", "MarketProfile", "FeeTable",
     "Side", "OrderType", "Tif", "RejectReason", "money",
     "compute_costs", "compute_slippage", "step", "expire_day_orders",
-    "parkinson_sigma", "apply_action",
+    "parkinson_sigma", "seal_quota", "apply_action",
 ]

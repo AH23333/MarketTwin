@@ -1,8 +1,9 @@
 # 撮合 step：一套内核，三盘 + 回测共用（I1）。纯函数、无 I/O、无时钟、确定性（I2）。
 # 判据：work/05 G015–G019；理由：docs/06 §5/§8；保守简化集：D22。
-# ⛔ 全局 RNG / 时钟 / I/O；未来封单概率必由 (season_id, symbol_id, ts) hash 派生。
+# ⛔ 全局 RNG / 时钟 / I/O；封单量由 (season_id, symbol_id, ts) hash 派生（D152 兑现）。
 from __future__ import annotations
 
+import hashlib
 from dataclasses import replace
 from decimal import Decimal
 
@@ -28,6 +29,20 @@ def parkinson_sigma(bar: Bar) -> Decimal:
 def _sort_key(o: OrderIntent):
     """确定性执行序：卖先于买（现金依赖），同侧按 order_id 字典序。"""
     return (0 if o.side == Side.SELL else 1, o.order_id)
+
+
+def seal_quota(season_id: str, symbol_id: str, ts: str, volume: int) -> int:
+    """D152：封单量配额（G016 二值封锁升级——D146 二期二项兑现）。
+    封单比 m = 10^(1+3u) 对数均匀 ∈ [10, 10^4)，u = sha256(season_id|symbol_id|ts)
+    前 8 字节 / 2^64 ∈ [0, 1)；quota = ⌊volume / m⌋。
+    语义：封板 bar 反向单按配额内成交（放量板 ⇒ 部分排队成交；一字板/缩量板
+    volume 小 ⇒ 配额趋 0 自然全拒）；m ≥ 10 ⇒ 配额恒 ≤ 参与率 cap（封板时
+    配额必为约束项）。⛔ 全局 RNG/时钟/I/O——同输入同配额（G009 确定性面）。"""
+    digest = hashlib.sha256(
+        f"{season_id}|{symbol_id}|{ts}".encode("utf-8")).digest()
+    u = Decimal(int.from_bytes(digest[:8], "big")) / Decimal(2 ** 64)
+    m = Decimal(10) ** (Decimal(1) + Decimal(3) * u)
+    return int(Decimal(volume) / m)
 
 
 def _trigger_price(o: OrderIntent, bar: Bar) -> tuple[bool, Decimal | None]:
@@ -105,18 +120,16 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         st = replace(st, pending_orders=pending, last_trade_date=bar.ts)
         return StepResult((), tuple(rejects), CostBreakdown(), st, st.nav())
 
-    # 涨跌停方向封锁（G016，D22：封板 ⇒ 反向单 0 成交落账）
-    tradable: list[OrderIntent] = []
-    for o in sorted(all_orders, key=_sort_key):
-        if bar.limit_up and o.side == Side.BUY:
-            rejects.append(Reject(o.order_id, RejectReason.LIMIT_UP_NO_FILL, o.qty))
-            continue
-        if bar.limit_down and o.side == Side.SELL:
-            rejects.append(Reject(o.order_id, RejectReason.LIMIT_DOWN_NO_FILL, o.qty))
-            continue
-        tradable.append(o)
+    # 涨跌停封单配额（G016 升级——D152：封板 ⛔ 二值全拒——封单比 hash 派生 ⇒
+    # quota = volume/m 配额内成交；bar 内封板侧共享配额（确定性执行序先到先得）；
+    # 配额 0（一字板/缩量）⇒ 全拒落账（reason 串不变——教学关 1/接字符串面零漂移）。
+    quota_left: int | None = None
+    if bar.limit_up or bar.limit_down:
+        quota_left = seal_quota(st.season_id, bar.symbol_id, bar.ts, bar.volume)
 
-    for o in tradable:
+    for o in sorted(all_orders, key=_sort_key):
+        sealed = (bar.limit_up and o.side == Side.BUY) or \
+                 (bar.limit_down and o.side == Side.SELL)
         # ---- 制度检查：最小单位 / T+1 / 持仓 ----
         lot = profile.lot(segment)
         if o.side == Side.BUY:
@@ -144,8 +157,15 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                 st = replace(st, pending_orders=tuple(st.pending_orders) + (o,))
             continue
 
-        # ---- 参与率上限（G018）----
+        # ---- 参与率上限（G018）+ 封单配额（D152）----
         cap_qty = int(profile.participation_cap * Decimal(bar.volume))  # floor ⇒ 保守
+        if sealed:
+            if quota_left is not None and quota_left <= 0:
+                rejects.append(Reject(o.order_id,
+                                      RejectReason.LIMIT_UP_NO_FILL if o.side == Side.BUY
+                                      else RejectReason.LIMIT_DOWN_NO_FILL, o.qty))
+                continue
+            cap_qty = min(cap_qty, quota_left)
         filled = min(o.qty, cap_qty)
         if o.tif == Tif.FOK and filled < o.qty:
             rejects.append(Reject(o.order_id, RejectReason.NOT_FOK, o.qty)); continue
@@ -157,6 +177,11 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                 st = replace(st, pending_orders=tuple(st.pending_orders) + (o,))
             continue
 
+        # ---- 封板成交价 = 封板价 = close（D152：封板 ⇒ close 即限价——市价单
+        # ⛔ 吃 open（盘中后封板 open<限价，吃 open = 前视占便宜）；限价单触发
+        # 价恰为限价时同值零影响）。----
+        if sealed:
+            base = bar.close
         price = money(base)
         notional = money(price * Decimal(filled))
         costs = compute_costs(notional, filled, o.side, profile)
@@ -215,6 +240,9 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                           lots=lots)
             st = replace(st, cash=st.cash + notional - costs.total).with_pos(pos)
 
+        if sealed:
+            quota_left -= filled     # D152：bar 内封板侧共享配额——成交即消耗
+
         fills.append(Fill(o.order_id, bar.ts, filled, price,
                           money(Decimal(filled) / Decimal(o.qty)), costs,
                           estimated_costs=bool(spread_c or impact_c)))   # D149 估计标记
@@ -230,10 +258,16 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
             impact_cost=total.impact_cost + costs.impact_cost,
         )
 
-        # ---- 剩余量按 TIF（G018）----
+        # ---- 剩余量按 TIF（G018；封板 D152：DAY 剩余落封板侧 reason——
+        # 「剩余因封单未成交」语义直读，⛔ 含混日终失效）----
         remainder = o.qty - filled
         if remainder > 0:
-            if o.tif == Tif.DAY:
+            if sealed and o.tif == Tif.DAY:
+                rejects.append(Reject(o.order_id,
+                                      RejectReason.LIMIT_UP_NO_FILL if o.side == Side.BUY
+                                      else RejectReason.LIMIT_DOWN_NO_FILL,
+                                      remainder, filled))
+            elif o.tif == Tif.DAY:
                 rejects.append(Reject(o.order_id, RejectReason.EXPIRED_DAY, remainder, filled))
             elif o.tif == Tif.IOC:
                 rejects.append(Reject(o.order_id, RejectReason.NOT_IOC_REMAINDER, remainder, filled))

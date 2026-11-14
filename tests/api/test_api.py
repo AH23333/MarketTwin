@@ -84,20 +84,20 @@ def _write_probes(root: Path, synth: bool = True):
         (scan / "live_scan.json").write_text(json.dumps({
             "season_id": "S2026Q1",
             "window": ["2026-01-05", "2026-01-07"],
-            "symbols": ["0000001", "0000002"],
+            "symbols": ["3000001", "3000002"],
         }), encoding="utf-8")
 
 
 def _live_store(tmp_path, extended: bool = False):
     """D83：LIVE 盘只读数据源（tmp Store——2 syms × 3 ts ISO 日期，齐格非退化）。
-    D104：extended=True 时 0000001 追加 01-08 bar（@13.0——挂单 advance 成交链
+    D104：extended=True 时 3000001 追加 01-08 bar（@13.0——挂单 advance 成交链
     推进目标——rank 用例走默认 False 零影响）。"""
     import datetime as dt
     from decimal import Decimal as D
 
     from store import Store
     st = Store(tmp_path / "live.duckdb")
-    px = {"0000001": [10.0, 11.0, 12.0], "0000002": [20.0, 22.0, 25.0]}
+    px = {"3000001": [10.0, 11.0, 12.0], "3000002": [20.0, 22.0, 25.0]}
     tss = ["2026-01-05", "2026-01-06", "2026-01-07"]
     rows = []
     for sym, closes in sorted(px.items()):
@@ -110,7 +110,7 @@ def _live_store(tmp_path, extended: bool = False):
                              as_of=None, ingested_at=dt.datetime.now(dt.timezone.utc),
                              freshness="DELAYED"))
     if extended:
-        rows.append(dict(board="LIVE", season_id=None, symbol_id="0000001",
+        rows.append(dict(board="LIVE", season_id=None, symbol_id="3000001",
                          ts="2026-01-08",
                          open=D("13.0"), high=D("13.0"), low=D("13.0"), close=D("13.0"),
                          volume=10000, amount=None, adj_factor=D("1"), halted=False,
@@ -324,7 +324,7 @@ def _sharpe(px):
 def test_rank_alpha_recompute_200(srv_url):
     exp_pct = _expected_percentile()                           # 独立复算（⛔ 复制 server 实现）
     exp_sa = _sharpe({"SY0001": [10.0, 10.5, 11.0], "SY0002": [20.0, 19.0, 21.0]})
-    exp_la = _sharpe({"0000001": [10.0, 11.0, 12.0], "0000002": [20.0, 22.0, 25.0]})
+    exp_la = _sharpe({"3000001": [10.0, 11.0, 12.0], "3000002": [20.0, 22.0, 25.0]})
     code, obj = _post(srv_url + "/season/S2026Q1/rank", {})    # D83：body α 口径废止
     assert code == 200
     assert obj["official"]["source"] == "BLIND"                # G047：主分 ⛔ 非 BLIND
@@ -469,7 +469,7 @@ def srv_db(tmp_path):
 
 @pytest.fixture()
 def srv_ext(tmp_path):
-    """D104：extended store（0000001 追加 01-08 bar @13.0——挂单 advance 成交链
+    """D104：extended store（3000001 追加 01-08 bar @13.0——挂单 advance 成交链
     推进目标）+ db_path 暴露——⛔ rank 用例走默认 fixture 零影响。"""
     _write_probes(tmp_path)
     st = _live_store(tmp_path, extended=True)
@@ -552,7 +552,7 @@ def test_trade_buy_200(srv_url):
     """D103：市价买入——成交价 = 信号日次日 bar open（G019 前视防线——用户拍板口径）；
     T+1 锚持久化（last_trade_date 落库——跨请求 bought_today 锁定可见）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     assert code == 200
     assert obj["exec_date"] == "2026-01-06"               # G019：t 收盘后下单 → t+1 成交
     assert obj["fills"][0]["price"] == "11.00"            # 次日 bar open（fixture O=H=L=C）
@@ -569,9 +569,9 @@ def test_trade_sell_t1_restrict(srv_url):
     """D103：当日买入即卖 → T1_RESTRICT（G015——T+1 锚跨请求持久化验证：buy 落
     last_trade_date → sell 加载后不解锁 → avail=0）。"""
     _post(srv_url + "/season/S2026Q1/trade/buy",
-          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+          {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     code, obj = _post(srv_url + "/season/S2026Q1/trade/sell",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     assert code == 200 and obj["fills"] == []
     assert obj["rejects"][0]["reason"] == "T1_RESTRICT"
     assert obj["cash"] == "998894.99"                     # 拒绝路径 cash 不变
@@ -580,9 +580,9 @@ def test_trade_sell_t1_restrict(srv_url):
 def test_trade_sell_next_day_200(srv_url):
     """D103：次日卖出成功（信号 t+1 → 成交 t+2——T+1 解锁跨请求生效——清仓回款精算）。"""
     _post(srv_url + "/season/S2026Q1/trade/buy",
-          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+          {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     code, obj = _post(srv_url + "/season/S2026Q1/trade/sell",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-06"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-06"})
     assert code == 200
     assert obj["exec_date"] == "2026-01-07"
     assert obj["fills"][0]["price"] == "12.00"
@@ -594,13 +594,13 @@ def test_trade_sell_next_day_200(srv_url):
 def test_trade_no_next_bar_400(srv_url):
     """D103：信号日 = 最新日 → 无次日 bar → 400 显式拒绝（⛔ 拿最新 bar close 充成交价——前视禁区）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-07"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-07"})
     assert code == 400 and "次日" in obj["error"]
 
 
 def test_trade_bad_date_400(srv_url):
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "20260105"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "20260105"})
     assert code == 400 and "trade_date" in obj["error"]
 
 
@@ -608,13 +608,13 @@ def test_trade_insufficient_cash(srv_db):
     """D103：现金不足 → INSUFFICIENT_CASH（直改 DB cash=50 构造约束态——B074 srv_db 先例）。"""
     import sqlite3
     _post(srv_db["url"] + "/season/S2026Q1/trade/buy",
-          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})   # 建行
+          {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})   # 建行
     con = sqlite3.connect(str(srv_db["db"]))
     con.execute("UPDATE account_states SET cash='50' WHERE season_id='S2026Q1'")
     con.commit()
     con.close()
     code, obj = _post(srv_db["url"] + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     assert code == 200 and obj["fills"] == []
     assert obj["rejects"][0]["reason"] == "INSUFFICIENT_CASH"
     assert obj["cash"] == "50"                            # 拒绝路径不扣款
@@ -623,14 +623,14 @@ def test_trade_insufficient_cash(srv_db):
 def test_trade_lot_size_reject(srv_url):
     """D103：非最小单位整数倍 → LOT_SIZE（150 % 100 ≠ 0——G015 制度检查）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 150, "trade_date": "2026-01-05"})
+                      {"symbol_id": "3000001", "qty": 150, "trade_date": "2026-01-05"})
     assert code == 200 and obj["fills"] == []
     assert obj["rejects"][0]["reason"] == "LOT_SIZE"
 
 
 def test_trade_secret_401(srv_url):
     code, _ = _post(srv_url + "/season/S2026Q1/trade/buy",
-                    {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"},
+                    {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"},
                     secret="")
     assert code == 401                                    # 写端点 secret 防线（loan 分支同款）
 
@@ -640,7 +640,7 @@ def test_trade_secret_401(srv_url):
 def test_trade_limit_gtc_pending_200(srv_url):
     """D104：LIMIT GTC 买单未触发（01-06 low 11 > 10.50）→ 挂单持久化（pending 响应可见）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
                        "type": "LIMIT", "tif": "GTC", "limit_price": "10.50"})
     assert code == 200 and obj["fills"] == []
     assert obj["pending"][0]["type"] == "LIMIT"
@@ -652,7 +652,7 @@ def test_trade_limit_gtc_pending_200(srv_url):
 def test_trade_pending_persist_account(srv_url):
     """D104：挂单跨请求持久化（trade 挂 → 独立 GET /account 对照读——pending_orders 字段）。"""
     _post(srv_url + "/season/S2026Q1/trade/buy",
-          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+          {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
            "type": "LIMIT", "tif": "GTC", "limit_price": "10.50"})
     code, obj = _get(srv_url + "/season/S2026Q1/account")
     assert code == 200
@@ -664,7 +664,7 @@ def test_trade_stop_advance_fill_200(srv_url):
     """D104：STOP 买单挂单 → advance 推进触发成交（01-07 high 12 ≥ stop 11.5 →
     max(open 12, sp 11.5) = 12.00——kernel _trigger_price 语义——默认 3 bar 链）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
                        "type": "STOP", "tif": "GTC", "stop_price": "11.50"})
     assert code == 200 and obj["fills"] == []             # 01-06 high 11 < 11.5 未触发
     code, obj = _post(srv_url + "/season/S2026Q1/trade/advance",
@@ -679,9 +679,9 @@ def test_trade_limit_advance_fill_200(srv_ext):
     """D104：SELL GTC 限价挂单 → advance 推进成交（01-08 high 13 > 12.5 → 以 lp 12.50
     成交——extended fixture 第 4 根 bar——GTC 完整链路）。"""
     _post(srv_ext["url"] + "/season/S2026Q1/trade/buy",
-          {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05"})
+          {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"})
     code, obj = _post(srv_ext["url"] + "/season/S2026Q1/trade/sell",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-06",
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-06",
                        "type": "LIMIT", "tif": "GTC", "limit_price": "12.50"})
     assert code == 200 and obj["fills"] == []             # 01-07 high 12 < 12.5 未触发
     assert obj["pending"][0]["side"] == "SELL"
@@ -701,7 +701,7 @@ def test_trade_advance_no_pending_200(srv_url):
 
 def test_trade_bad_type_400(srv_url):
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
                        "type": "FOO"})
     assert code == 400 and "type" in obj["error"]
 
@@ -709,7 +709,7 @@ def test_trade_bad_type_400(srv_url):
 def test_trade_limit_missing_price_400(srv_url):
     """D104：LIMIT ⛔ 缺 limit_price（type 语义必填——⛔ 静默 0 价）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 100, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
                        "type": "LIMIT"})
     assert code == 400 and "limit_price" in obj["error"]
 
@@ -723,7 +723,7 @@ def test_settle_liquidation_200(srv_db):
     con = sqlite3.connect(str(srv_db["db"]))
     con.execute("UPDATE account_states SET cash=?, positions=?, loan_principal=?"
                 " WHERE season_id='S2026Q1'",
-                ("40000", json.dumps([{"symbol_id": "0000001", "qty": 100,
+                ("40000", json.dumps([{"symbol_id": "3000001", "qty": 100,
                                        "avail_qty": 100, "bought_today": 0,
                                        "cost_basis": "10.00"}]), "150000"))
     con.commit()
@@ -751,7 +751,7 @@ def test_settle_liquidation_no_repay_200(srv_liq):
     con = sqlite3.connect(str(srv_liq["db"]))
     con.execute("UPDATE account_states SET cash=?, positions=?, loan_principal=?"
                 " WHERE season_id='S2026Q1'",
-                ("40000", json.dumps([{"symbol_id": "0000001", "qty": 100,
+                ("40000", json.dumps([{"symbol_id": "3000001", "qty": 100,
                                        "avail_qty": 100, "bought_today": 0,
                                        "cost_basis": "10.00"}]), "150000"))
     con.commit()
@@ -803,7 +803,7 @@ def test_trade_fok_reject(srv_url):
     """D110：FOK 语义（全额成交或全部取消——G018 参与率 cap 切割 ⇒ NOT_FOK reject——
     kernel matching FOK 分支语义端点实证）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 2000, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 2000, "trade_date": "2026-01-05",
                        "tif": "FOK"})
     assert code == 200 and obj["fills"] == []
     assert obj["rejects"][0]["reason"] == "NOT_FOK"       # filled 1000 < qty 2000 ⇒ 全单取消
@@ -814,7 +814,7 @@ def test_trade_ioc_partial(srv_url):
     """D110：IOC 语义（立即成交剩余取消——可成交部分立即成交 + NOT_IOC_REMAINDER——
     kernel matching IOC 分支语义端点实证）。"""
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
-                      {"symbol_id": "0000001", "qty": 2000, "trade_date": "2026-01-05",
+                      {"symbol_id": "3000001", "qty": 2000, "trade_date": "2026-01-05",
                        "tif": "IOC"})
     assert code == 200
     assert obj["fills"][0]["qty"] == 1000                 # cap = int(0.10 × 10000) = 1000
