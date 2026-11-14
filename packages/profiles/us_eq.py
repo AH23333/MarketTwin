@@ -41,6 +41,10 @@ def us_eq_profile(**overrides) -> MarketProfile:
         shorting_enabled=True,
         short_borrow_daily_rate=Decimal("0.0001"),
         short_margin_ratio=Decimal("0.50"),
+        # D159 融券池容量（教学统一值）：每标的可借券容量上限 1,000,000 股
+        # （真实可借券池逐标的动态（easy-to-borrow/证券商库存）——教学统一值 +
+        # 注记；占用 = 空头 qty 派生零新状态；0 = OFF 安全缺省）。
+        short_borrow_pool=1_000_000,
         # E106 US 滑点标定（2026-11-14 duckdb 只读 25,450 行现读：avg_close=$314.07
         # / avg_σ_P=0.014940 / 半价差目标 = 半 tick $0.005/314.07 ≈ 0.159bp
         # ⇒ spread_frac=0.001（0.001066 取净——σ_P 驱动波幅联动——落账后半价差

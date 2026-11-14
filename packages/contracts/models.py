@@ -19,6 +19,7 @@ RejectReason = Literal[
     "INSUFFICIENT_CASH", "INSUFFICIENT_POSITION", "LOT_SIZE", "EXPIRED_DAY",
     "NO_TRIGGER", "NOT_FOK", "NOT_IOC_REMAINDER",
     "SHORTING_DISABLED", "INSUFFICIENT_SHORT", "INSUFFICIENT_MARGIN",  # D154
+    "INSUFFICIENT_BORROW",  # D159：融券池容量（可借券上限）
 ]
 Split = Literal["PURGED_EMBARGO"]
 
@@ -164,6 +165,7 @@ class MarketProfile(_Wire):
     shorting_enabled: bool = False        # D154：融券开关（CN/US True；安全缺省 OFF）
     short_borrow_daily_rate: Decimal = Decimal("0")   # D154：融券费率/日
     short_margin_ratio: Decimal = Decimal("0")        # D154：融券保证金比例（0 = 检查 OFF）
+    short_borrow_pool: int = 0                        # D159：每标的可借券容量上限（0 = OFF 不设限）
     read_date: str = ""
 
 

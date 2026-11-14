@@ -54,7 +54,7 @@ export interface Fill {
 
 export interface Reject {
   order_id: string;
-  reason: "T1_RESTRICT" | "LIMIT_UP_NO_FILL" | "LIMIT_DOWN_NO_FILL" | "HALTED_PENDING" | "INSUFFICIENT_CASH" | "INSUFFICIENT_POSITION" | "LOT_SIZE" | "EXPIRED_DAY" | "NO_TRIGGER" | "NOT_FOK" | "NOT_IOC_REMAINDER" | "SHORTING_DISABLED" | "INSUFFICIENT_SHORT" | "INSUFFICIENT_MARGIN";
+  reason: "T1_RESTRICT" | "LIMIT_UP_NO_FILL" | "LIMIT_DOWN_NO_FILL" | "HALTED_PENDING" | "INSUFFICIENT_CASH" | "INSUFFICIENT_POSITION" | "LOT_SIZE" | "EXPIRED_DAY" | "NO_TRIGGER" | "NOT_FOK" | "NOT_IOC_REMAINDER" | "SHORTING_DISABLED" | "INSUFFICIENT_SHORT" | "INSUFFICIENT_MARGIN" | "INSUFFICIENT_BORROW";
   attempted_qty: number;
   filled_qty?: number;
 }
@@ -137,6 +137,7 @@ export interface MarketProfile {
   shorting_enabled?: boolean;
   short_borrow_daily_rate?: string;
   short_margin_ratio?: string;
+  short_borrow_pool?: number;
   read_date?: string;
 }
 

@@ -51,6 +51,7 @@ class RejectReason(str, Enum):
     SHORTING_DISABLED = "SHORTING_DISABLED"        # D154：画像未开融券
     INSUFFICIENT_SHORT = "INSUFFICIENT_SHORT"      # D154：还券量超空头持仓
     INSUFFICIENT_MARGIN = "INSUFFICIENT_MARGIN"    # D154：融券保证金不足
+    INSUFFICIENT_BORROW = "INSUFFICIENT_BORROW"    # D159：借券量超可借容量（池上限）
 
 
 @dataclass(frozen=True)
@@ -287,6 +288,7 @@ class MarketProfile:
     shorting_enabled: bool = False          # D154：融券开关（安全缺省 OFF——CN/US 画像 True）
     short_borrow_daily_rate: Decimal = ZERO # D154：融券费率/日（CN 0.00025 / US 0.0001）
     short_margin_ratio: Decimal = ZERO      # D154：融券保证金比例（CN 0.80 / US 0.50；0 = 检查 OFF）
+    short_borrow_pool: int = 0              # D159：每标的可借券容量上限（股——CN/US 100 万教学统一值；0 = OFF 不设限——占用 = 空头 qty 派生，零新状态）
     read_date: str = ""                     # 画像现读日期戳（B007 时效教训）
 
     def limit_pct(self, segment: str) -> Decimal | None:

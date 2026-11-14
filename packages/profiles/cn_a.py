@@ -86,6 +86,10 @@ def cn_a_profile(**overrides) -> MarketProfile:
         shorting_enabled=True,
         short_borrow_daily_rate=Decimal("0.00025"),
         short_margin_ratio=Decimal("0.80"),
+        # D159 融券池容量（教学统一值）：每标的可借券容量上限 1,000,000 股
+        # （真实可借券池逐标的动态——教学统一值 + 注记；占用 = 空头 qty 派生
+        # 零新状态——COVER 还券/SPLIT 扩股/强平清仓自动随动；0 = OFF 安全缺省）。
+        short_borrow_pool=1_000_000,
         read_date="2026-11-14",                       # 现读日期戳（E007/E008/E013/E102）
     )
     if overrides:

@@ -153,6 +153,16 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                     rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
             elif o.qty % lot != 0:
                 rejects.append(Reject(o.order_id, RejectReason.LOT_SIZE, o.qty)); continue
+            # D159：融券池容量——每标的可借券上限（画像 short_borrow_pool；0 = OFF）；
+            # 占用 = 空头 qty 派生（台账单源——COVER/强平/SPLIT 自动随动，零新状态）；
+            # o.qty > available ⇒ 整单拒（COVER INSUFFICIENT_SHORT 镜像——order-level）；
+            # 恰边界 == available 放行（INSUFFICIENT_MARGIN 恰边界同款）；先于保证金
+            # 检查（制度闸门序：SHORTING_DISABLED → LOT → 池 → … → MARGIN）。
+            if profile.short_borrow_pool > 0:
+                available = profile.short_borrow_pool - st.short(o.symbol_id).qty
+                if o.qty > available:
+                    rejects.append(Reject(o.order_id, RejectReason.INSUFFICIENT_BORROW,
+                                          o.qty)); continue
         elif o.side == Side.COVER:
             # D154：买券还券——空头足量 + 尾差还清例外（o.qty == short.qty 放行
             # 零股——还清口径 ⛔ 奇股空头死锁；部分还券仍按整手）。
