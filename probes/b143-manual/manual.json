@@ -1,0 +1,72 @@
+{
+ "season_id": "S2026Q1",
+ "generator_family": "L1-bootstrap+L2-GARCH(MS)",
+ "noise_floor": null,
+ "baseline_suite": {
+  "buy_and_hold": {
+   "sharpe": -1.08023,
+   "cum_ret": -0.063239,
+   "max_dd": -0.087697
+  },
+  "equal_weight_rebalance": {
+   "sharpe": -1.246501,
+   "cum_ret": -0.071227,
+   "max_dd": -0.09331
+  },
+  "momentum": {
+   "sharpe": -1.042463,
+   "cum_ret": -0.058113,
+   "max_dd": -0.080508
+  },
+  "mean_reversion": {
+   "sharpe": -1.407346,
+   "cum_ret": -0.091458,
+   "max_dd": -0.11306
+  },
+  "random": {
+   "sharpe": -1.198736,
+   "cum_ret": -0.113141,
+   "max_dd": -0.161553
+  }
+ },
+ "oracle_upper_bound": {
+  "sharpe": 11.182558,
+  "cum_ret": 3.39421,
+  "max_dd": 0.0,
+  "picked": [
+   "000019",
+   "000036",
+   "000001",
+   "000007",
+   "000039",
+   "000007",
+   "000039",
+   "000007",
+   "000036",
+   "000029",
+   "000029",
+   "000021",
+   "000029",
+   "000010",
+   "000021",
+   "000026",
+   "000032",
+   "000012",
+   "000012",
+   "000021",
+   "000021",
+   "000037"
+  ]
+ },
+ "generator_dividend": {
+  "n_players": 1,
+  "median": -0.294862,
+  "threshold": 0.1,
+  "verdict": "OK",
+  "suggestion": []
+ },
+ "gate_readings": {
+  "sharpe_synth_audit": -1.246501,
+  "settle_sharpe": -0.951639
+ }
+}

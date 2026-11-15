@@ -1,0 +1,31 @@
+{
+ "season_id": "S2026Q1",
+ "bars": 690,
+ "syms": 30,
+ "ts": 23,
+ "dividend": -0.294862,
+ "alpha_synth_audit": -1.246501,
+ "alpha_blind_settle": -0.951639,
+ "threshold_demo": 0.1,
+ "verdict": "OK",
+ "baseline_sharpes": {
+  "buy_and_hold": -1.08023,
+  "equal_weight_rebalance": -1.246501,
+  "momentum": -1.042463,
+  "mean_reversion": -1.407346,
+  "random": -1.198736
+ },
+ "baseline_cums": {
+  "buy_and_hold": -0.063239,
+  "equal_weight_rebalance": -0.071227,
+  "momentum": -0.058113,
+  "mean_reversion": -0.091458,
+  "random": -0.113141
+ },
+ "oracle": {
+  "sharpe": 11.182558,
+  "cum_ret": 3.39421
+ },
+ "i6_guard": "pass",
+ "note": "生成器说明书一期探针（G074/D163/E110）——红利现读 b055 audit − b033 audit（⛔ 硬编码）；threshold=0.10 演示值（正式接线 = 赛季运营二期）"
+}
