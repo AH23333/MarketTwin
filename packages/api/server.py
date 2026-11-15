@@ -28,6 +28,7 @@ GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 # B147：单玩家 MVP 回测记账账户（G036 试验账 account_id——E110「唯一注册玩家」先例口径；
 # 多玩家/注册面 = 后续刀 ⛔ 假设）。
 MVP_ACCOUNT_ID = "mvp-player"
+PLAYER_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")   # D173：player_id 格式（用户自选 id）
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS models (
@@ -41,7 +42,7 @@ CREATE TABLE IF NOT EXISTS loans (
   updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS account_states (
-  season_id TEXT NOT NULL PRIMARY KEY,
+  season_id TEXT NOT NULL, player_id TEXT NOT NULL,
   account_id TEXT NOT NULL, cash TEXT NOT NULL,
   positions TEXT NOT NULL, shorts TEXT NOT NULL DEFAULT '',
   loan_principal TEXT NOT NULL, loan_interest_accrued TEXT NOT NULL,
@@ -49,22 +50,30 @@ CREATE TABLE IF NOT EXISTS account_states (
   last_price TEXT NOT NULL DEFAULT '',
   pending_orders TEXT NOT NULL DEFAULT '',
   last_action_date TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (season_id, player_id)
 );
 CREATE TABLE IF NOT EXISTS seasons (
   season_id TEXT NOT NULL PRIMARY KEY,
   status TEXT NOT NULL, opened_at TEXT, settled_at TEXT
 );
+CREATE TABLE IF NOT EXISTS players (
+  player_id TEXT NOT NULL PRIMARY KEY,
+  display_name TEXT NOT NULL, created_at TEXT NOT NULL
+);
 """
 
 
-def _load_account(con: sqlite3.Connection, sid: str):
+def _load_account(con: sqlite3.Connection, sid: str,
+                  pid: str = MVP_ACCOUNT_ID):
     """D102：账户状态加载（account_states 表——无行 = 默认初始态 cash 100 万/loan 零——
     D102 裁决）。positions = JSON 序列化反解（Decimal→str D39 精度语义）。
     D103 扩列：last_trade_date（T+1 解锁锚——⛔ 不持久化则跨请求 bought_today 过早
     解锁——T+1 语义破坏）+ last_price（JSON dict——nav/强平比例估值——成本估兜底收窄）。
     D104 扩列：pending_orders（GTC 挂单持久化——OrderIntent JSON 反解——⛔ 不持久化则
-    挂单跨请求丢失——advance 推进前提）。"""
+    挂单跨请求丢失——advance 推进前提）。
+    D173 扩参：player_id（复合 PK (season_id, player_id)——缺省 = MVP_ACCOUNT_ID
+    向后兼容——既有调用点零改动零漂移；无行同款默认初始态——读面 ⛔ 闸）。"""
     from decimal import Decimal as _D
     from kernel.types import (AccountState, OrderIntent, OrderType, Position,
                               ShortPosition, Side, Tif)
@@ -72,8 +81,8 @@ def _load_account(con: sqlite3.Connection, sid: str):
                       " loan_interest_accrued, last_trade_date, last_price,"
                       " pending_orders, last_action_date, shorts"
                       " FROM account_states"
-                      " WHERE season_id=?",
-                      (sid,)).fetchone()
+                      " WHERE season_id=? AND player_id=?",
+                      (sid, pid)).fetchone()
     if row is None:
         return AccountState(account_id="acct-" + sid, season_id=sid)   # 默认初始态
     positions = tuple(Position(symbol_id=p["symbol_id"], qty=int(p["qty"]),
@@ -107,10 +116,12 @@ def _load_account(con: sqlite3.Connection, sid: str):
                         last_action_date=row[8] or "")
 
 
-def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
+def _save_account(con: sqlite3.Connection, sid: str, st,
+                  pid: str = MVP_ACCOUNT_ID) -> None:
     """D102：账户状态保存（Decimal→str D39 精度语义 + positions JSON 序列化——
     B041/B070 教训：写后回读由调用方负责）。D103：显式列名（⛔ 占位符对齐漂移）
-    + last_trade_date/last_price 扩列写回。D104：pending_orders 序列化写回。"""
+    + last_trade_date/last_price 扩列写回。D104：pending_orders 序列化写回。
+    D173 扩参：player_id（复合 PK 第二键——缺省 = MVP_ACCOUNT_ID 向后兼容）。"""
     import datetime as _dt
     positions_json = json.dumps(
         [{"symbol_id": p.symbol_id, "qty": p.qty, "avail_qty": p.avail_qty,
@@ -132,14 +143,14 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
           "strategy_id": o.strategy_id} for o in st.pending_orders],
         sort_keys=True) if st.pending_orders else ""
     con.execute("INSERT OR REPLACE INTO account_states"
-                " (season_id, account_id, cash, positions, shorts,"
+                " (season_id, player_id, account_id, cash, positions, shorts,"
                 "  loan_principal, loan_interest_accrued, last_trade_date,"
                 "  last_price, pending_orders, last_action_date, updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (sid, st.account_id, str(st.cash), positions_json, shorts_json,
-                 str(st.loan_principal), str(st.loan_interest_accrued),
-                 st.last_trade_date, last_price_json, pending_json,
-                 st.last_action_date,
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (sid, pid, st.account_id, str(st.cash), positions_json,
+                 shorts_json, str(st.loan_principal),
+                 str(st.loan_interest_accrued), st.last_trade_date,
+                 last_price_json, pending_json, st.last_action_date,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
 
 
@@ -302,8 +313,37 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
 def _ensure_schema(con: sqlite3.Connection) -> None:
     """建表 + 幂等迁移（D103：account_states 加 last_trade_date/last_price——
     D104：加 pending_orders——CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——
-    PRAGMA table_info 检查 + ALTER）。"""
+    PRAGMA table_info 检查 + ALTER）。
+    D173：多玩家 rebuild 迁移（一期刀二）——旧形表单列 PK season_id ⛔ ALTER 改
+    复合 PK (season_id, player_id) ⇒ rename→重建→搬运→drop 四步（原子性由调用方
+    commit 收口；搬运失败 sqlite 报错诚实上抛 ⛔ 半迁移静默）。旧行 player_id=
+    'mvp-player'（MVP_ACCOUNT_ID——隐式在籍语义延续；api_models.db 实底 28KB
+    首请求自动迁移无损）。"""
+    _legacy = False
+    _pre = con.execute("SELECT 1 FROM sqlite_master WHERE type='table'"
+                       " AND name='account_states'").fetchone()
+    if _pre is not None:
+        _pre_cols = [r[1] for r in con.execute(
+            "PRAGMA table_info(account_states)").fetchall()]
+        if "player_id" not in _pre_cols:            # 旧形表（D102 单列 PK）
+            con.execute("ALTER TABLE account_states"
+                        " RENAME TO account_states_legacy")
+            _legacy = True
     con.executescript(_DDL)
+    if _legacy:
+        # 显式列名搬运（legacy 已全列——D103/D104/D147/D154 各批 ALTER 实底形态；
+        # 缺列 sqlite 诚实报错 ⛔ 假装迁移成功）+ player_id 补缺省玩家。
+        con.execute(
+            "INSERT INTO account_states (season_id, player_id, account_id,"
+            " cash, positions, shorts, loan_principal, loan_interest_accrued,"
+            " last_trade_date, last_price, pending_orders, last_action_date,"
+            " updated_at)"
+            " SELECT season_id, ?, account_id, cash, positions, shorts,"
+            " loan_principal, loan_interest_accrued, last_trade_date,"
+            " last_price, pending_orders, last_action_date, updated_at"
+            " FROM account_states_legacy", (MVP_ACCOUNT_ID,))
+        con.execute("DROP TABLE account_states_legacy")
+        con.commit()
     cols = [r[1] for r in con.execute("PRAGMA table_info(account_states)").fetchall()]
     if cols and "last_trade_date" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
@@ -320,6 +360,16 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "shorts" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " shorts TEXT NOT NULL DEFAULT ''")   # D154 融券空头台账列
+
+
+def _joined(con: sqlite3.Connection, sid: str, pid: str) -> bool:
+    """D173：入籍闸门——显式玩家须入季（POST /season/{sid}/join 落行）方可交易/
+    推进/借贷；缺省玩家 MVP_ACCOUNT_ID 隐式在籍（D172 ② 同族向后兼容——既有证人
+    与前端零破坏）。"""
+    if pid == MVP_ACCOUNT_ID:
+        return True
+    return con.execute("SELECT 1 FROM account_states WHERE season_id=?"
+                       " AND player_id=?", (sid, pid)).fetchone() is not None
 
 
 DEFAULT_LIQ_CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / \
@@ -560,22 +610,29 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     except ValueError as e:
                         return self._json(503, {"error": str(e)})
                     return self._json(200, snap)
-                if len(parts) == 3 and parts[0] == "season" and parts[2] == "account":
+                if len(parts) in (3, 4) and parts[0] == "season" \
+                        and parts[2] == "account":
                     # D102 一期：账户状态读端点（⛔ secret——快照同款公开语义——前端面板
                     # 数据源升级预留——nav/强平仪表 ⛔ 假接线注记延续）。
+                    # D173：len==4 = /season/{sid}/account/{player_id} 路径形
+                    # （reveal/{n} 先例）；len==3 = 缺省玩家（MVP 向后兼容零漂移）。
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
+                    if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                     con = sqlite3.connect(str(db_path))
                     _ensure_schema(con)
-                    st = _load_account(con, sid)
+                    st = _load_account(con, sid, pid)
                     from kernel.loan import margin_ratio
                     _ratio = margin_ratio(st)              # D106：服务端权威（前端 ⛔ 重算净值口径）
                     from kernel.shorts import short_margin_used
                     _smu = short_margin_used(st, _profile_for)   # D154：逐 short 画像路由
                     con.close()
                     return self._json(200, {
-                        "season_id": sid, "account_id": st.account_id,
+                        "season_id": sid, "player_id": pid,
+                        "account_id": st.account_id,
                         "cash": str(st.cash),
                         "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                        "cost_basis": str(p.cost_basis)}
@@ -587,20 +644,25 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "pending_orders": _pending_view(st),
                         "margin_ratio": str(_ratio) if _ratio is not None else None,
                         "nav": str(st.nav())})
-                if len(parts) == 3 and parts[0] == "season" and parts[2] == "loan":
+                if len(parts) in (3, 4) and parts[0] == "season" \
+                        and parts[2] == "loan":
                     # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；
                     # **D102 改造：数据源 = account_states（loans 表退役——⛔ 双写漂移——
                     # D102 裁决：读写全改 account_states，loans 表结构保留历史兼容 ⛔ 读写）**；
                     # 强平仪表 ⛔ 假接线注记延续（真接线 = D102 GET /account——前端升级留四期后）。
+                    # D173：len==4 = /season/{sid}/loan/{player_id} 路径形（len==3 缺省 MVP）。
                     from kernel.loan import DAILY_RATE   # ⛔ 分支作用域陷阱（B070 body 同族）
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
+                    if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                     con = sqlite3.connect(str(db_path))
                     _ensure_schema(con)
-                    st = _load_account(con, sid)
+                    st = _load_account(con, sid, pid)
                     con.close()
-                    return self._json(200, {"season_id": sid,
+                    return self._json(200, {"season_id": sid, "player_id": pid,
                                             "loan_principal": str(st.loan_principal),
                                             "interest_accrued": str(st.loan_interest_accrued),
                                             "daily_rate": str(DAILY_RATE),
@@ -622,6 +684,48 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "status": str(row[0]) if row is not None else "RUNNING",
                         "opened_at": row[1] if row is not None else None,
                         "settled_at": row[2] if row is not None else None})
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "players":
+                    # D173（B152 一期刀二）：入季名单读端点（⛔ secret——status 同款
+                    # 公开语义；四期 P11 玩家列表数据源预留）。名单 = 显式注册玩家
+                    # （players ⋈ account_states 内连——隐式缺省玩家 mvp-player 无
+                    # players 行 ⛔ 列出——名单语义 = 注册玩家）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    rows = con.execute(
+                        "SELECT a.player_id, p.display_name FROM account_states a"
+                        " JOIN players p ON p.player_id = a.player_id"
+                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        (sid,)).fetchall()
+                    con.close()
+                    return self._json(200, {"season_id": sid,
+                                            "players": [{"player_id": r[0],
+                                                         "display_name": r[1]}
+                                                        for r in rows]})
+                if len(parts) == 2 and parts[0] == "player":
+                    # D173（B152 一期刀二）：玩家档案读端点（⛔ secret——status 同款
+                    # 公开语义；四期 P11 玩家注册/切换数据源预留）——入季赛季 =
+                    # account_states 现读（player_id 跨赛季全量）。
+                    pid = parts[1]
+                    if not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    row = con.execute("SELECT display_name, created_at FROM players"
+                                      " WHERE player_id=?", (pid,)).fetchone()
+                    if row is None:
+                        con.close()
+                        return self._json(404, {"error": f"player ⛔ 未注册：{pid}"})
+                    seasons = [{"season_id": r[0], "account_id": r[1]}
+                               for r in con.execute(
+                                   "SELECT season_id, account_id FROM account_states"
+                                   " WHERE player_id=? ORDER BY season_id",
+                                   (pid,)).fetchall()]
+                    con.close()
+                    return self._json(200, {"player_id": pid, "display_name": row[0],
+                                            "created_at": row[1], "seasons": seasons})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "manual":
                     # B144 赛季运营二期：生成器说明书端点（docs/02 屏 9 / docs/05 §4——赛季存档
                     # 公开面）。基准/oracle 服务端现算（SYNTH 盘面 ⛔ BLIND 快照——说明书 =
@@ -734,6 +838,93 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con.close()
                 return self._json(200, {"season_id": sid, "status": "RUNNING",
                                         "opened_at": opened_at, "idempotent": False})
+            if len(parts) == 2 and parts[0] == "player" and parts[1] == "register":
+                # D173（B152 一期刀二）：玩家注册端点——本地多玩家（D171 一期）；player_id
+                # 用户自选 + 幂等注册（D173 ③：同 id 同 display_name 再注册 ⇒ 200
+                # idempotent；同 id 异 display_name ⇒ 400 冲突 ⛔ 静默改写）；
+                # ⛔ 保留 id MVP_ACCOUNT_ID（劫持缺省玩家面防线——隐式在籍语义保护）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                for k in ("player_id", "display_name"):
+                    if k not in body:
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                pid = str(body["player_id"])
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                if pid == MVP_ACCOUNT_ID:
+                    return self._json(400, {"error": f"player_id ⛔ 保留字"
+                                             f"（{MVP_ACCOUNT_ID}——缺省玩家）"})
+                display_name = str(body["display_name"])
+                if not display_name or len(display_name) > 32:
+                    return self._json(400, {"error": "display_name ⛔ 空/超 32 字"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute("SELECT display_name, created_at FROM players"
+                                  " WHERE player_id=?", (pid,)).fetchone()
+                if row is not None:
+                    con.close()
+                    if row[0] != display_name:
+                        return self._json(400, {"error": f"player_id ⛔ 已注册"
+                                                 f"（display_name 冲突：{row[0]}）"})
+                    return self._json(200, {"player_id": pid, "display_name": row[0],
+                                            "created_at": row[1], "idempotent": True})
+                import datetime as _dt
+                created_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                con.execute("INSERT INTO players VALUES (?,?,?)",
+                            (pid, display_name, created_at))
+                con.commit()
+                con.close()
+                return self._json(200, {"player_id": pid, "display_name": display_name,
+                                        "created_at": created_at, "idempotent": False})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "join":
+                # D173（B152 一期刀二）：入季端点——注册玩家进赛季 + 初始资金发放（cash
+                # 100 万——AccountState 默认初始态同源 D102 ⛔ 第二套口径）；三前置闸：
+                # 注册（players 有行）+ 赛季状态 RUNNING（D172 状态机）+ 幂等（已入季 ⇒
+                # 200 idempotent ⛔ 初始资金双发）；account_id = f"acct-{sid}:{pid}"。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "player_id" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 player_id"})
+                pid = str(body["player_id"])
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                prow = con.execute("SELECT display_name FROM players"
+                                   " WHERE player_id=?", (pid,)).fetchone()
+                if prow is None:
+                    con.close()
+                    return self._json(400, {"error": "player_id ⛔ 未注册"
+                                             "（先 POST /player/register）"})
+                status = _season_status(con, sid)
+                if status != "RUNNING":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {status}"
+                                             "——入季闸门（D172/D173）"})
+                if con.execute("SELECT 1 FROM account_states WHERE season_id=?"
+                               " AND player_id=?", (sid, pid)).fetchone() is not None:
+                    con.close()
+                    return self._json(200, {"season_id": sid, "player_id": pid,
+                                            "idempotent": True})
+                from kernel.types import AccountState
+                st = AccountState(account_id=f"acct-{sid}:{pid}", season_id=sid)
+                _save_account(con, sid, st, pid)     # 初始资金发放（cash 100 万落行）
+                con.commit()
+                con.close()
+                return self._json(200, {"season_id": sid, "player_id": pid,
+                                        "account_id": st.account_id,
+                                        "cash": str(st.cash), "idempotent": False})
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "loan" \
                     and parts[3] in ("borrow", "repay"):
                 # D102 一期（D96 兑现）：贷款端点 **真联动**（D98 cash 占位 bypass 收缩注记
@@ -752,17 +943,23 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "amount" not in body:
                     return self._json(400, {"error": "body ⛔ 缺 amount"})
+                pid = str(body.get("player_id", MVP_ACCOUNT_ID))   # D173：player_id 贯穿
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 from kernel.loan import apply_borrow, apply_repay
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
-                st = _load_account(con, sid)               # D102：账户状态真加载（cash 联动 ✓）
+                if not _joined(con, sid, pid):             # D173：显式玩家须入季（隐式 MVP 免检）
+                    con.close()
+                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                st = _load_account(con, sid, pid)          # D102：账户状态真加载（cash 联动 ✓）
                 try:
                     st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
                         st, body["amount"])
                 except ValueError as e:
                     con.close()
                     return self._json(400, {"error": f"loan {parts[3]} ⛔ {str(e)[:120]}"})
-                _save_account(con, sid, st2)               # D102：cash+loan 真联动保存
+                _save_account(con, sid, st2, pid)          # D102：cash+loan 真联动保存（D173 pid）
                 con.commit()
                 con.close()
                 return self._json(200, {"season_id": sid,
@@ -807,6 +1004,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "qty ⛔ 非整数"})
                 if qty <= 0:
                     return self._json(400, {"error": "qty ⛔ ≤ 0"})
+                pid = str(body.get("player_id", MVP_ACCOUNT_ID))   # D173：player_id 贯穿
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 symbol_id = str(body["symbol_id"])
                 start = (sig_day + _dt.timedelta(days=1)).isoformat()
                 rows = live_store.read_bars("LIVE", symbol_id, start, "2999-12-31")
@@ -870,7 +1070,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if _gate != "RUNNING":
                     con.close()
                     return self._json(400, {"error": f"season ⛔ {_gate}——交易闸门（D172）"})
-                st = _load_account(con, sid)
+                if not _joined(con, sid, pid):       # D173：显式玩家须入季（隐式 MVP 免检）
+                    con.close()
+                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                st = _load_account(con, sid, pid)
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
                 st, actions_applied = _apply_due_actions(live_store, st, bar.ts)
@@ -878,7 +1081,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 res = kernel_step(st, bar, (intent,), prof, segment,
                                   profile_for=_profile_for)   # D157 账户级保证金合并
                 # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
-                _save_account(con, sid, res.new_state)
+                _save_account(con, sid, res.new_state, pid)   # D173：pid 写回
                 con.commit()
                 con.close()
                 return self._json(200, {
@@ -926,6 +1129,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                                     "%Y-%m-%d").date()
                 except ValueError:
                     return self._json(400, {"error": "trade_date ⛔ 格式（YYYY-MM-DD）"})
+                pid = str(body.get("player_id", MVP_ACCOUNT_ID))   # D173：player_id 贯穿
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 from kernel.matching import step as kernel_step
                 from kernel.types import Bar
                 con = sqlite3.connect(str(db_path))
@@ -936,7 +1142,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if _gate != "RUNNING":
                     con.close()
                     return self._json(400, {"error": f"season ⛔ {_gate}——推进闸门（D172）"})
-                st = _load_account(con, sid)
+                if not _joined(con, sid, pid):           # D173：显式玩家须入季（隐式 MVP 免检）
+                    con.close()
+                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                st = _load_account(con, sid, pid)
                 # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
                 # 应用——窗口内除权除息先落账再触发挂单）。
                 st, actions_applied = _apply_due_actions(live_store, st,
@@ -982,7 +1191,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
                 st, liquidations = _maybe_liquidate_shorts(
                     live_store, st, adv_day.isoformat())
-                _save_account(con, sid, st)
+                _save_account(con, sid, st, pid)         # D173：pid 写回
                 con.commit()
                 con.close()
                 return self._json(200, {

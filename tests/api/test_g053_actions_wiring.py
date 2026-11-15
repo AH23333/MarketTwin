@@ -146,12 +146,15 @@ def test_g053_legacy_row_no_retroactive(tmp_path):
     try:
         # GET /account 先建 schema（_ensure_schema——⚠ 无行 = 默认初始态 ⛔ 落库）
         _get(url + "/season/S2026Q1/account")
-        # 预插存量行（旧 schema 形态：无 last_action_date/无 lots 键）
+        # 预插存量行（旧 schema 形态：无 last_action_date/无 lots 键；
+        # D173 随动：player_id='mvp-player' 复合 PK 新形——缺省玩家行同语义）
         con = sqlite3.connect(str(tmp_path / "g053b.db"))
         con.execute(
-            "INSERT OR REPLACE INTO account_states (season_id, account_id, cash,"
-            " positions, loan_principal, loan_interest_accrued, updated_at)"
-            " VALUES ('S2026Q1', 'acct-S2026Q1', '500000', ?, '0', '0', 'x')",
+            "INSERT OR REPLACE INTO account_states (season_id, player_id,"
+            " account_id, cash, positions, loan_principal, loan_interest_accrued,"
+            " updated_at)"
+            " VALUES ('S2026Q1', 'mvp-player', 'acct-S2026Q1', '500000', ?,"
+            " '0', '0', 'x')",
             (json.dumps([{"symbol_id": "3000001", "qty": 100, "avail_qty": 100,
                           "bought_today": 0, "cost_basis": "10.00"}]),))
         con.commit()
