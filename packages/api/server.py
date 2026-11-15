@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS seasons (
 CREATE TABLE IF NOT EXISTS season_results (
   season_id TEXT NOT NULL, player_id TEXT NOT NULL,
   final_rank INTEGER NOT NULL, equity TEXT NOT NULL, created_at TEXT NOT NULL,
+  tier TEXT, medal TEXT,
   PRIMARY KEY (season_id, player_id)
 );
 CREATE TABLE IF NOT EXISTS players (
@@ -370,6 +371,14 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
         # D175（B154 二期刀一）：seasons 加 archived_at（归档转移时间戳 I4——
         # PRAGMA 检查 + ALTER 同款迁移——season_results 新表随 _DDL 建零迁移）。
         con.execute("ALTER TABLE seasons ADD COLUMN archived_at TEXT")
+    _rcols = [r[1] for r in con.execute(
+        "PRAGMA table_info(season_results)").fetchall()]
+    if _rcols and "tier" not in _rcols:
+        # D176（B155 三期刀一）：season_results 加 tier/medal（段位/奖牌定版
+        # 落表——question 拍板②③；PRAGMA + ALTER 同款 additive 迁移；B155 前
+        # 定版行 NULL 如实（⛔ 补评——阈值定版语义：结算时定段落）。
+        con.execute("ALTER TABLE season_results ADD COLUMN tier TEXT")
+        con.execute("ALTER TABLE season_results ADD COLUMN medal TEXT")
 
 
 def _joined(con: sqlite3.Connection, sid: str, pid: str) -> bool:
@@ -490,6 +499,39 @@ def _settle_account(con: sqlite3.Connection, live_store, liq_config_path,
                          "loan_principal": str(st2.loan_principal)}
     return {"actions_applied": settle_actions, "loan": loan_note,
             "margin_call": margin_call, "liquidation": liquidation}
+
+
+# D176（B155 三期刀一）：段位表（question 拍板②——绝对收益段位：本地多玩家池小
+# （2–4 人）相对名次段位退化全员同档 ⇒ 收益率四档；服务面常量——D165 threshold
+# family 先例；阈值后改 ⛔ 改历史段位——结算时定段落 season_results 定版语义）。
+# return = equity/初始资金 − 1（初始资金 100 万同源 D102——kernel/types.AccountState
+# 默认 cash；loan.BORROW_LIMIT 同款锚定先例）。wire 枚举英文 + 前端展示层翻译
+# （status 同款先例）：LEGEND 传奇（≥+10%）/ STAR 明星（≥0）/ STEADY 稳健
+# （≥−10%）/ APPRENTICE 学徒（<−10% 兜底档）。
+_TIERS = (
+    (Decimal("0.10"), "LEGEND"),
+    (Decimal("0.00"), "STAR"),
+    (Decimal("-0.10"), "STEADY"),
+)
+_TIER_FLOOR = "APPRENTICE"
+_INITIAL_CASH = Decimal("1000000")   # = AccountState 默认 cash（D102 同源）
+# D176 ③：奖牌 = final_rank 1/2/3 → 金/银/铜（相对竞技面——与绝对段位互补；
+# 留档累积进玩家档案 D171 ③——GET /player seasons 定版条目 additive）。
+_MEDALS = ("GOLD", "SILVER", "BRONZE")
+
+
+def _tier_for(equity: Decimal) -> str:
+    """D176 ②：equity → 段位（return 降序匹配首档——兜底 APPRENTICE）。"""
+    ret = equity / _INITIAL_CASH - Decimal(1)
+    for floor, name in _TIERS:
+        if ret >= floor:
+            return name
+    return _TIER_FLOOR
+
+
+def _medal_for(rank: int) -> "str | None":
+    """D176 ③：final_rank → 奖牌（1/2/3 金/银/铜；其余 None ⛔ 人人有奖）。"""
+    return _MEDALS[rank - 1] if 1 <= rank <= 3 else None
 
 
 def _leaderboard_equity(st, live_store):
@@ -869,6 +911,54 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                     for i, e in enumerate(entries)],
                         "pricing": "live_store 现读最新收盘（D174——无行情 symbol"
                                    " nav() 成本估兜底）"})
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "report":
+                    # D176（B155 三期刀一）：结算成绩单读端点（⛔ secret——
+                    # leaderboard/status 同款公开语义；四期 P11 成绩单数据源
+                    # 预留）——定版镜像聚合面：赛季元信息 + 逐玩家 rank/tier/
+                    # medal/equity/return + 段位分布计数；return = equity/初始
+                    # 资金 − 1（Decimal str D20——nav/debt 面同款 wire 语义）；
+                    # 仅定版后可读（RUNNING/无行隐式 RUNNING 拒 400 成绩单闸门
+                    # ——单结算 ⛔ 定版 D175 ③ 同族 ⛔ 假成绩单）；读面 ⛾ 闸
+                    # （ARCHIVED 后仍可读——历史可查 D175 同族）；B155 前定版行
+                    # tier NULL 如实缺键（⛔ 补评——阈值定版语义）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    srow = con.execute(
+                        "SELECT status, opened_at, settled_at, archived_at"
+                        " FROM seasons WHERE season_id=?", (sid,)).fetchone()
+                    if srow is None or srow[0] not in ("SETTLED", "ARCHIVED"):
+                        con.close()
+                        return self._json(400, {"error":
+                            "season ⛔ RUNNING——成绩单闸门（仅定版后可读——D176）"})
+                    rows = con.execute(
+                        "SELECT r.player_id, p.display_name, r.final_rank,"
+                        " r.equity, r.tier, r.medal FROM season_results r"
+                        " JOIN players p ON p.player_id = r.player_id"
+                        " WHERE r.season_id=?"
+                        " ORDER BY r.final_rank, r.player_id",
+                        (sid,)).fetchall()
+                    con.close()
+                    tiers: dict = {}
+                    entries = []
+                    for r in rows:
+                        _ret = Decimal(r[3]) / _INITIAL_CASH - Decimal(1)
+                        e = {"rank": r[2], "player_id": r[0],
+                             "display_name": r[1], "equity": r[3],
+                             "return": str(_ret)}
+                        if r[4] is not None:   # B155 前定版行 NULL 如实缺键
+                            e["tier"] = r[4]
+                            tiers[r[4]] = tiers.get(r[4], 0) + 1
+                        if r[5] is not None:
+                            e["medal"] = r[5]
+                        entries.append(e)
+                    return self._json(200, {
+                        "season_id": sid, "status": srow[0],
+                        "opened_at": srow[1], "settled_at": srow[2],
+                        "archived_at": srow[3], "count": len(entries),
+                        "tiers": tiers, "entries": entries})
                 if len(parts) == 1 and parts[0] == "seasons":
                     # D175（B154 二期刀一）：赛季列表读端点（⛔ secret——status/
                     # players 同款公开语义；四期 P11 历史赛季列表数据源预留）——
@@ -920,7 +1010,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         srow = con.execute("SELECT status FROM seasons"
                                            " WHERE season_id=?", (r[0],)).fetchone()
                         frozen = con.execute(
-                            "SELECT final_rank, equity FROM season_results"
+                            "SELECT final_rank, equity, tier, medal"
+                            " FROM season_results"
                             " WHERE season_id=? AND player_id=?",
                             (r[0], pid)).fetchone()
                         entry = {"season_id": r[0], "account_id": r[1],
@@ -928,6 +1019,13 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         if frozen is not None:
                             entry["rank"] = frozen[0]
                             entry["equity"] = frozen[1]
+                            # D176（B155 三期刀一）：档案段位/奖牌留档（additive
+                            # ——D171 ③ 奖牌留档累积进玩家档案）；B155 前定版行
+                            # NULL 如实缺键（⛔ 补评——阈值定版语义）。
+                            if frozen[2] is not None:
+                                entry["tier"] = frozen[2]
+                            if frozen[3] is not None:
+                                entry["medal"] = frozen[3]
                             entry["results_frozen"] = True
                         else:
                             entry["results_frozen"] = False
@@ -1616,9 +1714,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     for _i, (p_, _eq) in enumerate(_frozen):
                         con.execute(
                             "INSERT OR REPLACE INTO season_results"
-                            " (season_id, player_id, final_rank, equity, created_at)"
-                            " VALUES (?,?,?,?,?)",
-                            (sid, p_, _i + 1, str(_eq), _settled_at))
+                            " (season_id, player_id, final_rank, equity, tier,"
+                            " medal, created_at) VALUES (?,?,?,?,?,?,?)",
+                            (sid, p_, _i + 1, str(_eq), _tier_for(_eq),
+                             _medal_for(_i + 1), _settled_at))
                 else:                                       # 单结算指定玩家
                     if not PLAYER_RE.fullmatch(pid):
                         con.close()
