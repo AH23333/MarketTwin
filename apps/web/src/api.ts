@@ -5,7 +5,7 @@
 
 import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
-  RankResult, RevealResult, LoanActionResult, GeneratorManualView,
+  RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -148,6 +148,12 @@ export const api = {
   // GET /season/{sid}/manual——生成器说明书（屏 9，D165/D166）：404 = 前置未跑（SYNTH 快照/audit 读数缺）
   manual(): Promise<GeneratorManualView> {
     return getJSON(`/season/${SEASON}/manual`);
+  },
+  // POST /season/{sid}/backtest——T1 积木 DSL 回测（P10 工作台，D168/G077）：
+  // body { dsl }（JSON IR 算子树——根必须 top_k）；数据面 = SYNTH 快照（⛔ BLIND/LIVE）；
+  // 401 secret / 400 validate_dsl / 404 SYNTH 快照缺 / 503 数据面（D71 归一）
+  backtest(dsl: unknown): Promise<BacktestResultView> {
+    return postJSON(`/season/${SEASON}/backtest`, { dsl });
   },
   freeze(body: Record<string, unknown>): Promise<{ idempotent?: boolean; experiment_N?: number; frozen_at?: string; season_id?: string }> {
     return postJSON(`/season/${SEASON}/freeze`, body);

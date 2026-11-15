@@ -1,4 +1,4 @@
-// src/panels.ts —— 八大面板（B087 前端体验刀——网页游戏门面）。
+// src/panels.ts —— 九大面板（B087 前端体验刀——网页游戏门面）。
 // 纪律延续：⛔ 假接线（数据不可得 ⇒ 显式空态/禁用态+原因）；⛔ file 假交互；
 // ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
@@ -982,6 +982,147 @@ export async function renderManual(host: HTMLElement): Promise<void> {
   host.append(gWrap);
 
   host.append(el("div", { className: "hint", style: "margin-top:14px", text: "口径注记：Decimal 字段 = 字符串线格式（D20）原样展示 ⛔ 前端重算；基准/Oracle 为服务端现算（说明书 = 生成器面公开语义 ⛔ BLIND 快照，D165）。" }));
+}
+
+// ============================================================
+// P10 T1 策略工作台（D169——D167/D168 三期前端面：dsl.py/runner.py/backtest 端点的用户工作台）
+// ============================================================
+
+// 示例树 = 动量 top_k(returns(5), k=2, rp=5)（E111/E112 探针同款示例树）
+const SAMPLE_DSL: string = [
+  "{",
+  '  "op": "top_k",',
+  "  \"args\": [",
+  '    { "op": "returns", "args": [ { "op": "close", "args": [], "params": {} } ], "params": { "n": 5 } }',
+  "  ],",
+  '  "params": { "k": 2, "rebalance_period": 5 }',
+  "}",
+].join("\n");
+
+export async function renderBacktest(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("T1 策略工作台",
+    "积木 DSL 回测：JSON IR 算子树（白名单 15 算子，根必须 top_k——I4）→ 服务端 runner（G019 前视防线）→ ExperimentLedger 记账 N 递增（G036 ⛔ 重置）；数据面 = SYNTH 快照（⛔ BLIND/LIVE，D168）"));
+  if (SRC !== "api") {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 回测交互" }),
+      el("p", { className: "hint", text: "回测为写面端点（secret 校验 + 记账）——以 ?src=api&port=NNNN 打开后操作（D100 ⛔ 假交互）。" }));
+    host.append(c);
+    return;
+  }
+  if (!getSecret()) {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("div", { className: "card-k", text: "先配 secret" }),
+      el("p", { className: "hint", text: "回测为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。" }));
+    host.append(c);
+  }
+
+  // ---- 树编辑器（textarea + 示例树预填）----
+  { const h = el("div", { className: "panel-head", style: "margin-top:18px" });
+    h.append(el("h2", { text: "策略树（JSON IR）" }), el("span", { className: "hint", text: '三键树 {"op","args","params"}——validate_dsl 服务端先验 400（白名单/类别链/参数域/走私拒，D167）' }));
+    host.append(h); }
+  const ta = el("textarea", {
+    attrs: {
+      rows: "10", spellcheck: "false",
+      style: "width:100%;max-width:860px;font-family:var(--font-mono);font-size:12.5px;line-height:1.7;background:var(--bg-2);color:var(--ink-1);border:1px solid var(--line-1);border-radius:var(--radius-lg);padding:10px 12px;resize:vertical",
+    },
+  }) as HTMLTextAreaElement;
+  ta.value = SAMPLE_DSL;
+  const sampleBtn = el("button", { text: "填入示例树（动量 top_k）", className: "btn" });
+  const runBtn = el("button", { text: "运行回测（POST /backtest——记账 N 递增）", className: "btn btn-accent" });
+  const row = el("div", { className: "row", style: "margin-top:10px;gap:10px" });
+  row.append(sampleBtn, runBtn);
+  host.append(ta, row);
+  const out = el("div", { className: "col", style: "margin-top:16px" });
+  host.append(out);
+
+  sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（E111/E112 探针同款）", "ok"); });
+
+  runBtn.addEventListener("click", async () => {
+    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+    let dsl: unknown;
+    try { dsl = JSON.parse(ta.value); } catch { toast("树 ⛔ JSON——先修编辑器内容", "err"); return; }
+    if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
+      toast("dsl ⛔ 须为 JSON 对象（算子树三键形态）", "err");
+      return;
+    }
+    runBtn.textContent = "回测中…";
+    try {
+      const r = await api.backtest(dsl);
+      out.textContent = "";
+      // ---- 结果：metrics 主排 + 记账/窗面副排（Decimal 字符串原样展示——D20 ⛔ 前端重算）----
+      const m = el("div", { className: "cards" });
+      m.append(
+        card("sharpe", r.metrics.sharpe, "experiment.metrics 物理单源（D164）——⛔ 年化", true),
+        card("cum_ret", r.metrics.cum_ret, "全窗累计收益（Decimal 字符串原样，D20）"),
+        card("max_dd", r.metrics.max_dd, "最大回撤（Decimal 字符串原样，D20）"),
+      );
+      out.append(m);
+      const s = el("div", { className: "cards", style: "margin-top:12px" });
+      s.append(
+        card("试验 N", String(r.experiment_N), "ExperimentLedger 服务端记账（G036——N 递增 ⛔ 重置）"),
+        card("时间步", String(r.n_ts)),
+        card("标的数", String(r.n_symbols)),
+        card("窗口", r.window, "SYNTH 盘面（⛔ BLIND/LIVE——玩家实验在合成盘，D168）"),
+      );
+      out.append(s);
+      out.append(el("div", { className: "hint", style: "margin-top:10px", text: "口径注记：w_i 只用 ≤i 收盘、吃 i→i+1 段收益（G019 前视防线——改末 bar 不改前段）；strategy_hash = params_hash = sha256(canonical tree JSON)（DSL 无独立超参面——同源双记）；split = PURGED_EMBARGO（D28）。" }));
+      toast(`回测完成——试验 N = ${r.experiment_N}（记账已落）`, "ok");
+    } catch (e) {
+      // 拒面显式解译（401/400/404/503——D168 端点语义）⛔ 静默吞错
+      out.textContent = "";
+      const c = el("div", { className: "card", attrs: { style: "border-color:var(--danger);margin-top:0" } });
+      const msg = e instanceof Error ? e.message : String(e);
+      const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
+      let diag = "";
+      if (code === 401) diag = "secret 校验失败——检查「交易台」顶部 secret 与服务端 MARKETTWIN_SERVER_SECRET 一致";
+      else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k——D167）——按报文修树";
+      else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位，D165 同族）";
+      else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——D71 归一）——检查快照完整性";
+      else diag = "请求未达——api 模式先确认 server 已起 + port 正确";
+      c.append(el("div", { className: "card-k", text: `回测被拒（HTTP ${code}）` }),
+        el("p", { className: "mono", style: "font-size:12px", text: msg }),
+        el("p", { className: "hint", text: diag }));
+      out.append(c);
+      toast(`回测被拒：${msg}`, "err", 5200);
+    }
+    runBtn.textContent = "运行回测（POST /backtest——记账 N 递增）";
+  });
+
+  // ---- 算子注册表参考（15 算子——与服务端 dsl.py _OPS 双写，D100 注记义务）----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "算子注册表" }), el("span", { className: "hint", text: "15 算子（D167）——与服务端 packages/experiment/dsl.py _OPS 双写（D100 注记义务：漂移 ⇒ 提示失真 ⛔ 静默）；weights ⛔ 作输入——根必须 top_k（I4）" }));
+    host.append(h); }
+  const OPS_REF: Array<[string, string, string, string]> = [
+    ["close", "0", "—", "收盘价序列（num）"],
+    ["const", "0", "v", "常数序列（有限数值域）"],
+    ["returns", "1", "n", "n 日收益"],
+    ["sma", "1", "n", "简单滚动均值"],
+    ["ema", "1", "span", "指数滚动均值"],
+    ["stdev", "1", "n", "滚动标准差"],
+    ["cs_rank", "1", "—", "截面降序名次 0=最大（平局字典序——I2 确定性）"],
+    ["gt / lt", "2 / 2", "—", "比较（输出 bool）"],
+    ["cross_above / cross_below", "2 / 2", "—", "上穿 / 下穿（输出 bool）"],
+    ["and / or / not", "2 / 2 / 1", "—", "布尔组合"],
+    ["top_k", "1", "k, rebalance_period", "根算子：每 rp bar 重选 top-k、1/k 等权、候选不足留现金（输出 weights）"],
+  ];
+  const oWrap = el("div", { className: "tbl-wrap" });
+  const ot = el("table");
+  const othead = el("thead");
+  const othr = el("tr");
+  for (const t of ["算子", "arity", "params", "说明"]) othr.append(el("th", { text: t }));
+  othead.append(othr);
+  const otbody = el("tbody");
+  for (const [op, arity, params, desc] of OPS_REF) {
+    const tr = el("tr");
+    tr.append(el("td", { className: "mono", text: op }), el("td", { className: "mono", text: arity }),
+      el("td", { className: "mono", text: params }), el("td", { text: desc }));
+    otbody.append(tr);
+  }
+  ot.append(othead, otbody);
+  oWrap.append(ot);
+  host.append(oWrap);
+  host.append(el("div", { className: "hint", style: "margin-top:12px", text: "教学注记：任何白名单外的 op（eval/exec/__import__/open…）一律拒——T1 面结构性根除任意代码执行（D167）；未声明参数拒（center=True 走私防线——G039 的 DSL 前置）；I6 禁区键（seed/secret/hmac）树内拒；节点 64/深度 8 上限。" }));
 }
 
 // ============================================================

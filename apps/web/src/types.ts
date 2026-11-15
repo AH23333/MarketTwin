@@ -158,3 +158,21 @@ export interface GeneratorManualView {
   generator_dividend: GeneratorDividendView;
   gate_readings: Record<string, number>;
 }
+
+// POST /season/{sid}/backtest —— T1 积木 DSL 回测（D168/G077——B147 二期端点，P10 工作台消费）
+// Decimal 字段 = 字符串线格式（D20）——前端原样展示 ⛔ 重算；
+// experiment_N = 服务端 ExperimentLedger 记账（G036 ⛔ 重置/⛔ 客户端传）。
+export interface BacktestMetricsView {
+  sharpe: string;
+  cum_ret: string;
+  max_dd: string;
+}
+
+export interface BacktestResultView {
+  season_id: string;
+  experiment_N: number;
+  metrics: BacktestMetricsView;
+  n_ts: number;
+  n_symbols: number;
+  window: string;
+}

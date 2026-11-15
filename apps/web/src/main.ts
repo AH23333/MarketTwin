@@ -12,7 +12,7 @@ import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
-  renderReveal, renderTeaching, renderSettle, renderManual, helpHTML, seasonLabel,
+  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, helpHTML, seasonLabel,
   resetPanelsCache,
 } from "./panels.js";
 
@@ -90,6 +90,7 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-teach", async (h) => { await renderTeaching(h); }],
   ["p-settle", async (h) => { await renderSettle(h); }],
   ["p-manual", async (h) => { await renderManual(h); }],   // P9 生成器说明书（屏 9——B145/D166）
+  ["p-backtest", async (h) => { await renderBacktest(h); }],   // P10 T1 策略工作台（屏 10——D169/D168/G077）
   ["p-help", (h) => { h.innerHTML = helpHTML(); }],
 ]);
 
