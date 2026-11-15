@@ -1,0 +1,56 @@
+{
+ "strategy": "top_k(returns(5), k=2, rebalance_period=5)",
+ "tree": {
+  "op": "top_k",
+  "args": [
+   {
+    "op": "returns",
+    "args": [
+     {
+      "op": "close",
+      "args": [],
+      "params": {}
+     }
+    ],
+    "params": {
+     "n": 5
+    }
+   }
+  ],
+  "params": {
+   "k": 2,
+   "rebalance_period": 5
+  }
+ },
+ "live": {
+  "window": [
+   "2025-11-26",
+   "2026-11-13"
+  ],
+  "ts_len": 250,
+  "syms": 10,
+  "avg_weight_sum": 0.9,
+  "max_weight_sum": 1.0,
+  "nonzero_bars": 225,
+  "rebalance_bars": 50,
+  "distinct_holdings": 10,
+  "gap_bars": 70,
+  "deterministic": true
+ },
+ "synth": {
+  "n_days": 120,
+  "seed": "e111-t1-dsl",
+  "ts_len": 120,
+  "syms": 10,
+  "avg_weight_sum": 0.958333,
+  "max_weight_sum": 1.0,
+  "nonzero_bars": 115,
+  "rebalance_bars": 24,
+  "distinct_holdings": 10,
+  "gap_bars": 0,
+  "deterministic": true
+ },
+ "i6_guard": "pass",
+ "verdict": "OK",
+ "note": "T1 积木 DSL 一期探针（D167/G076/E111）——示例 momentum 树经白名单解释器于 LIVE 实底/SYNTH 内存生成双盘实测；回测 runner/API/前端 = 二期三期（D167 分期）"
+}
