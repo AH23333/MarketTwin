@@ -171,8 +171,12 @@ def test_g079_join_initial_capital_idempotent(srv):
     assert code == 200 and ls["players"] == [{"player_id": "alice",
                                               "display_name": "Alice"}]
     code, prof = _get(url + "/player/alice")             # 档案跨端联动（seasons 面）
+    # D175 随动（B154 二期）：seasons 面 additive 扩键（status 无行 = RUNNING
+    # D172 ② + results_frozen 未定版 False 如实——K019 证人随动——意图不变：
+    # 档案 + 入季赛季列表）。
     assert code == 200 and prof["seasons"] == [
-        {"season_id": "S2026Q1", "account_id": "acct-S2026Q1:alice"}]
+        {"season_id": "S2026Q1", "account_id": "acct-S2026Q1:alice",
+         "status": "RUNNING", "results_frozen": False}]
 
 
 def test_g079_player_threading_independent_accounts(srv):

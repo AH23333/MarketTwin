@@ -55,7 +55,12 @@ CREATE TABLE IF NOT EXISTS account_states (
 );
 CREATE TABLE IF NOT EXISTS seasons (
   season_id TEXT NOT NULL PRIMARY KEY,
-  status TEXT NOT NULL, opened_at TEXT, settled_at TEXT
+  status TEXT NOT NULL, opened_at TEXT, settled_at TEXT, archived_at TEXT
+);
+CREATE TABLE IF NOT EXISTS season_results (
+  season_id TEXT NOT NULL, player_id TEXT NOT NULL,
+  final_rank INTEGER NOT NULL, equity TEXT NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (season_id, player_id)
 );
 CREATE TABLE IF NOT EXISTS players (
   player_id TEXT NOT NULL PRIMARY KEY,
@@ -360,6 +365,11 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "shorts" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " shorts TEXT NOT NULL DEFAULT ''")   # D154 融券空头台账列
+    _scols = [r[1] for r in con.execute("PRAGMA table_info(seasons)").fetchall()]
+    if _scols and "archived_at" not in _scols:
+        # D175（B154 二期刀一）：seasons 加 archived_at（归档转移时间戳 I4——
+        # PRAGMA 检查 + ALTER 同款迁移——season_results 新表随 _DDL 建零迁移）。
+        con.execute("ALTER TABLE seasons ADD COLUMN archived_at TEXT")
 
 
 def _joined(con: sqlite3.Connection, sid: str, pid: str) -> bool:
@@ -487,12 +497,17 @@ def _leaderboard_equity(st, live_store):
     （净值 = 总资产 − 贷款本息——杠杆玩家公平口径；nav() 单源 D154 ⛔ 第二套）。
     定价 = live_store 现读最新收盘刷新 last_price（多仓+空头 symbol 集——
     无行情 symbol nav() 成本估兜底 ⛔ 假装定价）；返回 (nav, debt, equity)
-    ——money D20 精度语义（展示/排序同源 ⛔ 排序裸 Decimal 漂移）。"""
+    ——money D20 精度语义（展示/排序同源 ⛔ 排序裸 Decimal 漂移）。
+    D175（B154 二期刀一）：live_store None 容忍（定版落表复用——持久化
+    last_price/nav() 成本估兜底口径——leaderboard 运行时端点 503 闸（D174）
+    不变——两语义并行：运行时现算面 + 定版存档面）。"""
     from decimal import Decimal as _D
     from kernel.types import money
     syms = sorted({p.symbol_id for p in st.positions if p.qty > 0}
                   | {s.symbol_id for s in st.shorts if s.qty > 0})
     for sym in syms:
+        if live_store is None:
+            break                       # D175：定版面无 live_store ⇒ 持久化价/成本估（nav() 兜底）
         rows = live_store.read_bars("LIVE", sym, "1900-01-01", "2999-12-31")
         if rows:
             st = st.with_price(sym, money(_D(str(rows[-1]["close"]))))
@@ -854,6 +869,30 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                     for i, e in enumerate(entries)],
                         "pricing": "live_store 现读最新收盘（D174——无行情 symbol"
                                    " nav() 成本估兜底）"})
+                if len(parts) == 1 and parts[0] == "seasons":
+                    # D175（B154 二期刀一）：赛季列表读端点（⛔ secret——status/
+                    # players 同款公开语义；四期 P11 历史赛季列表数据源预留）——
+                    # 历史赛季可查（缺口 c）：seasons 全量（season_id 字典序 I2）+
+                    # 入季数/定版数计数（子查询现读——定版数 > 0 ⇔ 已批量结算
+                    # 定版 D175 拍板③）；仅显式落行季（无行隐式 RUNNING D172 ②
+                    # 不在列表——未受状态机管如实 ⛔ 虚构行）。
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    rows = con.execute(
+                        "SELECT s.season_id, s.status, s.opened_at, s.settled_at,"
+                        " s.archived_at,"
+                        " (SELECT COUNT(*) FROM account_states a"
+                        "  WHERE a.season_id = s.season_id),"
+                        " (SELECT COUNT(*) FROM season_results r"
+                        "  WHERE r.season_id = s.season_id)"
+                        " FROM seasons s ORDER BY s.season_id").fetchall()
+                    con.close()
+                    return self._json(200, {"count": len(rows),
+                                            "seasons": [
+                        {"season_id": r[0], "status": r[1], "opened_at": r[2],
+                         "settled_at": r[3], "archived_at": r[4],
+                         "player_count": r[5], "results_count": r[6]}
+                        for r in rows]})
                 if len(parts) == 2 and parts[0] == "player":
                     # D173（B152 一期刀二）：玩家档案读端点（⛔ secret——status 同款
                     # 公开语义；四期 P11 玩家注册/切换数据源预留）——入季赛季 =
@@ -868,11 +907,31 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if row is None:
                         con.close()
                         return self._json(404, {"error": f"player ⛔ 未注册：{pid}"})
-                    seasons = [{"season_id": r[0], "account_id": r[1]}
-                               for r in con.execute(
-                                   "SELECT season_id, account_id FROM account_states"
-                                   " WHERE player_id=? ORDER BY season_id",
-                                   (pid,)).fetchall()]
+                    # D175（B154 二期刀一）：档案战绩跨季累积（缺口 c）——per-季
+                    # 状态（无行 = RUNNING D172 ②）+ 定版战绩现读（season_results
+                    # 定版镜像 D175 拍板③：rank/equity——rank = 定版名次 int、
+                    # equity = Decimal str D20；未定版季 results_frozen=False
+                    # 如实 ⛔ 假名次；live_store ⛔ 依赖——定版面现读存档）。
+                    seasons = []
+                    for r in con.execute(
+                            "SELECT season_id, account_id FROM account_states"
+                            " WHERE player_id=? ORDER BY season_id",
+                            (pid,)).fetchall():
+                        srow = con.execute("SELECT status FROM seasons"
+                                           " WHERE season_id=?", (r[0],)).fetchone()
+                        frozen = con.execute(
+                            "SELECT final_rank, equity FROM season_results"
+                            " WHERE season_id=? AND player_id=?",
+                            (r[0], pid)).fetchone()
+                        entry = {"season_id": r[0], "account_id": r[1],
+                                 "status": srow[0] if srow is not None else "RUNNING"}
+                        if frozen is not None:
+                            entry["rank"] = frozen[0]
+                            entry["equity"] = frozen[1]
+                            entry["results_frozen"] = True
+                        else:
+                            entry["results_frozen"] = False
+                        seasons.append(entry)
                     con.close()
                     return self._json(200, {"player_id": pid, "display_name": row[0],
                                             "created_at": row[1], "seasons": seasons})
@@ -981,13 +1040,51 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 import datetime as _dt
                 opened_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
                 # 无行（隐式 RUNNING → 显式落行）/ DRAFT（占位——本刀无创建入口）
-                # → RUNNING。
-                con.execute("INSERT OR REPLACE INTO seasons VALUES (?,?,?,?)",
-                            (sid, "RUNNING", opened_at, None))
+                # → RUNNING。D175：显式列名（seasons 加 archived_at 列——位置式
+                # VALUES ⛔ 列数漂移炸点）。
+                con.execute("INSERT OR REPLACE INTO seasons"
+                            " (season_id, status, opened_at, settled_at, archived_at)"
+                            " VALUES (?,?,?,?,?)",
+                            (sid, "RUNNING", opened_at, None, None))
                 con.commit()
                 con.close()
                 return self._json(200, {"season_id": sid, "status": "RUNNING",
                                         "opened_at": opened_at, "idempotent": False})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "archive":
+                # D175（B154 二期刀一）：手动归档端点（question 拍板②——显式操作
+                # 无隐式副作用 K016 族防线）。仅 SETTLED 可归档（RUNNING 拒 400——
+                # 未结算季 ⛔ 归档；无行 = RUNNING D172 ② 同拒）；ARCHIVED 幂等 200
+                # （archived_at ⛔ 重写漂移——open 幂等同族）；SETTLED → ARCHIVED
+                # 转移 + archived_at 服务端权威 I4。归档后写面全闸拒（trade/
+                # advance/settle/open 四闸 D172 族——leaderboard/战绩读面 ⛔ 闸
+                # ——历史可查 D174 读面语义）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute("SELECT status, archived_at FROM seasons"
+                                  " WHERE season_id=?", (sid,)).fetchone()
+                if row is not None and row[0] == "ARCHIVED":
+                    con.close()
+                    return self._json(200, {"season_id": sid, "status": "ARCHIVED",
+                                            "archived_at": row[1], "idempotent": True})
+                _st = row[0] if row is not None else "RUNNING"   # 无行 = RUNNING（D172 ②）
+                if _st != "SETTLED":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_st}——归档闸门"
+                                                     "（仅 SETTLED 可归档——D175）"})
+                import datetime as _dt
+                archived_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                con.execute("UPDATE seasons SET status='ARCHIVED', archived_at=?"
+                            " WHERE season_id=?", (archived_at, sid))
+                con.commit()
+                con.close()
+                return self._json(200, {"season_id": sid, "status": "ARCHIVED",
+                                        "archived_at": archived_at,
+                                        "idempotent": False})
             if len(parts) == 2 and parts[0] == "player" and parts[1] == "register":
                 # D173（B152 一期刀二）：玩家注册端点——本地多玩家（D171 一期）；player_id
                 # 用户自选 + 幂等注册（D173 ③：同 id 同 display_name 再注册 ⇒ 200
@@ -1492,8 +1589,36 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
                                     " WHERE season_id=?", (_settled_at, sid))
                     else:
-                        con.execute("INSERT INTO seasons VALUES (?,?,?,?)",
-                                    (sid, "SETTLED", None, _settled_at))
+                        con.execute("INSERT INTO seasons"
+                                    " (season_id, status, opened_at, settled_at,"
+                                    " archived_at) VALUES (?,?,?,?,?)",
+                                    (sid, "SETTLED", None, _settled_at, None))
+                    # D175（B154 二期刀一）：批量结算尾部战绩定版落表（question 拍板③）
+                    # ——leaderboard 定版镜像（players ⋈ account_states 内连——
+                    # mvp-player ⛔ 列；排序 equity 降序 + 平局 player_id 字典序
+                    # I2 同构 D174）；定版存档面 = 历史可查 ⛔ live_store 依赖
+                    # （None ⇒ nav() 持久化价/成本估兜底——_leaderboard_equity
+                    # D175 容忍）；created_at = settled_at 同刻（I4 服务端权威）；
+                    # 运行时现算 leaderboard 语义 D174 不变（两语义有意并行）；
+                    # INSERT OR REPLACE = 定版幂等重写（闸门后单次落——双发防线
+                    # = D172 结算闸门兜底——G055 同族）。
+                    _pool = con.execute(
+                        "SELECT a.player_id FROM account_states a"
+                        " JOIN players p ON p.player_id = a.player_id"
+                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        (sid,)).fetchall()
+                    _frozen = []
+                    for (p_,) in _pool:
+                        _nav, _debt, _eq = _leaderboard_equity(
+                            _load_account(con, sid, p_), live_store)
+                        _frozen.append((p_, _eq))
+                    _frozen.sort(key=lambda e: (-e[1], e[0]))
+                    for _i, (p_, _eq) in enumerate(_frozen):
+                        con.execute(
+                            "INSERT OR REPLACE INTO season_results"
+                            " (season_id, player_id, final_rank, equity, created_at)"
+                            " VALUES (?,?,?,?,?)",
+                            (sid, p_, _i + 1, str(_eq), _settled_at))
                 else:                                       # 单结算指定玩家
                     if not PLAYER_RE.fullmatch(pid):
                         con.close()

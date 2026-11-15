@@ -189,8 +189,12 @@ def test_g078_archived_gate_honored(srv):
     code, _st = _get(url + "/season/S2026Q1/status")      # 触发 _ensure_schema
     assert code == 200
     con = sqlite3.connect(str(db))
-    con.execute("INSERT OR REPLACE INTO seasons VALUES (?,?,?,?)",
-                ("S2026Q1", "ARCHIVED", None, None))
+    # D175 随动：seasons 加 archived_at 列（B154 二期）——显式列名（位置式
+    # VALUES ⛔ 列数漂移炸点——K019 schema 随动——意图不变：构造 ARCHIVED 行）。
+    con.execute("INSERT OR REPLACE INTO seasons"
+                " (season_id, status, opened_at, settled_at, archived_at)"
+                " VALUES (?,?,?,?,?)",
+                ("S2026Q1", "ARCHIVED", None, None, None))
     con.commit()
     con.close()
     code, obj = _post(url + "/season/S2026Q1/trade/buy",
