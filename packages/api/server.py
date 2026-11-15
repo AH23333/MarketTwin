@@ -394,6 +394,113 @@ def _read_liq_config(path) -> bool:
     return v
 
 
+def _settle_account(con: sqlite3.Connection, live_store, liq_config_path,
+                    snap: dict, sid: str, pid: str) -> dict:
+    """D174（B153 一期刀三）：单账户结算管线（settle 按玩家混合形态的批量/单结算
+    两路径共面单源）。管线语义原样搬运（D98/D102/D104/D150/D153/D154——
+    ⛔ 重写只重构）：(cursor, 盲盘窗末] 行动到账 → 融券费 checkpoint → 贷款
+    单利计提 → 强平检查/完整强平变现。返回 per-账户结果 dict
+    （actions_applied/loan/margin_call/liquidation——响应顶层与 players 分组共用）。"""
+    st = _load_account(con, sid, pid)
+    loan_note = None
+    margin_call = None
+    liquidation = None
+    settle_actions: list = []
+    # D150：settle 尾部行动应用（D146 ④——盲盘快照窗口整合）：计息/强平前
+    # (cursor, 盲盘窗末] 行动到账——建仓后不再交易直接 settle 的窗内
+    # 分红/拆股死线（窗口端 = 盲盘快照 max ts——赛季数据面边界 ⛔ 越季）。
+    if snap["blind_bars"] and live_store is not None:
+        end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
+        st, settle_actions = _apply_due_actions(live_store, st, end_ts)
+        _pre_cash = st.cash
+        st = _accrue_short_fees(st, end_ts)    # D154：融券费 checkpoint（计息/强平前）
+        if settle_actions or st.cash != _pre_cash:
+            _save_account(con, sid, st, pid)   # 无贷款路径原只读——行动/计提落账需持久化
+    # D98 二期/D102：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——
+    # ⛔ body 传利息）；强平检查 = check_margin_call（margin_call = 警告字段
+    # ⛔ 自动强平执行——完整强平见下）。
+    if st.loan_principal + st.loan_interest_accrued > 0:
+        from kernel.loan import (accrue_interest, apply_repay,
+                                 check_margin_call, margin_ratio)
+        st2 = accrue_interest(st)              # 默认 DAILY_RATE（D97 签名）
+
+        margin_call = check_margin_call(st2)   # D98 收缩注记兑现——检查接线
+        if margin_call and live_store is not None:
+            # D104 二期：完整强平自动变现（D102 注记兑现——用户拍板：执行价 =
+            # live_store 现读最新 bar close；强平 = 账户清算行为非市场撮合——
+            # ⛔ 不走 kernel.step 常规交易路径（费用仍复用 compute_costs——G010）
+            # ；auto_repay 开关（用户拍板「做成开关」——变现回款专项还贷——
+            # ⛔ 吞原有 cash）；强平同时撤销全部挂单（清算语义）；
+            # ratio_after 可能仍 < 0.30（深度穿仓态如实暴露 ⛔ 掩盖）。
+            from dataclasses import replace as _replace
+            from decimal import Decimal as _D
+            from kernel.fees import compute_costs
+            from kernel.types import Side, money
+            st3 = _replace(st2, pending_orders=())   # 强平撤销全部挂单
+            sold = []
+            proceeds = _D("0")
+            for p in sorted(st3.positions, key=lambda x: x.symbol_id):
+                if p.qty <= 0:
+                    continue
+                rows = live_store.read_bars("LIVE", p.symbol_id,
+                                            "1900-01-01", "2999-12-31")
+                if not rows:
+                    continue                   # 无行情 ⇒ 如实跳过（⛔ 假装卖出）
+                px = money(_D(str(rows[-1]["close"])))   # 最新 bar close（用户拍板——money D20 精度语义 ⛔ 裸 Decimal str "12.0000"）
+                notional = money(px * _D(p.qty))
+                costs = compute_costs(notional, p.qty, Side.SELL,
+                                      _profile_for(p.symbol_id),
+                                      ts=str(rows[-1]["ts"]))   # D153 逐持仓画像路由 + D162 TAF 暂停窗（最新 bar 日上下文）
+                proceeds += notional - costs.total
+                st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0,
+                                            lots=()))  # D148：台账同清（清仓后再买重置起算）
+                sold.append({"symbol_id": p.symbol_id, "qty": p.qty,
+                             "price": str(px),
+                             "costs_total": str(costs.total)})
+            st3 = _replace(st3, cash=st3.cash + proceeds)
+            auto_repay = _read_liq_config(
+                liq_config_path or DEFAULT_LIQ_CONFIG_PATH)
+            repaid = None
+            if auto_repay and sold:
+                pre = st3.cash
+                st3 = apply_repay(st3, proceeds)   # 卖券还款专项（利息优先——D97）
+                repaid = {"amount": str(pre - st3.cash)}
+            _save_account(con, sid, st3, pid)
+            margin_call = check_margin_call(st3)   # 强平后重算（如实）
+            ratio_after = margin_ratio(st3)
+            liquidation = {"triggered": True, "sold": sold,
+                           "auto_repay": auto_repay, "repaid": repaid,
+                           "ratio_after": str(ratio_after)
+                           if ratio_after is not None else None}
+            loan_note = {"interest_accrued": str(st3.loan_interest_accrued),
+                         "loan_principal": str(st3.loan_principal)}
+        else:
+            _save_account(con, sid, st2, pid)
+            loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
+                         "loan_principal": str(st2.loan_principal)}
+    return {"actions_applied": settle_actions, "loan": loan_note,
+            "margin_call": margin_call, "liquidation": liquidation}
+
+
+def _leaderboard_equity(st, live_store):
+    """D174（B153 一期刀三）：真玩家池排行度量——equity = nav() − 负债
+    （净值 = 总资产 − 贷款本息——杠杆玩家公平口径；nav() 单源 D154 ⛔ 第二套）。
+    定价 = live_store 现读最新收盘刷新 last_price（多仓+空头 symbol 集——
+    无行情 symbol nav() 成本估兜底 ⛔ 假装定价）；返回 (nav, debt, equity)
+    ——money D20 精度语义（展示/排序同源 ⛔ 排序裸 Decimal 漂移）。"""
+    from decimal import Decimal as _D
+    from kernel.types import money
+    syms = sorted({p.symbol_id for p in st.positions if p.qty > 0}
+                  | {s.symbol_id for s in st.shorts if s.qty > 0})
+    for sym in syms:
+        rows = live_store.read_bars("LIVE", sym, "1900-01-01", "2999-12-31")
+        if rows:
+            st = st.with_price(sym, money(_D(str(rows[-1]["close"]))))
+    nav = st.nav()
+    debt = st.loan_principal + st.loan_interest_accrued
+    return nav, debt, money(nav - debt)
+
+
 def _pending_view(st) -> list:
     """D104：挂单 JSON 视图（trade/advance/account 响应共用——⛔ 三处漂移）。"""
     return [{"order_id": o.order_id, "symbol_id": o.symbol_id, "side": o.side.value,
@@ -704,6 +811,49 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                             "players": [{"player_id": r[0],
                                                          "display_name": r[1]}
                                                         for r in rows]})
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "leaderboard":
+                    # D174（B153 一期刀三）：真玩家池排行读端点（⛔ secret——status/
+                    # players 同款公开语义；四期 P11 排行榜数据源预留）。D171 ②
+                    # rank 面升级真玩家池语义——现 /rank 演示池口径（G044–G047 +
+                    # 前端 panels）⛔ 不动（additive 双语义并行）；池 = players ⋈
+                    # account_states 内连（仅显式注册玩家——隐式缺省玩家 mvp-player
+                    # 无 players 行 ⛔ 列——MVP_ACCOUNT_ID 废止方向 D171 ②）；
+                    # 度量 = equity = nav() − 负债（_leaderboard_equity 单源——
+                    # live_store 现读最新收盘定价；无 live_store 503 诚实——
+                    # rank 同族）；排序 = equity 降序 + 平局 player_id 字典序
+                    # （I2 确定性先例）；读面 ⛔ 闸（SETTLED 后仍可读——最终名次
+                    # 语义——D172 读面宽松写面闸族）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    if live_store is None:
+                        return self._json(503, {"error": "live_store ⛔ 未注入"
+                                                 "（D174——leaderboard 现读定价需要）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    rows = con.execute(
+                        "SELECT a.player_id, p.display_name FROM account_states a"
+                        " JOIN players p ON p.player_id = a.player_id"
+                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        (sid,)).fetchall()
+                    entries = []
+                    for r in rows:
+                        st = _load_account(con, sid, r[0])
+                        nav, debt, equity = _leaderboard_equity(st, live_store)
+                        entries.append({"player_id": r[0], "display_name": r[1],
+                                        "nav": nav, "debt": debt,
+                                        "equity": equity})
+                    con.close()
+                    entries.sort(key=lambda e: (-e["equity"], e["player_id"]))
+                    return self._json(200, {
+                        "season_id": sid, "count": len(entries),
+                        "entries": [{"rank": i + 1, "player_id": e["player_id"],
+                                     "display_name": e["display_name"],
+                                     "nav": str(e["nav"]), "debt": str(e["debt"]),
+                                     "equity": str(e["equity"])}
+                                    for i, e in enumerate(entries)],
+                        "pricing": "live_store 现读最新收盘（D174——无行情 symbol"
+                                   " nav() 成本估兜底）"})
                 if len(parts) == 2 and parts[0] == "player":
                     # D173（B152 一期刀二）：玩家档案读端点（⛔ secret——status 同款
                     # 公开语义；四期 P11 玩家注册/切换数据源预留）——入季赛季 =
@@ -1311,104 +1461,61 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 #      基于持久化 AccountState——positions 空态下 nav = cash——**完整强平
                 #      （含持仓变现）= 交易端点实现后**（D102 注记）——margin_call = 警告
                 #      字段 ⛔ 自动强平执行）。
-                loan_note = None
-                margin_call = None
-                liquidation = None
+                # D174（B153 一期刀三）：settle 按玩家混合形态（question 三拍板②）：
+                #   body 带 player_id = 单结算指定玩家（PLAYER_RE/_joined 闸；
+                #     ⛔ 状态转移——RUNNING 维持——其余玩家续结算；全员收口走批量）；
+                #   body 不带 = 批量全员（该季 account_states 全行含 MVP 逐账户
+                #     跑完整管线 _settle_account + 尾部 RUNNING→SETTLED 转移
+                #     ——D172 维持——赛季结算语义）。
+                # 顶层字段 = 主账户结果（批量 = MVP 缺省账户——既有证人零破坏；
+                # 单结算 = 指定玩家）；players 键 additive 按 player_id 分组。
+                pid = body.get("player_id")
+                if pid is not None and not isinstance(pid, str):
+                    return self._json(400, {"error": "player_id ⛔ 非 str"})
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
-                st = _load_account(con, sid)               # D102：账户状态真加载
-                # D150：settle 尾部行动应用（D146 ④——盲盘快照窗口整合）：计息/强平前
-                # (cursor, 盲盘窗末] 行动到账——建仓后不再交易直接 settle 的窗内
-                # 分红/拆股死线（窗口端 = 盲盘快照 max ts——赛季数据面边界 ⛔ 越季）。
-                settle_actions: list = []
-                if snap["blind_bars"] and live_store is not None:
-                    end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
-                    st, settle_actions = _apply_due_actions(
-                        live_store, st, end_ts)
-                    _pre_cash = st.cash
-                    st = _accrue_short_fees(st, end_ts)    # D154：融券费 checkpoint（计息/强平前）
-                    if settle_actions or st.cash != _pre_cash:
-                        _save_account(con, sid, st)    # 无贷款路径原只读——行动/计提落账需持久化
-                if st.loan_principal + st.loan_interest_accrued > 0:
-                    from kernel.loan import (accrue_interest, apply_repay,
-                                             check_margin_call, margin_ratio)
-                    st2 = accrue_interest(st)              # 默认 DAILY_RATE（D97 签名）
-
-                    margin_call = check_margin_call(st2)   # D98 收缩注记兑现——检查接线
-                    if margin_call and live_store is not None:
-                        # D104 二期：完整强平自动变现（D102 注记兑现——用户拍板：执行价 =
-                        # live_store 现读最新 bar close；强平 = 账户清算行为非市场撮合——
-                        # ⛔ 不走 kernel.step 常规交易路径（费用仍复用 compute_costs——G010）
-                        # ；auto_repay 开关（用户拍板「做成开关」——变现回款专项还贷——
-                        # ⛔ 吞原有 cash）；强平同时撤销全部挂单（清算语义）；
-                        # ratio_after 可能仍 < 0.30（深度穿仓态如实暴露 ⛔ 掩盖）。
-                        from dataclasses import replace as _replace
-                        from decimal import Decimal as _D
-                        from kernel.fees import compute_costs
-                        from kernel.types import Side, money
-                        st3 = _replace(st2, pending_orders=())   # 强平撤销全部挂单
-                        sold = []
-                        proceeds = _D("0")
-                        for p in sorted(st3.positions, key=lambda x: x.symbol_id):
-                            if p.qty <= 0:
-                                continue
-                            rows = live_store.read_bars("LIVE", p.symbol_id,
-                                                        "1900-01-01", "2999-12-31")
-                            if not rows:
-                                continue                   # 无行情 ⇒ 如实跳过（⛔ 假装卖出）
-                            px = money(_D(str(rows[-1]["close"])))   # 最新 bar close（用户拍板——money D20 精度语义 ⛔ 裸 Decimal str "12.0000"）
-                            notional = money(px * _D(p.qty))
-                            costs = compute_costs(notional, p.qty, Side.SELL,
-                                                  _profile_for(p.symbol_id),
-                                                  ts=str(rows[-1]["ts"]))   # D153 逐持仓画像路由 + D162 TAF 暂停窗（最新 bar 日上下文）
-                            proceeds += notional - costs.total
-                            st3 = st3.with_pos(_replace(p, qty=0, avail_qty=0,
-                                                        lots=()))  # D148：台账同清（清仓后再买重置起算）
-                            sold.append({"symbol_id": p.symbol_id, "qty": p.qty,
-                                         "price": str(px),
-                                         "costs_total": str(costs.total)})
-                        st3 = _replace(st3, cash=st3.cash + proceeds)
-                        auto_repay = _read_liq_config(
-                            liq_config_path or DEFAULT_LIQ_CONFIG_PATH)
-                        repaid = None
-                        if auto_repay and sold:
-                            pre = st3.cash
-                            st3 = apply_repay(st3, proceeds)   # 卖券还款专项（利息优先——D97）
-                            repaid = {"amount": str(pre - st3.cash)}
-                        _save_account(con, sid, st3)
-                        margin_call = check_margin_call(st3)   # 强平后重算（如实）
-                        ratio_after = margin_ratio(st3)
-                        liquidation = {"triggered": True, "sold": sold,
-                                       "auto_repay": auto_repay, "repaid": repaid,
-                                       "ratio_after": str(ratio_after)
-                                       if ratio_after is not None else None}
-                        loan_note = {"interest_accrued": str(st3.loan_interest_accrued),
-                                     "loan_principal": str(st3.loan_principal)}
+                players_out: dict = {}
+                if pid is None:                             # 批量全员 + 赛季收口
+                    for (p_,) in con.execute(
+                            "SELECT player_id FROM account_states"
+                            " WHERE season_id=? ORDER BY player_id",
+                            (sid,)).fetchall():
+                        players_out[p_] = _settle_account(
+                            con, live_store, liq_config_path, snap, sid, p_)
+                    # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
+                    # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
+                    # trade/advance/settle 全闸拒）。
+                    import datetime as _dt
+                    _settled_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                    if con.execute("SELECT 1 FROM seasons WHERE season_id=?",
+                                   (sid,)).fetchone() is not None:
+                        con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
+                                    " WHERE season_id=?", (_settled_at, sid))
                     else:
-                        _save_account(con, sid, st2)
-                        loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
-                                     "loan_principal": str(st2.loan_principal)}
-                # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
-                # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
-                # trade/advance/settle 全闸拒）。
-                import datetime as _dt
-                _settled_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
-                if con.execute("SELECT 1 FROM seasons WHERE season_id=?",
-                               (sid,)).fetchone() is not None:
-                    con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
-                                " WHERE season_id=?", (_settled_at, sid))
-                else:
-                    con.execute("INSERT INTO seasons VALUES (?,?,?,?)",
-                                (sid, "SETTLED", None, _settled_at))
+                        con.execute("INSERT INTO seasons VALUES (?,?,?,?)",
+                                    (sid, "SETTLED", None, _settled_at))
+                else:                                       # 单结算指定玩家
+                    if not PLAYER_RE.fullmatch(pid):
+                        con.close()
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                    if pid != MVP_ACCOUNT_ID and not _joined(con, sid, pid):
+                        con.close()
+                        return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                    players_out[pid] = _settle_account(
+                        con, live_store, liq_config_path, snap, sid, pid)
+                top = players_out.get(MVP_ACCOUNT_ID if pid is None else pid,
+                                      {"actions_applied": [], "loan": None,
+                                       "margin_call": None, "liquidation": None})
                 con.commit()
                 con.close()
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},
                                         "divergence": r["divergence"],
                                         "diverged": r["diverged"],
-                                        "actions_applied": settle_actions,   # D150 可见性
-                                        "loan": loan_note,
-                                        "margin_call": margin_call,
-                                        "liquidation": liquidation,
+                                        "actions_applied": top["actions_applied"],   # D150 可见性
+                                        "loan": top["loan"],
+                                        "margin_call": top["margin_call"],
+                                        "liquidation": top["liquidation"],
+                                        "players": players_out,   # D174：per-账户分组（additive）
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
                 # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；
