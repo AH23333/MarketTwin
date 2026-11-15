@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS account_states (
   last_action_date TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS seasons (
+  season_id TEXT NOT NULL PRIMARY KEY,
+  status TEXT NOT NULL, opened_at TEXT, settled_at TEXT
+);
 """
 
 
@@ -137,6 +141,16 @@ def _save_account(con: sqlite3.Connection, sid: str, st) -> None:
                  st.last_trade_date, last_price_json, pending_json,
                  st.last_action_date,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
+
+
+def _season_status(con: sqlite3.Connection, sid: str) -> str:
+    """D172：赛季生命周期状态现读（B151 一期刀一）。四态 = DRAFT/RUNNING/SETTLED/
+    ARCHIVED（ARCHIVED = 二期归档转移入口预留——本刀无端点 ⛔ 越期假设）；
+    **无行 = RUNNING（D172 ② 向后兼容——既有证人零破坏：显式 open/settle 落行后
+    才受状态机管）**。"""
+    row = con.execute("SELECT status FROM seasons WHERE season_id=?",
+                      (sid,)).fetchone()
+    return str(row[0]) if row is not None else "RUNNING"
 
 
 def _apply_due_actions(live_store, st, as_of: str):
@@ -591,6 +605,23 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                             "interest_accrued": str(st.loan_interest_accrued),
                                             "daily_rate": str(DAILY_RATE),
                                             "updated_at": None})   # D102：实时视图（无独立 updated_at）
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "status":
+                    # D172：赛季状态读端点（⛔ secret——account/loan 同款公开语义；
+                    # 四期 P11 状态卡数据源预留——无行 = RUNNING 视图（D172 ②））。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    row = con.execute("SELECT status, opened_at, settled_at"
+                                      " FROM seasons WHERE season_id=?",
+                                      (sid,)).fetchone()
+                    con.close()
+                    return self._json(200, {
+                        "season_id": sid,
+                        "status": str(row[0]) if row is not None else "RUNNING",
+                        "opened_at": row[1] if row is not None else None,
+                        "settled_at": row[2] if row is not None else None})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "manual":
                     # B144 赛季运营二期：生成器说明书端点（docs/02 屏 9 / docs/05 §4——赛季存档
                     # 公开面）。基准/oracle 服务端现算（SYNTH 盘面 ⛔ BLIND 快照——说明书 =
@@ -671,6 +702,38 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(200, {"idempotent": False, "season_id": sid,
                                             "frozen_at": frozen_at})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "open":
+                # D172（B151 一期刀一）：开赛端点——状态机显式入口（无行隐式 RUNNING →
+                # 落行受管；opened_at 服务端权威 I4）。幂等 = 已 RUNNING 原样 200
+                # （opened_at ⛔ 重写漂移）；SETTLED/ARCHIVED ⛔ 重开（赛季循环衔接 =
+                # 二期 D171 注记——本刀 ⛔ 越期假设）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute("SELECT status, opened_at FROM seasons"
+                                  " WHERE season_id=?", (sid,)).fetchone()
+                if row is not None and row[0] in ("SETTLED", "ARCHIVED"):
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {row[0]}——"
+                                             "重开 = 赛季循环（二期 D171——D172）"})
+                if row is not None and row[0] == "RUNNING":
+                    con.close()
+                    return self._json(200, {"season_id": sid, "status": "RUNNING",
+                                            "opened_at": row[1], "idempotent": True})
+                import datetime as _dt
+                opened_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                # 无行（隐式 RUNNING → 显式落行）/ DRAFT（占位——本刀无创建入口）
+                # → RUNNING。
+                con.execute("INSERT OR REPLACE INTO seasons VALUES (?,?,?,?)",
+                            (sid, "RUNNING", opened_at, None))
+                con.commit()
+                con.close()
+                return self._json(200, {"season_id": sid, "status": "RUNNING",
+                                        "opened_at": opened_at, "idempotent": False})
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "loan" \
                     and parts[3] in ("borrow", "repay"):
                 # D102 一期（D96 兑现）：贷款端点 **真联动**（D98 cash 占位 bypass 收缩注记
@@ -801,6 +864,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                            else "main")   # O8 板别判定先例 + D114 北交所 bjb（8xx/43x/920xxx）
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                # D172：交易闸门——非 RUNNING ⛔ 交易（400 归一 D172 ③；无行 = RUNNING
+                # 向后兼容 D172 ②——既有交易证人零破坏）。
+                _gate = _season_status(con, sid)
+                if _gate != "RUNNING":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_gate}——交易闸门（D172）"})
                 st = _load_account(con, sid)
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
@@ -861,6 +930,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 from kernel.types import Bar
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                # D172：推进闸门——非 RUNNING ⛔ 推进（挂单成交 = 交易面同族——400 归一
+                # D172 ③；无行 = RUNNING 向后兼容 D172 ②）。
+                _gate = _season_status(con, sid)
+                if _gate != "RUNNING":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_gate}——推进闸门（D172）"})
                 st = _load_account(con, sid)
                 # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
                 # 应用——窗口内除权除息先落账再触发挂单）。
@@ -994,6 +1069,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
+                # D172：结算闸门前置——非 RUNNING ⛔ 结算（已结算赛季重结算 = 400 归一
+                #      D172 ③——G055 二连 settle 语义随动改判：幂等 noop → 闸门拒
+                #      （双发防线升级——settle() 内核幂等语义仍留）；无行 = RUNNING
+                #      向后兼容 D172 ②——既有单结算证人零破坏）。
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                _pre_status = _season_status(con, sid)
+                con.close()
+                if _pre_status != "RUNNING":
+                    return self._json(400, {"error": f"season ⛔ {_pre_status}——结算闸门（D172）"})
                 from season.settlement import settle
                 if "client_claim" not in body or not isinstance(body["client_claim"], dict):
                     return self._json(400, {"error": "body ⛔ 缺 client_claim（dict）"})
@@ -1094,6 +1179,18 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         _save_account(con, sid, st2)
                         loan_note = {"interest_accrued": str(st2.loan_interest_accrued),
                                      "loan_principal": str(st2.loan_principal)}
+                # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
+                # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
+                # trade/advance/settle 全闸拒）。
+                import datetime as _dt
+                _settled_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                if con.execute("SELECT 1 FROM seasons WHERE season_id=?",
+                               (sid,)).fetchone() is not None:
+                    con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
+                                " WHERE season_id=?", (_settled_at, sid))
+                else:
+                    con.execute("INSERT INTO seasons VALUES (?,?,?,?)",
+                                (sid, "SETTLED", None, _settled_at))
                 con.commit()
                 con.close()
                 return self._json(200, {"official": {k2: str(v2) for k2, v2 in r["official"].items()},

@@ -1,7 +1,8 @@
 # tests/api/test_g055_settle_actions.py —— G055 settle 尾部行动应用（D150/D146 ④）
 # 判据：建仓后不再交易直接 settle ⇒ (cursor, 盲盘窗末] 窗内 DIVIDEND 到账
 # （现金可见 + 持久化（GET /account 独立读端点对照）+ actions_applied 响应键）；
-# 窗外行动 ⛔ 补发（盲盘窗末边界）；settle 幂等（二连 settle ⛔ 双发）。
+# 窗外行动 ⛔ 补发（盲盘窗末边界）；二连 settle = 结算闸门 400（D172 状态机随动改判
+# ——原 200 幂等 noop 语义废止——双发防线升级为闸门拒）。
 import datetime as dt
 import json
 import threading
@@ -120,10 +121,11 @@ def test_g055_settle_tail_dividend_lands(srv):
     code, acc = _get(srv + "/season/S2026Q1/account")
     assert code == 200
     assert D(acc["cash"]) == D("998934.99")            # 998894.99 + 100×0.5×(1−20%) = +40.00
-    # settle 幂等：二连 settle ⇒ 窗口 (01-07, 01-07] 空 ⛔ 双发
+    # D172 状态机随动：一结算落 SETTLED ⇒ 二连 settle = 结算闸门 400（原 200 幂等
+    # noop 语义废止——双发防线升级为闸门拒；settle() 内核幂等语义仍留）。
     code, obj = _post(srv + "/season/S2026Q1/settle",
                       {"client_claim": _expected_metrics()})
-    assert code == 200 and obj["actions_applied"] == []
+    assert code == 400 and "结算闸门" in obj["error"]
     code, acc = _get(srv + "/season/S2026Q1/account")
     assert D(acc["cash"]) == D("998934.99")            # 双发防线
 
