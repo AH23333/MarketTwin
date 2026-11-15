@@ -1,0 +1,75 @@
+{
+  "batch": "B136",
+  "date": "2026-11-15",
+  "user_command": "深度测试",
+  "kind": "深度自检五面全轴对账实测（第三跑）",
+  "precedents": ["B124/E103", "B129/E105"],
+  "prior_head": "1f19f1f",
+  "verdict": "五面零漂移全过——纯审计批零代码零库变更",
+  "faces": {
+    "face1_git": {
+      "head": "1f19f1f",
+      "tree_clean": true,
+      "code_files": 167
+    },
+    "face2_counters": {
+      "b_blocks": 136,
+      "b_range": "B000-B135（本批 B136 块随动后 137）",
+      "g": 73,
+      "g_range": "G001-G073 无断号",
+      "e": 108,
+      "e_range": "E001-E108（本批 +E109 随动后 109）",
+      "k": 18,
+      "d": 162,
+      "d_contiguous": true,
+      "d_note": "D01-D162 连续无断号——\\bD[0-9]{2,3}\\b 全词口径恰 162",
+      "o": 8,
+      "code_files": 167
+    },
+    "face3_db": {
+      "read_only": true,
+      "tables": ["bars", "corporate_actions", "st_status", "trade_dates"],
+      "bars_total": 441613,
+      "bars_segments": {
+        "BJ": {"rows": 143041, "syms": 357, "max_ts": "2026-11-13"},
+        "CN_A": {"rows": 273122, "syms": 554, "max_ts": "2026-11-13"},
+        "US_EQ": {"rows": 25450, "syms": 50, "max_ts": "2026-11-13"}
+      },
+      "seg_sum_matches_total": true,
+      "corporate_actions": {
+        "total": 1946,
+        "by_type": {"DIVIDEND": 1770, "SPLIT": 122, "ST_HAT_ON": 35, "ST_HAT_OFF": 19}
+      },
+      "trade_dates": {"total": 8797, "market": "CN_A", "range": ["1990-12-19", "2026-12-31"]},
+      "st_status": {"total": 12491, "syms": 49, "range": ["2024-11-04", "2026-11-13"]}
+    },
+    "face4_contracts": {
+      "regen_rc": 0,
+      "git_diff_empty": true
+    },
+    "face5_pytest": {
+      "collect_sum": 552,
+      "collect_files": 72,
+      "collect_rc": 0,
+      "run_dots": 552,
+      "run_rc": 0,
+      "run_elapsed_s": 165.0,
+      "progress_complete": "[100%]",
+      "g073_single_file_rerun": {"dots": 5, "rc": 0}
+    }
+  },
+  "finding_lastfailed_residue": {
+    "path": ".pytest_cache/v/cache/lastfailed",
+    "mtime": "2026-11-15 01:57:21",
+    "entries": [
+      "tests/api/test_g073_taf_window_api.py::test_g073_sell_window_end_inclusive",
+      "tests/api/test_g073_taf_window_api.py::test_g073_sell_after_window_taf_resumed",
+      "tests/api/test_g073_taf_window_api.py::test_g073_short_before_window_taf_charged"
+    ],
+    "verdict": "陈旧残留 ⛔ 现跑失败——mtime 01:57:21 落 B135 feat 开发窗（d64298b 01:19:41 → 620b898 02:13:09）内 = 开发中间态红跑",
+    "evidence": "其后三次绿跑均未覆写该文件（B135 收口全量 552 绿 RC 0 + 本批全量 552 绿 RC 0 + G073 单文件 5/5 RC 0——mtime 不变）——pytest 9.1.1 绿跑不重写 lastfailed",
+    "caution": "flake 被动监听读 lastfailed 必先比 mtime（⛔ 拿陈旧残留当现跑失败）"
+  },
+  "db_schema_note": "K016 家族近坑两处当场裁决：trade_dates 日期列 = 'd'（⛔ 'ts' 假设 BinderException 即改 DESCRIBE 现读）；bars.board = 生命周期标记 LIVE（⛔ 段位）——三段分拆按 symbol_id（US.% 前缀/92 前缀/余 CN_A）",
+  "temp_scripts": "b136_face3_dbcheck / b136_face3b_seg / b136_face5_pytest（Temp 跑完删）"
+}
