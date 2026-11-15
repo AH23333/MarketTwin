@@ -6,15 +6,24 @@
 #   ——settle/rank 接线 M4 续刀）。season_id 白名单（SYYYYQN——⛔ 路径穿越）。
 # I6：snapshot 为 BLIND 混淆面（⛔ 原始 symbol/ts——服务前校验 audit leak_clean）。
 # I4：冻结走服务端权威（frozen_at 服务端注入当前时刻——模块 ⛔ 取时钟纪律不适用于 API 网关层）。
+# B144 二期：GET /season/{sid}/manual（生成器说明书——基准/oracle 现算 + audit 现读注入 D163
+#   + threshold 服务面常量正式接线 D165）。
 import json
 import os
 import re
 import sqlite3
 import sys
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SEASON_RE = re.compile(r"^S\d{4}Q[1-4]$")
+
+# B144/D165：生成器说明书服务面常量——threshold 正式接线（E110 演示值 0.10 转正 = MVP 产品
+# 假设 ⛔ 伪装实测；docs/05 §4.2 只定闭环形状无数值条文——定案挂 D165）。产品假设归调用方
+# （manual.py threshold 显式必传 ⛔ 魔法数默认——常量在此 ⛔ manual.py 默认）。
+GENERATOR_FAMILY = "L1-bootstrap+L2-GARCH(MS)"
+GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS models (
@@ -392,6 +401,33 @@ def _load_live_scan(probes_root: Path, season_id: str) -> dict:
                       f"（先跑 pipelines/alpha_scan.py）")
 
 
+def _load_manual_readings(probes_root: Path, season_id: str) -> dict:
+    """B144：闸门现读注册口径（D163 服务端注入 audit 现读 ⛔ 硬编码——说明书 = 存档审计面
+    公开，⛔ D83 rank 式运行时重算——两语义有意并行）；⛔ 目录名特判（b037 teaching-demo
+    硬编码先例反面——键形判别扫描）：sharpe_synth_audit（α 扫描形态——audit 顶层 float）+
+    settle_sharpe（赛季 e2e 形态——settle.sharpe 字符串→float）。任一缺 ⇒ ValueError
+    （路由层 404——前置管道未跑）。"""
+    readings: dict = {}
+    for d in sorted(probes_root.glob("*/audit.json")):
+        try:
+            audit = json.loads(d.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if audit.get("season_id") != season_id:
+            continue
+        if isinstance(audit.get("sharpe_synth_audit"), (int, float)):
+            readings["sharpe_synth_audit"] = float(audit["sharpe_synth_audit"])
+        settle = audit.get("settle")
+        if isinstance(settle, dict) and "sharpe" in settle:
+            readings["settle_sharpe"] = float(str(settle["sharpe"]))
+    missing = [k for k in ("sharpe_synth_audit", "settle_sharpe") if k not in readings]
+    if missing:
+        raise ValueError(
+            f"season {season_id} 闸门读数 ⛔ 缺 {missing}"
+            f"（先跑 pipelines/alpha_scan.py + season e2e settle）")
+    return readings
+
+
 def _recompute_metrics(blind_bars):
     """D71 服务端重算：等权组合日收益 → sharpe/cum_ret/max_dd（Decimal 原生——D39 ⛔ float 污染）。
     数据源 = BLIND 混淆面快照（I6 服务面——rand_id ⛔ 原始 symbol；等权收益对 rand_id 排序不敏感）。
@@ -551,6 +587,29 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                             "interest_accrued": str(st.loan_interest_accrued),
                                             "daily_rate": str(DAILY_RATE),
                                             "updated_at": None})   # D102：实时视图（无独立 updated_at）
+                if len(parts) == 3 and parts[0] == "season" and parts[2] == "manual":
+                    # B144 赛季运营二期：生成器说明书端点（docs/02 屏 9 / docs/05 §4——赛季存档
+                    # 公开面）。基准/oracle 服务端现算（SYNTH 盘面 ⛔ BLIND 快照——说明书 =
+                    # 生成器面公开语义）；闸门读数 = audit 现读注入（D163 ⛔ 硬编码）；threshold =
+                    # 服务面常量正式接线（D165——⛔ manual.py 魔法数默认）；dividends = [现读差]
+                    # 单玩家 MVP（audit 演示策略 = 唯一注册玩家——E110 先例口径）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    try:
+                        snap = _load_synth_snapshot(Path(probes_root), sid)
+                        readings = _load_manual_readings(Path(probes_root), sid)
+                    except (LookupError, ValueError) as e:
+                        return self._json(404, {"error": str(e)})
+                    from season.manual import build_generator_manual
+                    manual = build_generator_manual(
+                        snap["synth_bars"], season_id=sid,
+                        generator_family=GENERATOR_FAMILY,
+                        noise_floor=None,
+                        dividends=[readings["sharpe_synth_audit"] - readings["settle_sharpe"]],
+                        threshold=GENERATOR_DIVIDEND_THRESHOLD,
+                        gate_readings=readings)
+                    return self._json(200, manual)
                 if (len(parts) == 4 and parts[0] == "season" and parts[2] == "reveal"
                         and parts[3].isdigit()):
                     sid = parts[1]

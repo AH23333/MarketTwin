@@ -194,7 +194,43 @@ class ModelRegistry(_Wire):
     server_rerun_result: str
 
 
+class ManualMetrics(_Wire):
+    """B144：说明书基准/oracle 读数（sharpe = mean/sd×√len ⛔ 年化——D164 口径）。"""
+    sharpe: Decimal
+    cum_ret: Decimal
+    max_dd: Decimal
+
+
+class OracleUpperBound(_Wire):
+    """B144：Oracle 完美前视上界（MVP proxy——每日最优 symbol；picked = 逐 bar 最优表）。"""
+    sharpe: Decimal
+    cum_ret: Decimal
+    max_dd: Decimal
+    picked: list[str]
+
+
+class GeneratorDividend(_Wire):
+    """B144：生成器红利反向指标（docs/05 §4.2——median(玩家红利) verdict 闭环）。"""
+    n_players: int
+    median: Decimal
+    threshold: Decimal
+    verdict: Literal["OK", "RAISE_DIFFICULTY"]
+    suggestion: list[str]
+
+
+class GeneratorManual(_Wire):
+    """B144：生成器说明书（docs/02 屏 9 / docs/05 §4——赛季存档公开面；D163/D165）。"""
+    season_id: str
+    generator_family: str
+    noise_floor: float | None
+    baseline_suite: dict[str, ManualMetrics]
+    oracle_upper_bound: OracleUpperBound
+    generator_dividend: GeneratorDividend
+    gate_readings: dict[str, float]
+
+
 WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position,
                ShortPosition, AccountState,
                StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
-               ModelRegistry]
+               ModelRegistry, ManualMetrics, OracleUpperBound, GeneratorDividend,
+               GeneratorManual]

@@ -164,3 +164,34 @@ export interface ModelRegistry {
   experiment_N: number;
   server_rerun_result: string;
 }
+
+export interface ManualMetrics {
+  sharpe: string;
+  cum_ret: string;
+  max_dd: string;
+}
+
+export interface OracleUpperBound {
+  sharpe: string;
+  cum_ret: string;
+  max_dd: string;
+  picked: string[];
+}
+
+export interface GeneratorDividend {
+  n_players: number;
+  median: string;
+  threshold: string;
+  verdict: "OK" | "RAISE_DIFFICULTY";
+  suggestion: string[];
+}
+
+export interface GeneratorManual {
+  season_id: string;
+  generator_family: string;
+  noise_floor: number | null;
+  baseline_suite: Record<string, ManualMetrics>;
+  oracle_upper_bound: OracleUpperBound;
+  generator_dividend: GeneratorDividend;
+  gate_readings: Record<string, number>;
+}
