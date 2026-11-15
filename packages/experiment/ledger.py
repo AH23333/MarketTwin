@@ -50,3 +50,7 @@ class ExperimentLedger:
             "SELECT COUNT(*) FROM experiments WHERE account_id = ? AND season_id = ?",
             (account_id, season_id)).fetchone()
         return int(row[0])
+
+    def close(self) -> None:
+        """B147：服务端每请求一账本（api backtest 端点——连接 ⛔ 泄漏）。"""
+        self.con.close()

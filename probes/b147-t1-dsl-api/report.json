@@ -1,0 +1,55 @@
+{
+ "endpoint": "POST /season/{sid}/backtest",
+ "strategy": "top_k(returns(5), k=2, rebalance_period=5)",
+ "tree": {
+  "op": "top_k",
+  "args": [
+   {
+    "op": "returns",
+    "args": [
+     {
+      "op": "close"
+     }
+    ],
+    "params": {
+     "n": 5
+    }
+   }
+  ],
+  "params": {
+   "k": 2,
+   "rebalance_period": 5
+  }
+ },
+ "data_source": "probes/b055-alpha-scan/synth_snapshot.json（S2026Q1 真快照——键形扫描定位）",
+ "http_status": [
+  200,
+  200,
+  200
+ ],
+ "backtest": {
+  "season_id": "S2026Q1",
+  "experiment_N": 1,
+  "metrics": {
+   "sharpe": "-1.843692",
+   "cum_ret": "-0.264972",
+   "max_dd": "-0.340635"
+  },
+  "n_ts": 23,
+  "n_symbols": 30,
+  "window": "SYNTH:SYNTH-0001..SYNTH-0023"
+ },
+ "ledger": {
+  "n_sequence": [
+   1,
+   2,
+   3
+  ],
+  "n_increment": true,
+  "distinct_tree_hash": true
+ },
+ "determinism": true,
+ "lookahead_recheck": "pass",
+ "verdict": "OK",
+ "note": "T1 DSL 回测端点真跑探针（B147/D167 二期/G077/E112）——真 SYNTH 快照 in-process HTTP 实测；记账 N 落账递增（G036 ⛔ 重置）；同树确定性（I2）；前视复验 = 末 ts 价格翻倍 ⇒ returns[:n_ts-2] 逐位不变（G019）；metrics = experiment.metrics 物理单源（D164 用户拍板）"
+}

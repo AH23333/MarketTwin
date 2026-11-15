@@ -45,7 +45,7 @@ def test_generated_ts_covers_all_models():
         for name in ccls.model_fields:
             assert name in ts
     assert "AUTO-GENERATED" in ts
-    assert len(C.WIRE_MODELS) == 18   # B144：+ManualMetrics/OracleUpperBound/GeneratorDividend/GeneratorManual（14→18——二期 D163/D165；无 kernel 对应 = Experiment/ModelRegistry 先例）
+    assert len(C.WIRE_MODELS) == 20   # B147：+BacktestMetrics/BacktestResult（18→20——T1 DSL 回测端点 D167 二期；无 kernel 对应 = Experiment/ModelRegistry 先例）
 
 
 def test_ts_mapping_rules():

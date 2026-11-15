@@ -195,3 +195,18 @@ export interface GeneratorManual {
   generator_dividend: GeneratorDividend;
   gate_readings: Record<string, number>;
 }
+
+export interface BacktestMetrics {
+  sharpe: string;
+  cum_ret: string;
+  max_dd: string;
+}
+
+export interface BacktestResult {
+  season_id: string;
+  experiment_N: number;
+  metrics: BacktestMetrics;
+  n_ts: number;
+  n_symbols: number;
+  window: string;
+}

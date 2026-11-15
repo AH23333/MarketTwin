@@ -229,8 +229,25 @@ class GeneratorManual(_Wire):
     gate_readings: dict[str, float]
 
 
+class BacktestMetrics(_Wire):
+    """B147：T1 DSL 回测读数（sharpe = mean/sd×√len ⛔ 年化——experiment.metrics 单源 D164）。"""
+    sharpe: Decimal
+    cum_ret: Decimal
+    max_dd: Decimal
+
+
+class BacktestResult(_Wire):
+    """B147：T1 DSL 回测端点响应（POST /season/{sid}/backtest——runner/记账 N G036）。"""
+    season_id: str
+    experiment_N: int
+    metrics: BacktestMetrics
+    n_ts: int
+    n_symbols: int
+    window: str
+
+
 WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position,
                ShortPosition, AccountState,
                StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
                ModelRegistry, ManualMetrics, OracleUpperBound, GeneratorDividend,
-               GeneratorManual]
+               GeneratorManual, BacktestMetrics, BacktestResult]

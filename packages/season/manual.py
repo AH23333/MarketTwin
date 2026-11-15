@@ -3,13 +3,15 @@
 # + Oracle 完美前视上界（MVP proxy——每日最优 symbol；真参数 oracle 留 L2 参数化档）
 # + 生成器红利 verdict（median 偏大 ⇒ RAISE_DIFFICULTY——反向指标闭环）
 # + build_generator_manual 组装（I6 guard：说明书公开面全树键扫描 seed/secret/hmac ⇒ raise）。
-# 口径同构（D164）：各基准 sharpe 公式形态 = mean/sd×√len（⛔ 年化）——与
-# api._recompute_metrics（D71）/probes/b033 season_e2e._metrics（D60）同构 ⛔ 另立第二套
-# （同构非物理单源——season ⛔ import api 层次约束；第四处出现 ⇒ 提物理单源）。
+# 口径（D164——B147 并源为物理单源）：sharpe = mean/sd×√len（population sd；
+# ⛔ 年化）——「收益序列 → metrics」段统一引 experiment.metrics（用户拍板落点
+# packages/experiment/metrics.py；api._recompute_metrics 同批并源）。
 import hashlib
 from decimal import Decimal
 
 import numpy as np
+
+from experiment.metrics import metrics_from_returns
 
 # 产品假设钉（⛔ 伪装成实测——docs/05 §4 只定五基准形状，参数为 MVP 教学口径）：
 BASELINE_NAMES = ("buy_and_hold", "equal_weight_rebalance", "momentum",
@@ -34,21 +36,6 @@ def _price_matrix(bars):
     if np.isnan(px).any():
         raise ValueError("bars ⛔ 缺格（每 symbol×ts 必须齐——基准分布前提——同构 D71）")
     return tss, syms, px
-
-
-def _metrics_from_returns(r):
-    """收益序列 → {sharpe, cum_ret, max_dd}（Decimal round 6——D39）。
-    sharpe = mean/sd×√len（population sd；sd=0 ⇒ 0——D71 同款缺省；⛔ 年化）。"""
-    r = np.asarray(r, dtype=float)
-    sd = float(r.std())
-    sharpe = float(r.mean() / sd * np.sqrt(len(r))) if sd > 0 else 0.0
-    cum = float(np.prod(1.0 + r) - 1.0)
-    eq = np.cumprod(1.0 + r)
-    peak = np.maximum.accumulate(eq)
-    mdd = float(((eq - peak) / peak).min())
-    return {"sharpe": Decimal(str(round(sharpe, 6))),
-            "cum_ret": Decimal(str(round(cum, 6))),
-            "max_dd": Decimal(str(round(mdd, 6)))}
 
 
 def _signal_picks(px, t, mode):
@@ -103,7 +90,7 @@ def daily_returns(bars, name, *, season_id):
 def baseline_suite(bars, *, season_id):
     """基准分布五件套（docs/05 §4）：同一批 bars 跑，公布各基准 sharpe/cum_ret/max_dd。
     玩家成绩按相对本分布的百分位计（百分位接线 = 赛季运营二期）。"""
-    return {name: _metrics_from_returns(daily_returns(bars, name, season_id=season_id))
+    return {name: metrics_from_returns(daily_returns(bars, name, season_id=season_id))
             for name in BASELINE_NAMES}
 
 
@@ -114,7 +101,7 @@ def oracle_upper_bound(bars):
     R = px[1:] / px[:-1] - 1.0
     idx = R.argmax(axis=1)
     r = R[np.arange(len(R)), idx]
-    m = _metrics_from_returns(r)
+    m = metrics_from_returns(r)
     m["picked"] = [syms[j] for j in idx]
     return m
 

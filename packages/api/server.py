@@ -25,6 +25,10 @@ SEASON_RE = re.compile(r"^S\d{4}Q[1-4]$")
 GENERATOR_FAMILY = "L1-bootstrap+L2-GARCH(MS)"
 GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 
+# B147：单玩家 MVP 回测记账账户（G036 试验账 account_id——E110「唯一注册玩家」先例口径；
+# 多玩家/注册面 = 后续刀 ⛔ 假设）。
+MVP_ACCOUNT_ID = "mvp-player"
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS models (
   strategy_hash TEXT NOT NULL, params_hash TEXT NOT NULL, season_id TEXT NOT NULL,
@@ -429,11 +433,13 @@ def _load_manual_readings(probes_root: Path, season_id: str) -> dict:
 
 
 def _recompute_metrics(blind_bars):
-    """D71 服务端重算：等权组合日收益 → sharpe/cum_ret/max_dd（Decimal 原生——D39 ⛔ float 污染）。
-    数据源 = BLIND 混淆面快照（I6 服务面——rand_id ⛔ 原始 symbol；等权收益对 rand_id 排序不敏感）。
-    与 B033 season_e2e._metrics 同构（等权组合口径——⛔ 另立第二套策略口径）。"""
+    """D71 服务端重算：等权组合日收益 → sharpe/cum_ret/max_dd。
+    「收益序列 → metrics」段 = experiment.metrics 物理单源（D164——B147 用户拍板并源
+    ⛔ 第二套口径）；bars → 等权收益段 = 服务面语义保留（B033 season_e2e._metrics 同构
+    ——历史件；数据源 = BLIND 混淆面快照（I6 服务面——rand_id ⛔ 原始 symbol；
+    等权收益对 rand_id 排序不敏感））。"""
     import numpy as np
-    from decimal import Decimal as _D
+    from experiment.metrics import metrics_from_returns
     tss = sorted({str(b["ts"]) for b in blind_bars})
     syms = sorted({str(b["symbol_id"]) for b in blind_bars})
     tp = {t: i for i, t in enumerate(tss)}
@@ -445,15 +451,7 @@ def _recompute_metrics(blind_bars):
         raise ValueError("快照 ⛔ 缺格（每 symbol×ts 必须齐——重算前提）")
     R = px[1:] / px[:-1] - 1.0
     r = R.mean(axis=1)                                   # 等权组合日收益
-    sd = float(r.std())
-    sharpe = float(r.mean() / sd * np.sqrt(len(r))) if sd > 0 else 0.0
-    cum = float(np.prod(1.0 + r) - 1.0)
-    eq = np.cumprod(1.0 + r)
-    peak = np.maximum.accumulate(eq)
-    mdd = float(((eq - peak) / peak).min())
-    return {"sharpe": _D(str(round(sharpe, 6))),
-            "cum_ret": _D(str(round(cum, 6))),
-            "max_dd": _D(str(round(mdd, 6)))}
+    return metrics_from_returns(r)
 
 
 def _recompute_percentile(blind_bars):
@@ -486,12 +484,18 @@ def _recompute_percentile(blind_bars):
 
 
 def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=None,
-                 liq_config_path=None):
+                 liq_config_path=None, experiments_path=None):
     """工厂（证人注入 tmp 零外部依赖——⛔ 证人读 data//probes 实物）。
     live_store = LIVE 盘只读 Store（D83——rank 端点 live_alpha 服务端重算数据源；
     None ⇒ rank 503——生产 main() 注入 market.duckdb，⛔ rank 走无 live_store 实例）。
     liq_config_path = 强平自动还贷开关配置（D104——None ⇒ DEFAULT_LIQ_CONFIG_PATH——
-    证人 tmp 注入 ⛔ 全局副作用——D101 config_path 先例）。"""
+    证人 tmp 注入 ⛔ 全局副作用——D101 config_path 先例）。
+    experiments_path = 试验账本 sqlite（G036——B147 回测记账落账；None ⇒
+    db_path 同目录 experiments.sqlite 派生：生产 main() db_path=data/ ⇒
+    data/experiments.sqlite = ledger.py 头注默认口径；证人 tmp db_path ⇒
+    同 tmp 派生 ⛔ 读 data/ 实物）。"""
+    _experiments_path = Path(experiments_path) if experiments_path is not None \
+        else Path(db_path).parent / "experiments.sqlite"
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):        # ⛔ secret 进日志（MVP 静默访问日志）
@@ -921,7 +925,72 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
-                                  for p in st.positions]})
+                                   for p in st.positions]})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "backtest":
+                # B147/D167 二期（dsl.py 分期注记兑现）：T1 积木 DSL 回测端点。
+                # 数据源 = SYNTH 快照（玩家实验在合成盘——说明书/manual 端点同源；
+                # ⛔ BLIND/LIVE 面接触）；成交语义 = t 收盘仓位吃 t→t+1 段收益
+                # （G019 前视防线标准语义——runner.run_backtest）；
+                # 记账 = ExperimentLedger（G036——每次回测落 Experiment，
+                # N 服务端记账 ⛔ 重置/⛔ 客户端传）；metrics = experiment.metrics
+                # 物理单源（D164）。输入校验拒（validate_dsl）⇒ 400；
+                # 数据面坏（缺格/非正价）⇒ 503（D71 同族归一）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:                                       # 平级分支自带 body 解析（B070）
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "dsl" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 dsl"})
+                from experiment.dsl import validate_dsl
+                try:
+                    validate_dsl(body["dsl"])
+                except ValueError as e:
+                    return self._json(400, {"error": f"dsl ⛔ {str(e)[:160]}"})
+                try:
+                    snap = _load_synth_snapshot(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(404, {"error": str(e)})
+                from experiment.ledger import ExperimentLedger, SPLIT_PURGED_EMBARGO
+                from experiment.runner import run_backtest
+                try:
+                    res = run_backtest(body["dsl"], snap["synth_bars"])
+                except ValueError as e:
+                    return self._json(503, {"error": f"synth 快照 ⛔ {str(e)[:160]}"})
+                import datetime as dt
+                import hashlib
+                canon = json.dumps(body["dsl"], sort_keys=True,
+                                   separators=(",", ":"), ensure_ascii=False)
+                tree_hash = hashlib.sha256(canon.encode("utf-8")).hexdigest()
+                m = res["metrics"]
+                metrics_wire = {"sharpe": str(m["sharpe"]),
+                                "cum_ret": str(m["cum_ret"]),
+                                "max_dd": str(m["max_dd"])}
+                window = f"SYNTH:{res['window'][0]}..{res['window'][1]}"
+                led = ExperimentLedger(_experiments_path)
+                try:
+                    experiment_N = led.record(
+                        account_id=MVP_ACCOUNT_ID, season_id=sid,
+                        strategy_hash=tree_hash,
+                        params_hash=tree_hash,   # DSL 无独立超参面——树即参数（同源双记）
+                        train_window=window, valid_window=window,   # MVP 全窗回测（切分实验留后续）
+                        split=SPLIT_PURGED_EMBARGO,                # 平台唯一合法切分（D28）
+                        metrics=metrics_wire,
+                        created_at=dt.datetime.now(dt.timezone.utc).isoformat())   # I4 服务端权威
+                finally:
+                    led.close()
+                return self._json(200, {
+                    "season_id": sid,
+                    "experiment_N": experiment_N,
+                    "metrics": metrics_wire,
+                    "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
+                    "window": window})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
@@ -1091,11 +1160,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
 
 def make_server(*, probes_root: Path, db_path: Path, secret: str,
                 host: str = "127.0.0.1", tls_cert: str | None = None,
-                tls_key: str | None = None, live_store=None, liq_config_path=None):
+                tls_key: str | None = None, live_store=None, liq_config_path=None,
+                experiments_path=None):
     """D67 绑定口径：⛔ 非 127.0.0.1 绑定 ⛔ 无 TLS（生产防线）——TLS 证书经参数/env 注入。
-    liq_config_path 透传 make_handler（D104——强平 auto_repay 开关配置）。"""
+    liq_config_path 透传 make_handler（D104——强平 auto_repay 开关配置）；
+    experiments_path 透传（B147——G036 回测记账账本路径）。"""
     handler = make_handler(probes_root=probes_root, db_path=db_path, secret=secret,
-                           live_store=live_store, liq_config_path=liq_config_path)
+                           live_store=live_store, liq_config_path=liq_config_path,
+                           experiments_path=experiments_path)
     srv = ThreadingHTTPServer((host, 0), handler)
     if tls_cert and tls_key:
         import ssl
