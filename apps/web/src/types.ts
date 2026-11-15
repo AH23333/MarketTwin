@@ -129,3 +129,32 @@ export interface FreezeResult {
   idempotent: boolean; season_id: string;
   experiment_N?: number; frozen_at?: string;
 }
+
+// GET /season/{sid}/manual —— 生成器说明书（docs/02 §7 屏 9——D163/D165/D166）
+// Decimal 字段 = 字符串线格式（D20）——前端原样展示 ⛔ 重算；gate_readings = 服务端 audit 现读注入（D163 ⛔ 硬编码）
+export interface ManualMetricsView {
+  sharpe: string; cum_ret: string; max_dd: string;
+}
+
+export interface OracleUpperBoundView {
+  sharpe: string; cum_ret: string; max_dd: string;
+  picked: string[];
+}
+
+export interface GeneratorDividendView {
+  n_players: number;
+  median: string;
+  threshold: string;
+  verdict: "OK" | "RAISE_DIFFICULTY";
+  suggestion: string[];
+}
+
+export interface GeneratorManualView {
+  season_id: string;
+  generator_family: string;
+  noise_floor: number | null;
+  baseline_suite: Record<string, ManualMetricsView>;
+  oracle_upper_bound: OracleUpperBoundView;
+  generator_dividend: GeneratorDividendView;
+  gate_readings: Record<string, number>;
+}

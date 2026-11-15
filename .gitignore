@@ -37,6 +37,8 @@ apps/web/ui.js
 apps/web/snapshot.json
 # apps/web 运行时产物（B041——audit.json=teaching demo 审计拷贝，源=probes/b037-teaching-demo/）
 apps/web/audit.json
+# apps/web 运行时产物（B145/D166——manual.json=生成器说明书拷贝，源=probes/b143-manual/manual.json 同形 / api 模式服务端现算）
+apps/web/manual.json
 
 # === 密钥 / 环境（BYOK key ⛔ 进库）===
 .env

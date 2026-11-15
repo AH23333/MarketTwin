@@ -9,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult } from "./types.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -867,6 +867,121 @@ function innerDiag(k: string, v: string): HTMLElement {
   inner.append(kk);
   inner.append(el("div", { className: "card-v", style: "font-size:18px", text: v }));
   return inner;
+}
+
+// ============================================================
+// P9 生成器说明书（docs/02 §7 屏 9——D163 三期/D165/D166）
+// ============================================================
+export async function renderManual(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("生成器说明书", "赛季结束后揭示：家族、噪声底、基准分布、Oracle 上界（docs/02 §7 屏 9——存档审计面公开 ⛔ D83 运行时重算）"));
+  let m: GeneratorManualView;
+  try {
+    m = await api.manual();
+  } catch (e) {
+    // file 模式缺拷贝 / api 模式 404（SYNTH 快照或 audit 读数缺 = 前置未跑）——显式空态 ⛔ 假接线
+    const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    g.append(el("div", { className: "card-k", text: "说明书数据不可得" }),
+      el("p", { className: "hint", text: `${String(e)}\nfile 模式需 manual.json 运行时拷贝（与 snapshot.json 同目录同口径——probes/b143-manual/manual.json 同形可拷）；api 模式 404 = 前置未跑（D165：先跑 pipelines/alpha_scan.py + season e2e settle 使 SYNTH 快照与 audit 读数就位）。` }));
+    host.append(g);
+    return;
+  }
+
+  // ---- 头排卡：赛季 / 家族 / 噪声底 ----
+  const cards = el("div", { className: "cards" });
+  cards.append(
+    card("赛季", m.season_id, `盲盘与说明书面共用 season_id（I6 混淆面在揭示期后可验证）`),
+    card("生成器家族", m.generator_family, "家族命名 = 服务端常量现读（D165 ⛔ 前端硬编码）"),
+  );
+  if (m.noise_floor === null) {
+    cards.append(card("噪声底", "未评估", "noise_floor = null 诚实缺省（D163 ⛔ 假装测过）"));
+  } else {
+    cards.append(card("噪声底", String(m.noise_floor), "服务端 caller 声明值"));
+  }
+  host.append(cards);
+
+  // ---- 基准分布（五基准——服务端现算 ⛔ 前端第二套口径）----
+  { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
+    h.append(el("h2", { text: "基准分布" }), el("span", { className: "hint", text: "五基准同数同窗同权公平（D163）——Decimal 字符串原样展示（D20）" }));
+    host.append(h); }
+  const bWrap = el("div", { className: "tbl-wrap" });
+  const bt = el("table");
+  const bthead = el("thead");
+  const bthr = el("tr");
+  for (const t of ["基准", "sharpe", "cum_ret", "max_dd"]) bthr.append(el("th", { text: t }));
+  bthead.append(bthr);
+  const btbody = el("tbody");
+  for (const [name, mm] of Object.entries(m.baseline_suite)) {
+    const tr = el("tr");
+    tr.append(el("td", { text: name }),
+      el("td", { className: "mono", text: mm.sharpe }),
+      el("td", { className: "mono", text: mm.cum_ret }),
+      el("td", { className: "mono", text: mm.max_dd }));
+    btbody.append(tr);
+  }
+  bt.append(bthead, btbody);
+  bWrap.append(bt);
+  host.append(bWrap);
+
+  // ---- Oracle 完美前视上界 ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
+    h.append(el("h2", { text: "Oracle 完美前视上界" }), el("span", { className: "hint", text: "先视全窗逐日 argmax——MVP proxy（真参数 oracle 留 L2 参数化档，D163）" }));
+    host.append(h); }
+  const o = m.oracle_upper_bound;
+  const pickedUniq = new Set(o.picked).size;
+  const ocards = el("div", { className: "cards" });
+  ocards.append(
+    card("sharpe", o.sharpe),
+    card("cum_ret", o.cum_ret),
+    card("max_dd", o.max_dd),
+    card("picked 覆盖", `${pickedUniq} 只 / ${o.picked.length} bar`, `逐 bar 最优 symbol 平局字典序首——全量序列 ⛔ 面板倾倒（D166）`),
+  );
+  host.append(ocards);
+
+  // ---- 生成器红利（反向指标闭环）----
+  { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
+    h.append(el("h2", { text: "生成器红利" }), el("span", { className: "hint", text: "median > threshold ⇒ RAISE_DIFFICULTY（D163/D165——threshold = 服务面常量 MVP 产品假设）" }));
+    host.append(h); }
+  const d = m.generator_dividend;
+  const dcards = el("div", { className: "cards" });
+  dcards.append(
+    card("注册玩家", String(d.n_players)),
+    card("红利 median", d.median),
+    card("threshold", d.threshold, "GENERATOR_DIVIDEND_THRESHOLD 服务端常量（D165）"),
+  );
+  const vCard = el("div", { className: "card" });
+  vCard.append(el("div", { className: "card-k", text: "verdict" }));
+  vCard.append(el("div", { className: "card-v", text: d.verdict }));
+  if (d.verdict !== "OK") vCard.style.borderColor = "var(--warn)";
+  dcards.append(vCard);
+  host.append(dcards);
+  if (d.suggestion.length) {
+    const sug = el("div", { className: "hint", style: "margin-top:8px" });
+    sug.append(el("span", { text: "建议：" + d.suggestion.join(" / ") }));
+    host.append(sug);
+  }
+
+  // ---- 闸门读数（audit 现读注入 ⛔ 硬编码）----
+  { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
+    h.append(el("h2", { text: "闸门读数" }), el("span", { className: "hint", text: "服务端注入 audit 现读（D163 ⛔ 硬编码——改 audit ⇒ 此处随动）" }));
+    host.append(h); }
+  const gWrap = el("div", { className: "tbl-wrap" });
+  const gt = el("table");
+  const gthead = el("thead");
+  const gthr = el("tr");
+  for (const t of ["读数", "值"]) gthr.append(el("th", { text: t }));
+  gthead.append(gthr);
+  const gtbody = el("tbody");
+  for (const [k, v] of Object.entries(m.gate_readings)) {
+    const tr = el("tr");
+    tr.append(el("td", { text: k }), el("td", { className: "mono", text: String(v) }));
+    gtbody.append(tr);
+  }
+  gt.append(gthead, gtbody);
+  gWrap.append(gt);
+  host.append(gWrap);
+
+  host.append(el("div", { className: "hint", style: "margin-top:14px", text: "口径注记：Decimal 字段 = 字符串线格式（D20）原样展示 ⛔ 前端重算；基准/Oracle 为服务端现算（说明书 = 生成器面公开语义 ⛔ BLIND 快照，D165）。" }));
 }
 
 // ============================================================

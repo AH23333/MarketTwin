@@ -5,7 +5,7 @@
 
 import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
-  RankResult, RevealResult, LoanActionResult,
+  RankResult, RevealResult, LoanActionResult, GeneratorManualView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -16,8 +16,10 @@ export const SEASON: string = params.get("season") ?? "S2026Q1";
 export const API_BASE: string = SRC === "api" ? `http://127.0.0.1:${PORT}` : ".";
 
 // file 模式拷贝映射（D68 同构消费——两源同一组路径键）
+// manual.json = 生成器说明书运行时拷贝（B145/D166——snapshot/audit 同口径 gitignored）
 const FILE_MAP: Record<string, string> = {
   [`/season/${SEASON}/snapshot`]: "./snapshot.json",
+  [`/season/${SEASON}/manual`]: "./manual.json",
   "/probes/teaching-demo": "./audit.json",
 };
 
@@ -142,6 +144,10 @@ export const api = {
   // ⚠ server settle/rank 为写面（secret 校验）——rank 亦 POST 分支（现读 399/750）
   rank(): Promise<RankResult> {
     return postJSON(`/season/${SEASON}/rank`, {});
+  },
+  // GET /season/{sid}/manual——生成器说明书（屏 9，D165/D166）：404 = 前置未跑（SYNTH 快照/audit 读数缺）
+  manual(): Promise<GeneratorManualView> {
+    return getJSON(`/season/${SEASON}/manual`);
   },
   freeze(body: Record<string, unknown>): Promise<{ idempotent?: boolean; experiment_N?: number; frozen_at?: string; season_id?: string }> {
     return postJSON(`/season/${SEASON}/freeze`, body);
