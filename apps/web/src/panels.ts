@@ -9,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult } from "./types.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -1200,6 +1200,37 @@ function medalLabel(medal: string): string {
   return MEDAL_LABEL[medal] ?? medal;
 }
 
+// B158（D179 ①）：彩色段位徽章（styles.css tier-badge 族——LEGEND 金固定色/STAR 主题强调/
+// STEADY 主题绿/APPRENTICE 弱化；未知段位如实弱化档 ⛔ 虚构色——tierLabel 同款「未知」语义）
+function tierBadge(tier: string): HTMLElement {
+  const cls = tier === "LEGEND" ? "tier-legend" : tier === "STAR" ? "tier-star"
+    : tier === "STEADY" ? "tier-steady" : "tier-apprentice";
+  return el("span", { className: `tier-badge ${cls}`, text: tierLabel(tier) });
+}
+
+// B158（D179 ②）：玩家档案奖牌墙——跨季 medal/tier 计数（定版条目条件键省略如实 ⛔ 虚报；
+// 全无奖牌 = 显式空态引导；计数 = 展示层聚合 ⛔ 第二套金融口径）
+function medalWall(seasons: PlayerSeasonView[]): HTMLElement {
+  const wall = el("div", { className: "medal-wall" });
+  const medals: Record<string, number> = {};
+  const tiers: Record<string, number> = {};
+  for (const s of seasons) {
+    if (s.medal !== undefined) medals[s.medal] = (medals[s.medal] ?? 0) + 1;
+    if (s.tier !== undefined) tiers[s.tier] = (tiers[s.tier] ?? 0) + 1;
+  }
+  if (Object.keys(medals).length === 0) {
+    wall.append(el("span", { className: "hint", text: "暂无奖牌——定版批量结算收口后上榜（D176 金银铜 = final_rank 1/2/3）" }));
+    return wall;
+  }
+  for (const m of ["GOLD", "SILVER", "BRONZE"]) {
+    if (medals[m] !== undefined) wall.append(el("span", { className: "medal-chip", text: `${medalLabel(m)} × ${medals[m]}` }));
+  }
+  for (const t of ["LEGEND", "STAR", "STEADY", "APPRENTICE"]) {
+    if (tiers[t] !== undefined) wall.append(el("span", { className: "medal-chip", text: `${tierLabel(t)} × ${tiers[t]}` }));
+  }
+  return wall;
+}
+
 export async function renderGameConsole(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("游戏主控台",
@@ -1421,6 +1452,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       head.append(card("玩家", `${r.player_id}（${r.display_name}）`, `created_at ${r.created_at}`, true),
         card("入季赛季数", String(r.seasons.length)));
       profileOut.append(head);
+      profileOut.append(medalWall(r.seasons));   // B158（D179 ②）：奖牌墙——跨季奖牌/段位计数
       const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
       const t = el("table");
       const thead = el("thead");
@@ -1433,8 +1465,11 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
         tr.append(el("td", { className: "mono", text: s.season_id }),
           el("td", { text: statusBadge(s.status) }),
           el("td", { className: "mono", text: s.rank !== undefined ? String(s.rank) : "—" }),
-          el("td", { className: "mono", text: s.equity ?? "—" }),
-          el("td", { text: s.tier !== undefined ? tierLabel(s.tier) : "—" }),
+          el("td", { className: "mono", text: s.equity ?? "—" }));
+        const tierTd = el("td");
+        if (s.tier !== undefined) tierTd.append(tierBadge(s.tier));   // B158（D179 ①）：彩色段位徽章
+        else tierTd.textContent = "—";
+        tr.append(tierTd,
           el("td", { text: s.medal !== undefined ? medalLabel(s.medal) : "—" }),
           el("td", { text: s.results_frozen ? "已定版" : "未定版" }));
         tb.append(tr);
@@ -1549,12 +1584,33 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       repOut.append(head);
       const tierCards = el("div", { className: "cards", style: "margin-top:10px" });
       const tk = Object.keys(r.tiers);
+      const tierTotal = Object.values(r.tiers).reduce((a, b) => a + b, 0);   // B158（D179 ④）：占比纯展示派生（tiers 计数/总数——四舍五入整数）
       if (tk.length === 0) {
         tierCards.append(el("div", { className: "hint", text: "段位分布：—（B155 前定版行 NULL 如实缺键——D176 ⛔ 补评）" }));
       } else {
-        for (const k of tk) tierCards.append(card(tierLabel(k), String(r.tiers[k]), "人数"));
+        for (const k of tk) {
+          const pct = tierTotal > 0 ? Math.round((r.tiers[k] / tierTotal) * 100) : 0;
+          const c = card(tierLabel(k), String(r.tiers[k]), `占比 ${pct}%（四舍五入）`);
+          c.append(tierBadge(k));   // B158（D179 ①）：分布卡内彩色段位徽章
+          tierCards.append(c);
+        }
       }
       repOut.append(tierCards);
+      // B158（D179 ③）：podium 领奖台——前三名横排大卡（rank 1/2/3 金银铜 emoji 大字；
+      // count<3 如实少卡 ⛔ 虚构名次；medal 缺键（B155 前定版行 NULL）如实「第 N 名」文字 ⛔ 代发牌）
+      if (r.entries.length > 0) {
+        const medalEmoji: Record<string, string> = { GOLD: "🥇", SILVER: "🥈", BRONZE: "🥉" };
+        const podium = el("div", { className: "podium" });
+        for (const e of r.entries) {
+          if (e.rank > 3) break;
+          const pc = el("div", { className: "card podium-card" });
+          pc.append(el("div", { className: "podium-medal", text: e.medal !== undefined ? (medalEmoji[e.medal] ?? "❔") : `第 ${e.rank} 名` }));
+          pc.append(el("div", { className: "podium-name", text: `${e.display_name}（${e.player_id}）` }));
+          pc.append(el("div", { className: "podium-sub", text: `equity ${e.equity} · return ${e.return}` }));
+          podium.append(pc);
+        }
+        repOut.append(podium);
+      }
       const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
       const t = el("table");
       const thead = el("thead");
@@ -1569,14 +1625,17 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
           el("td", { className: "mono", text: e.player_id }),
           el("td", { text: e.display_name }),
           el("td", { className: "mono", text: e.equity }),
-          el("td", { className: "mono", text: e.return }),
-          el("td", { text: e.tier !== undefined ? tierLabel(e.tier) : "—" }));
+          el("td", { className: "mono", text: e.return }));
+        const tierTd = el("td");
+        if (e.tier !== undefined) tierTd.append(tierBadge(e.tier));   // B158（D179 ①）：彩色段位徽章
+        else tierTd.textContent = "—";
+        tr.append(tierTd);
         tb.append(tr);
       }
       t.append(thead, tb);
       wrap.append(t);
       repOut.append(wrap);
-      repOut.append(el("div", { className: "hint", style: "margin-top:8px", text: "口径注记：return = equity/初始资金 100 万 − 1（Decimal 字符串原样，D20/D176 ⛔ 前端重算）；段位结算时定版（阈值后改 ⛔ 改历史段位）" }));
+      repOut.append(el("div", { className: "hint", style: "margin-top:8px", text: "口径注记：return = equity/初始资金 100 万 − 1（Decimal 字符串原样，D20/D176 ⛔ 前端重算）；段位结算时定版（阈值后改 ⛔ 改历史段位）；段位分布占比 = tiers 计数/定版人数（展示层派生四舍五入）" }));
     } catch (e) {
       repOut.textContent = "";
       const msg = e instanceof Error ? e.message : String(e);
