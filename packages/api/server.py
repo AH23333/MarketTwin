@@ -766,6 +766,23 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if parts == ["health"]:
                     return self._json(200, {"ok": True, "service": "markettwin-api",
                                             "mvp": True})
+                if parts == ["data", "health"]:
+                    # B166（差距③序二刀一）：数据健康读端点——docs/02 §七 屏 3
+                    # 「数据健康页」（M1 优先级——「第 3 屏 M1 就要有」）。
+                    # 数据面 = live_store 每源聚合现读（source_id × board：条数/
+                    # 标的数/min-max ts + freshness 三值分布——I5 列现读）——
+                    # 「每源状态灯/新鲜度」实底；配额余量/故障转移日志 = ⛔ 数据
+                    # 未持久化——诚实缺省 ⛔ 假数据（D10）。
+                    # ⛔ secret——health/snapshot 同款公开语义（只读观测面——
+                    # D102 GET 先例）。
+                    if live_store is None:
+                        return self._json(503, {"error": "live_store ⛔ 未注入"
+                                                 "（数据健康需要——rank D83 同族）"})
+                    import datetime as _dt
+                    return self._json(200, {"ok": True, "service": "markettwin-api",
+                                            "generated_at": _dt.datetime.now(
+                                                _dt.timezone.utc).isoformat(),
+                                            "sources": live_store.source_health()})
                 if parts == ["probes", "teaching-demo"]:
                     # B041/D68：教学关演示审计只读端点（摘要口径——⛔ 真数据；先跑 pipelines/teaching_demo.py）
                     audit_p = Path(probes_root) / "b037-teaching-demo" / "audit.json"

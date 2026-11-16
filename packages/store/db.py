@@ -56,11 +56,29 @@ class Store:
         rows = self.con.execute(
             "SELECT * FROM bars WHERE board=? AND symbol_id=? AND ts BETWEEN ? AND ? "
             "ORDER BY ts", [board, symbol_id, dt.date.fromisoformat(start),
-                           dt.date.fromisoformat(end)]).fetchall()
+                            dt.date.fromisoformat(end)]).fetchall()
         cols = [d[0] for d in self.con.execute(
             "SELECT column_name FROM duckdb_columns() WHERE table_name='bars' "
             "ORDER BY column_index").fetchall()]
         return [dict(zip(cols, r)) for r in rows]
+
+    def source_health(self) -> list[dict]:
+        """B166（差距③序二刀一）：每源数据健康聚合（只读 ⛔ 写）——数据面 =
+        bars.source_id × board 现读（每源条数/标的数/min-max ts + freshness
+        三值分布（FRESH/DELAYED/STALE——I5 列现读））——「每源状态灯/新鲜度」
+        实底；配额余量/故障转移日志 ⛔ 本表面（数据未持久化——诚实缺省 D10）。"""
+        rows = self.con.execute(
+            "SELECT source_id, board, COUNT(*), COUNT(DISTINCT symbol_id),"
+            " CAST(MIN(ts) AS VARCHAR), CAST(MAX(ts) AS VARCHAR),"
+            " SUM(CASE WHEN freshness = 'FRESH' THEN 1 ELSE 0 END),"
+            " SUM(CASE WHEN freshness = 'DELAYED' THEN 1 ELSE 0 END),"
+            " SUM(CASE WHEN freshness = 'STALE' THEN 1 ELSE 0 END)"
+            " FROM bars GROUP BY source_id, board"
+            " ORDER BY source_id, board").fetchall()
+        return [{"source_id": r[0], "board": r[1], "bars": r[2], "symbols": r[3],
+                 "min_ts": r[4], "max_ts": r[5],
+                 "freshness": {"FRESH": r[6], "DELAYED": r[7], "STALE": r[8]}}
+                for r in rows]
 
     # ---------- 公司行动 ----------
     def upsert_actions(self, rows) -> int:
