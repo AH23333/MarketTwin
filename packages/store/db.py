@@ -80,6 +80,15 @@ class Store:
                  "freshness": {"FRESH": r[6], "DELAYED": r[7], "STALE": r[8]}}
                 for r in rows]
 
+    def list_symbols(self, board: str) -> list[str]:
+        """B170（D181 游戏系统续期序一）：universe 读面——DISTINCT symbol_id
+        字典序（bot spawn 缺省 universe 现读；只读 ⛔ 写）。"""
+        assert board in BOARD_VALUES
+        rows = self.con.execute(
+            "SELECT DISTINCT symbol_id FROM bars WHERE board=? "
+            "ORDER BY symbol_id", [board]).fetchall()
+        return [str(r[0]) for r in rows]
+
     # ---------- 公司行动 ----------
     def upsert_actions(self, rows) -> int:
         batch = [(r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),

@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS players (
   player_id TEXT NOT NULL PRIMARY KEY,
   display_name TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bots (
+  season_id TEXT NOT NULL, bot_id TEXT NOT NULL,
+  strategy TEXT NOT NULL, display_name TEXT NOT NULL,
+  universe TEXT NOT NULL, last_act_date TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (season_id, bot_id)
+);
 """
 
 
@@ -254,6 +261,89 @@ def _maybe_liquidate_shorts(live_store, st, as_of: str):
                     else st.short(sym).avg_entry_price
         return cache[sym]
     return liquidate_shorts(st, _pf, _profile_for)
+
+
+def _bots_turn(con: sqlite3.Connection, live_store, sid: str, adv_day) -> list:
+    """D181（B170 游戏系统续期序一）：bot 回合（advance 尾——人类推进后全场
+    bot 行动；请求驱动回合 I4/I2 ⛔ 后台自动推进）。信号面 = hist（≤ adv_day-1
+    ——G019/D103 次日 open 同款：advance 日 bar 撮合 = 信号日次日成交）；
+    last_act_date 逐 bot 幂等闸（同日重复推进 ⛔ 双行动双扣款）；bot 无挂单/
+    空头面（策略即时 buy/sell——pending/shorts/强平面 ⛔ 复读——如实省略）。"""
+    import datetime as _dt
+    from decimal import Decimal as _D
+    from kernel.matching import step as kernel_step
+    from kernel.types import Bar, OrderIntent, OrderType, Side, Tif
+    from api import bots as _bots
+    rows = con.execute("SELECT bot_id, strategy, universe, last_act_date"
+                       " FROM bots WHERE season_id=?", (sid,)).fetchall()
+    out: list = []
+    day_iso = adv_day.isoformat()
+    prev_iso = (adv_day - _dt.timedelta(days=1)).isoformat()
+    for bot_id, strategy, universe_s, last_act in rows:
+        if last_act >= day_iso:
+            continue                       # 幂等闸（同日 ⛔ 双行动——D181）
+        universe = json.loads(universe_s)
+        st = _load_account(con, sid, bot_id)
+        st, _acts = _apply_due_actions(live_store, st, day_iso)
+        st = _accrue_short_fees(st, day_iso)
+        hist = {sym: [_D(str(r["close"]))
+                      for r in live_store.read_bars("LIVE", sym,
+                                                    "1900-01-01", prev_iso)]
+                for sym in universe}
+        hist = {s: h for s, h in hist.items() if h}   # 无行情符号如实剔（⛔ 虚构价）
+        acts = _bots.decide(strategy, sid=sid, bot_id=bot_id, adv_day=day_iso,
+                            cash=st.cash,
+                            positions={p.symbol_id: p.qty for p in st.positions},
+                            hist=hist)
+        fills: list = []
+        for side, sym, qty in acts:
+            if side == "buy":             # 手数取整（lot 整数倍——kernel 拒面预防；
+                _prof = _profile_for(sym)  # D153 画像路由同源 ⛔ 第二套手数表）
+                _seg = ("star" if sym.startswith("688")
+                        else "bjb" if sym.startswith(("8", "4", "92"))
+                        else "main")
+                _lot = _prof.lot_size_buy
+                for _s, _l in _prof.segment_lots:
+                    if _s == _seg:
+                        _lot = _l
+                        break
+                qty = qty // _lot * _lot
+            if qty <= 0:
+                continue                   # 取整后零股 ⇒ 跳过（预算不足如实）
+            rows_b = live_store.read_bars("LIVE", sym, day_iso, day_iso)
+            if not rows_b:
+                continue                   # 无该日 bar ⇒ 跳过（次日重估——如实）
+            r0 = rows_b[0]
+            prev_rows = live_store.read_bars("LIVE", sym, "1900-01-01", prev_iso)
+            d_lu, d_ld = _derive_seal(live_store, sym,
+                                      prev_rows[-1] if prev_rows else None, r0)
+            bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
+                      open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                      low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                      volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                      limit_up=bool(r0["limit_up"]) or d_lu,
+                      limit_down=bool(r0["limit_down"]) or d_ld)
+            segment = ("star" if sym.startswith("688")
+                       else "bjb" if sym.startswith(("8", "4", "92"))
+                       else "main")   # O8 板别判定先例 + D114 北交所 bjb
+            intent = OrderIntent(
+                order_id=f"bot:{bot_id}:{side}:{sym}:{day_iso}:{qty}",
+                symbol_id=sym,
+                side=Side.BUY if side == "buy" else Side.SELL,
+                type=OrderType.MARKET, qty=qty, tif=Tif.DAY,
+                limit_price=None, stop_price=None)
+            res = kernel_step(st, bar, (intent,), _profile_for(sym), segment,
+                              profile_for=_profile_for)   # D157 账户级保证金合并
+            st = res.new_state
+            fills.extend({"order_id": f.order_id, "qty": f.qty,
+                          "price": str(f.price), "costs_total": str(f.costs.total),
+                          "symbol_id": sym} for f in res.fills)
+        _save_account(con, sid, st, bot_id)
+        con.execute("UPDATE bots SET last_act_date=? WHERE season_id=? AND bot_id=?",
+                    (day_iso, sid, bot_id))
+        out.append({"bot_id": bot_id, "strategy": strategy, "fills": fills,
+                    "cash": str(st.cash), "nav": str(st.nav())})
+    return out
 
 
 def _shorts_view(st) -> list:
@@ -1299,6 +1389,98 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 return self._json(200, {"season_id": sid, "player_id": pid,
                                         "account_id": st.account_id,
                                         "cash": str(st.cash), "idempotent": False})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "bots":
+                # D181（B170 游戏系统续期序一）：AI 机器人玩家 spawn 端点——
+                # bot = players 普通行（bot-{strategy}-{nn} 前缀约定 ⛔ 新列零
+                # 迁移）+ join 同源初始资金（cash 100 万 D102/D173——幂等闸继承
+                # ⛔ 双发）；universe = body symbols（1-20 去重字典序）缺省
+                # live_store LIVE 盘字典序前 8（list_symbols——B170 新读面）；
+                # 回合行动挂 advance 尾（_bots_turn——请求驱动回合 I4/I2
+                # ⛔ 后台自动推进）；rank/leaderboard/settle 真玩家池自动兼容。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                from api import bots as _bots
+                strategy = str(body.get("strategy", "momentum"))
+                if strategy not in _bots.BOT_STRATEGIES:
+                    return self._json(400, {"error": f"strategy ⛔ {strategy}"
+                                             f"（{'/'.join(_bots.BOT_STRATEGIES)}"
+                                             "——D181）"})
+                try:
+                    count = int(body.get("count", 1))
+                except (TypeError, ValueError):
+                    return self._json(400, {"error": "count ⛔ 非整数"})
+                if not 1 <= count <= _bots.BOT_COUNT_MAX:
+                    return self._json(400, {"error": f"count ⛔ {count}"
+                                             f"（1-{_bots.BOT_COUNT_MAX}——D181）"})
+                if live_store is None:
+                    return self._json(503, {"error": "live_store ⛔ 未注入"
+                                             "（D181——universe/回合现读需要）"})
+                symbols = body.get("symbols")
+                if symbols is not None:
+                    if (not isinstance(symbols, list) or not symbols
+                            or len(symbols) > _bots.BOT_UNIVERSE_MAX
+                            or not all(isinstance(s, str) and s for s in symbols)):
+                        return self._json(400, {"error": "symbols ⛔ 非空字符串列表"
+                                                 f" 1-{_bots.BOT_UNIVERSE_MAX}（D181）"})
+                    universe = sorted(set(symbols))
+                else:
+                    universe = live_store.list_symbols(
+                        "LIVE")[:_bots.BOT_UNIVERSE_DEFAULT]
+                if not universe:
+                    return self._json(400, {"error": "universe ⛔ 空（LIVE 盘无行情"
+                                             "——诚实缺省 ⛔ 虚构 D10）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                _gate = _season_status(con, sid)
+                if _gate != "RUNNING":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_gate}"
+                                             "——入季闸门（D172/D181）"})
+                import datetime as _dt
+                created_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                bots_out: list = []
+                idem = True
+                for n in range(1, count + 1):
+                    pid = _bots.bot_pid(strategy, n)
+                    name = _bots.bot_display_name(strategy, n)
+                    prow = con.execute("SELECT display_name FROM players"
+                                       " WHERE player_id=?", (pid,)).fetchone()
+                    if prow is None:
+                        con.execute("INSERT INTO players VALUES (?,?,?)",
+                                    (pid, name, created_at))
+                        idem = False
+                    elif prow[0] != name:
+                        con.close()
+                        return self._json(400, {"error": f"player_id ⛔ 已注册"
+                                                 f"（display_name 冲突：{prow[0]}）"})
+                    if con.execute("SELECT 1 FROM account_states WHERE season_id=?"
+                                   " AND player_id=?", (sid, pid)).fetchone() is None:
+                        from kernel.types import AccountState
+                        st = AccountState(account_id=f"acct-{sid}:{pid}",
+                                          season_id=sid)
+                        _save_account(con, sid, st, pid)   # 初始资金（join 同源）
+                        idem = False
+                    if con.execute("SELECT 1 FROM bots WHERE season_id=?"
+                                   " AND bot_id=?", (sid, pid)).fetchone() is None:
+                        con.execute("INSERT INTO bots VALUES (?,?,?,?,?,?,?)",
+                                    (sid, pid, strategy, name,
+                                     json.dumps(universe), "", created_at))
+                        idem = False
+                    bots_out.append({"bot_id": pid, "display_name": name,
+                                     "account_id": f"acct-{sid}:{pid}",
+                                     "strategy": strategy})
+                con.commit()
+                con.close()
+                return self._json(200, {"season_id": sid, "strategy": strategy,
+                                        "count": count, "universe": universe,
+                                        "bots": bots_out, "idempotent": idem})
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "loan" \
                     and parts[3] in ("borrow", "repay"):
                 # D102 一期（D96 兑现）：贷款端点 **真联动**（D98 cash 占位 bypass 收缩注记
@@ -1566,6 +1748,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 st, liquidations = _maybe_liquidate_shorts(
                     live_store, st, adv_day.isoformat())
                 _save_account(con, sid, st, pid)         # D173：pid 写回
+                bots_turn = _bots_turn(con, live_store, sid, adv_day)   # D181 回合
                 con.commit()
                 con.close()
                 return self._json(200, {
@@ -1577,6 +1760,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                       "price": str(e.price),
                                       "costs_total": str(e.costs_total)}
                                      for e in liquidations],   # D158 可见性
+                    "bots": bots_turn,                        # D181 bot 回合（advance = 全场回合）
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
                     "shorts": _shorts_view(st),               # D154 空头视图
