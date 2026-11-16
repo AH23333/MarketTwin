@@ -1244,8 +1244,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   }
   if (!getSecret()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "先配 secret" }),
-      el("p", { className: "hint", text: "开赛/结算/归档/注册/入季为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。" }));
+    c.append(el("div", { className: "card-k", text: "管理面需 secret（玩家面可登录免）" }),
+      el("p", { className: "hint", text: "B176 自查随动（D186 双鉴权）：开赛/结算/归档为管理面——需 secret（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（token 归属——玩家操作免 secret）。" }));
     host.append(c);
   }
 
@@ -1734,7 +1734,7 @@ export function helpHTML(): string {
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
-    <li>在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致）——仅存本会话内存。</li>
+    <li>到「账号」tab 注册/登录（D186——登录后入季/下单/推进/借贷免 secret）；管理面（开赛/结算/归档）才需在「交易台」顶部输入服务端 secret（与后端 MARKETTWIN_SERVER_SECRET 一致——仅存本会话内存）。</li>
     <li>买一单：随便一个 LIVE 代码（如 600165），信号日默认昨日 ⇒ 次日 open 成交（G019 前视防线），观察「我的账户」持仓与 T+1 锁定；GTC/STOP 单去推「挂单」。</li>
     <li>看落差：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>

@@ -7,7 +7,7 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api, getSecret } from "./api.js";
+import { SRC, PORT, SEASON, api, getSecret, getAuthToken } from "./api.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
@@ -39,7 +39,7 @@ function showGuide(): void {
   modal.append(el("h3", { text: "欢迎来到 MarketTwin · 双盘对照投资游戏" }));
   const steps: Array<[string, string]> = [
     ["① 填 secret（api 模式）", "到「交易台」顶部输入服务端 secret（起服控制台打印的那串）→「保存到本会话」。"],
-    ["② 建玩家 · 开赛季", "到「游戏主控台」：注册玩家 → 入季 → 「开赛」（缺省 S2026Q1）。"],
+    ["② 建玩家 · 开赛季", "推荐先去「账号」tab 注册/登录（登录后入季/下单/推进免 secret——D186）；再到「游戏主控台」点「开赛」（缺省 S2026Q1）——或在账号页直接注册档案并入季。"],
     ["③ 交易 · 推进", "回「交易台」：填 LIVE 代码/数量 → 买入/卖出；「推进挂单」按钮推进交易日，成交/拒单实时回执。"],
     ["④ 看成绩 · 进阶", "「我的账户」看持仓净值；「结算排名」看排行榜/段位/奖牌；进阶：「盲盘揭示」「教学关」「T1 工作台」「两融借款」。"],
   ];
@@ -105,9 +105,9 @@ function chipWire(): void {
   // B174 新手引导：顶栏「指南」随时重开（首访自动弹在 boot 尾 maybeGuide）
   document.getElementById("btn-guide")?.addEventListener("click", () => showGuide());
 
-  // account 区 secret 同步提示
-  if (SRC === "api" && !getSecret()) {
-    setTimeout(() => toast("提示：api 模式写端点需 secret——请到「交易台」顶部输入", "info", 5000), 2200);
+  // account 区 secret 同步提示（B176 自查随动：登录后玩家操作免 secret——提示分岔）
+  if (SRC === "api" && !getSecret() && !getAuthToken()) {
+    setTimeout(() => toast("提示：玩家操作可到「账号」tab 注册/登录免 secret；管理面（开赛/结算等）需 secret——「交易台」顶部输入", "info", 5000), 2200);
   }
 }
 

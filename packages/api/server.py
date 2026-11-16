@@ -1739,8 +1739,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(403, {"error": "player_id ⛔ 已存在且归属"
                                                  "不符（本地/他人档案 ⛔ 认领）"})
                     con.close()
+                    # B176 自查：幂等臂响应补 owner_username（与新行臂面一致——
+                    # 原新行有/幂等行无 = API 面不一致；值 = 现读归属非请求态）。
                     return self._json(200, {"player_id": pid, "display_name": row[0],
-                                            "created_at": row[1], "idempotent": True})
+                                            "created_at": row[1],
+                                            "owner_username": row[2],
+                                            "idempotent": True})
                 import datetime as _dt
                 created_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
                 con.execute("INSERT INTO players (player_id, display_name,"
