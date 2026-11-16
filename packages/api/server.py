@@ -1060,6 +1060,22 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if not audit_p.exists():
                         return self._json(404, {"error": "teaching-demo audit ⛔ 无（先跑 pipelines/teaching_demo.py）"})
                     return self._json(200, json.loads(audit_p.read_text(encoding="utf-8")))
+                if parts == ["teaching", "levels"]:
+                    # B178/D188 教学互动化：关卡元数据列表（公开面 ⛔ secret——
+                    # health 同款 D102 观测语义；进度 = 客户端 localStorage——
+                    # 服务端零库表零会话）。
+                    from api.teaching import list_levels
+                    return self._json(200, {"levels": list_levels()})
+                if len(parts) == 3 and parts[0] == "teaching" and parts[1] == "level":
+                    # B178/D188：单关公开面（场景 + 选项——⛔ 答案/讲解：
+                    # level_payload 私键全过滤；未知关 404）。
+                    from api.teaching import level_payload
+                    if not parts[2].isdigit():
+                        return self._json(400, {"error": "关卡号 ⛔ 非数字"})
+                    payload = level_payload(int(parts[2]))
+                    if payload is None:
+                        return self._json(404, {"error": f"关卡 {parts[2]} ⛔ 不存在（1-13 链）"})
+                    return self._json(200, payload)
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "snapshot":
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
@@ -1393,6 +1409,28 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 n = 0
             raw_body = self.rfile.read(n) if n else b""   # 先消费 body（⛔ 未读即响应 ⇒ 连接重置）
             parts = [p for p in self.path.split("/") if p]
+            if len(parts) == 4 and parts[0] == "teaching" and parts[1] == "level" \
+                    and parts[3] == "attempt":
+                # B178/D188 教学互动化：玩家作答判定（公开面 ⛔ secret——教学
+                # 无状态：判定纯函数 + levels.checks 引擎同源；进度客户端管）。
+                # 体验关 = 完成触发即过；判定关 = 预期与引擎判决对拍；阅读关 =
+                # 点了算读完（engine.check_passed=None 诚实缺省）。
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "answer" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 answer"})
+                if not parts[2].isdigit():
+                    return self._json(400, {"error": "关卡号 ⛔ 非数字"})
+                from api.teaching import attempt as teach_attempt
+                try:
+                    r = teach_attempt(int(parts[2]), str(body["answer"]))
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)})
+                if r is None:
+                    return self._json(404, {"error": f"关卡 {parts[2]} ⛔ 不存在（1-13 链）"})
+                return self._json(200, r)
             if parts == ["auth", "register"]:
                 # D186（B175 登录体系序一）：账号注册（⛔ secret——开放注册面；
                 # 用户名 3-32 位字母数字_- 同 PLAYER_RE 族；密码 6-128 位；

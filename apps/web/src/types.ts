@@ -40,6 +40,31 @@ export interface DemoAudit {
   verdict: string;
 }
 
+// B178/D188 教学互动化三类型（公开面——进度 localStorage 客户端管）
+export interface TeachingLevelMeta {
+  level: number;
+  kind: "action" | "choice" | "read";
+  title: string;
+}
+
+export interface TeachingLevelPayload {
+  level: number;
+  kind: "action" | "choice" | "read";
+  title: string;
+  task: string;
+  scenario: Record<string, string>;
+  options: Array<{ id: string; label: string }>;
+}
+
+export interface TeachingAttempt {
+  level: number;
+  kind: "action" | "choice" | "read";
+  passed: boolean;
+  outcome: string;
+  explanation: string;
+  engine: { level: number; check_passed: boolean | null; evidence: Record<string, string> };
+}
+
 // 视图命名（G008/D30 防线：WIRE 契约类名 Bar/Fill/Reject/Position/AccountState 等 ⛔ 在此手写；
 // 下列 interface 是 HTTP 响应投影形——*View 后缀显式分道，⛔ 与契约语义混同）
 // ⚠ 盘上契约现读（B087 浏览器实测咬出）：GET /account positions 仅 symbol_id/qty/cost_basis

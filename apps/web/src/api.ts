@@ -9,6 +9,7 @@ import type {
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
+  TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -160,6 +161,16 @@ export const api = {
   },
   teaching(): Promise<DemoAudit> {
     return getJSON("/probes/teaching-demo");
+  },
+  // B178/D188 教学互动化：三端点（公开面——进度 localStorage 客户端管；file 模式 ⛔ 互动降级只读）
+  teachingLevels(): Promise<{ levels: TeachingLevelMeta[] }> {
+    return getJSON("/teaching/levels");
+  },
+  teachingLevel(n: number): Promise<TeachingLevelPayload> {
+    return getJSON(`/teaching/level/${n}`);
+  },
+  teachingAttempt(n: number, answer: string): Promise<TeachingAttempt> {
+    return postJSON(`/teaching/level/${n}/attempt`, { answer });
   },
   // D178（B157）：玩家上下文贯穿——pid 非空走 D173 路径形（len==4），空 = MVP 缺省账户
   // （additive 拍板②：未选玩家维持既有语义零漂移）；未入季玩家读面 = 默认初始态（服务端 ⛔ 闸）。
