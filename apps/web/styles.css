@@ -431,10 +431,6 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .modal p { font-size: 13px; color: var(--ink-1); line-height: 1.8; margin: 0 0 14px; }
 .modal .actions { display: flex; justify-content: flex-end; gap: 10px; }
 /* B174 新手引导（体验反馈批——四步 ol：strong 步名 + hint 步述） */
-.modal ol { margin: 10px 0 6px; padding-left: 20px; }
-.modal ol li { margin-bottom: 10px; }
-.modal ol li strong { font-size: 13px; }
-.modal ol li .hint { font-size: 12px; margin: 3px 0 0; line-height: 1.7; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 /* 骨架屏 */

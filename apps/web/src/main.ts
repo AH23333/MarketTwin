@@ -26,51 +26,50 @@ async function boot(): Promise<void> {
   await preflight();
   await renderActive();        // 缺省 = market
   syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
-  maybeGuide();                // B174 新手引导：首访自动弹（localStorage 记忆——顶栏「指南」随时重开）
+  maybeCoach();                // B177 新手引导：首访 coach mark（先玩后注册——无弹墙）
 }
 
-// ---------- 新手引导（B174/D185 体验反馈批——用户实测「对着一堆数字一头雾水」） ----------
-const ONBOARD_KEY = "mt.onboarded.v1";
+// ---------- 新手引导（B177 整个重做：先玩后注册 + 情境化一次性 coach mark） ----------
+// 取代 B174 四步弹墙（部署说明书式引导——用户判「这不是游戏该有的引导」）。
+// 纪律：玩家面文案 ⛔ 内部决策编号（D/B/G）——账本语言不是玩家语言；
+// 首访零弹墙直落可玩（公共演示账户先玩），注册在首单成交后按需出现。
 
-function showGuide(): void {
-  document.getElementById("overlay-root")?.querySelector(".overlay.guide")?.remove();   // 防叠
-  const overlay = el("div", { className: "overlay guide" });
-  const modal = el("div", { className: "modal" });
-  modal.append(el("h3", { text: "欢迎来到 MarketTwin · 双盘对照投资游戏" }));
-  const steps: Array<[string, string]> = [
-    ["① 填 secret（api 模式）", "到「交易台」顶部输入服务端 secret（起服控制台打印的那串）→「保存到本会话」。"],
-    ["② 建玩家 · 开赛季", "推荐先去「账号」tab 注册/登录（登录后入季/下单/推进免 secret——D186）；再到「游戏主控台」点「开赛」（缺省 S2026Q1）——或在账号页直接注册档案并入季。"],
-    ["③ 交易 · 推进", "回「交易台」：填 LIVE 代码/数量 → 买入/卖出；「推进挂单」按钮推进交易日，成交/拒单实时回执。"],
-    ["④ 看成绩 · 进阶", "「我的账户」看持仓净值；「结算排名」看排行榜/段位/奖牌；进阶：「盲盘揭示」「教学关」「T1 工作台」「两融借款」。"],
-  ];
-  const ol = el("ol");
-  for (const [t, d] of steps) {
-    const li = el("li");
-    li.append(el("strong", { text: t }), el("p", { className: "hint", text: d }));
-    ol.append(li);
+const coachSeen = (key: string): boolean => {
+  try { return localStorage.getItem(`mt.coach.${key}`) === "1"; }
+  catch { return true; }   // file:// 沙箱不可存 ⇒ 视为已看（⛔ 每次刷新重弹）
+};
+
+function coachMark(key: string, msg: string, ms = 5600): void {
+  if (coachSeen(key)) return;
+  try { localStorage.setItem(`mt.coach.${key}`, "1"); } catch { /* 同上 */ }
+  toast(msg, "info", ms);
+}
+
+function maybeCoach(): void {
+  // 首访欢迎（一次）：api = 直接玩；file = 只读说明
+  if (SRC === "api") {
+    coachMark("welcome",
+      "欢迎——真实/合成/盲盘三盘对照，量的是盘间落差。你现在就能玩：公共演示账户已就绪，去「交易台」买第一单");
+  } else {
+    coachMark("welcome",
+      "当前 file 模式为只读快照（行情可看 ⛔ 交互禁用）——本地起服后以 ?src=api&port=NNNN 打开即可实盘");
   }
-  modal.append(ol);
-  if (SRC !== "api") {
-    modal.append(el("p", { className: "hint", text: "当前 file 模式只读（⛔ 假交互）——完整玩法请以 ?src=api&port=NNNN 打开。" }));
-  }
-  const actions = el("div", { className: "actions" });
-  const ok = el("button", { text: "开始游戏", className: "btn btn-accent" });
-  ok.addEventListener("click", () => {
-    try { localStorage.setItem(ONBOARD_KEY, "1"); } catch { /* file:// 沙箱可能抛——不阻塞关闭 */ }
-    overlay.remove();
+  // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
+  window.addEventListener("mt:first-fill", () => {
+    coachMark("reg-nudge",
+      "第一单成交！到「账号」注册可保留战绩、多档案同赛（游客身份的现有操作不丢）", 7000);
   });
-  actions.append(ok);
-  modal.append(actions);
-  overlay.append(modal);
-  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.remove(); });   // 背景点击仅关闭（⛔ 误触记忆——「开始」才落 onboarded）
-  document.getElementById("overlay-root")?.append(overlay);
-  ok.focus();
 }
 
-function maybeGuide(): void {
-  let seen = false;
-  try { seen = localStorage.getItem(ONBOARD_KEY) === "1"; } catch { seen = false; }
-  if (!seen) showGuide();
+function tabCoach(panelId: string): void {
+  // 情境化提示：只在对应面板首访出现一次（⛔ 开机全倒）
+  if (panelId === "p-trade" && SRC === "api") {
+    coachMark("trade",
+      "选个 LIVE 代码 → 买入：信号日默认昨日、次日开盘成交（T+1 锁定）；GTC/STOP 挂单用下方「推进」逐日撮合");
+  } else if (panelId === "p-settle") {
+    coachMark("settle",
+      "赛季结算与排行榜在这里——申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
+  }
 }
 
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
@@ -102,8 +101,8 @@ function chipWire(): void {
     toast("已刷新", "ok");
   });
 
-  // B174 新手引导：顶栏「指南」随时重开（首访自动弹在 boot 尾 maybeGuide）
-  document.getElementById("btn-guide")?.addEventListener("click", () => showGuide());
+  // B177 引导重做：「指南」按钮改跳「玩法与模式」面板（原四步弹墙已废——帮助面板即常驻指南）
+  document.getElementById("btn-guide")?.addEventListener("click", () => selectTab("p-help"));
 
   // account 区 secret 同步提示（B176 自查随动：登录后玩家操作免 secret——提示分岔）
   if (SRC === "api" && !getSecret() && !getAuthToken()) {
@@ -202,6 +201,7 @@ function selectTab(panelId: string): void {
   for (const sec of document.querySelectorAll<HTMLElement>("main .panel")) {
     sec.hidden = sec.id !== panelId;
   }
+  tabCoach(panelId);   // B177 情境化 coach mark（面板首访一次）
   void renderActive();
 }
 
