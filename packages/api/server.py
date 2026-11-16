@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS bots (
   created_at TEXT NOT NULL,
   PRIMARY KEY (season_id, bot_id)
 );
+CREATE TABLE IF NOT EXISTS achievements (
+  player_id TEXT NOT NULL, achievement_id TEXT NOT NULL,
+  season_id TEXT NOT NULL, achieved_at TEXT NOT NULL,
+  PRIMARY KEY (player_id, achievement_id, season_id)
+);
 """
 
 
@@ -367,6 +372,26 @@ def _shorts_view(st) -> list:
              "avg_entry_price": str(money(s.avg_entry_price)),
              "fee_paid": str(money(s.fee_paid)),
              "fee_last_date": s.fee_last_date} for s in st.shorts]
+
+
+def _grant_achievement(con: sqlite3.Connection, pid: str, sid: str,
+                        ach_id: str) -> bool:
+    """D183（B172 游戏系统续期序三）：成就授予（幂等——achievements 表 PK
+    (player_id, achievement_id, season_id) INSERT OR IGNORE——同季重复检测
+    ⛔ 重复行；achieved_at 服务端权威 I4）；**隐式 mvp-player ⛔ 授予**
+    （players 无行 ⇒ return False——无主成就 ⛔ 落行：GET /player 404 面自然
+    不可见）；bot 有 players 行（D181）⇒ 照授（真玩家池同族）。返回是否新落行。"""
+    from api.achievements import ACHIEVEMENTS
+    if ach_id not in ACHIEVEMENTS:
+        raise ValueError(f"achievement ⛔ {ach_id}（注册表外——D183）")
+    if con.execute("SELECT 1 FROM players WHERE player_id=?",
+                   (pid,)).fetchone() is None:
+        return False
+    import datetime as _dt
+    cur = con.execute(
+        "INSERT OR IGNORE INTO achievements VALUES (?,?,?,?)",
+        (pid, ach_id, sid, _dt.datetime.now(_dt.timezone.utc).isoformat()))
+    return cur.rowcount > 0
 
 
 def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
@@ -1158,9 +1183,25 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         else:
                             entry["results_frozen"] = False
                         seasons.append(entry)
+                    # D183（B172 游戏系统续期序三）：档案成就展示——跨季全集
+                    # （achievements 现读倒序：achieved_at DESC + season_id +
+                    # achievement_id I2 确定性；名称 = api.achievements 注册表
+                    # 单源现读 ⛔ server 第二套文案）；达成时刻留档语义（事件
+                    # 驱动落账 ⛔ 读面现算）。
+                    from api.achievements import ACHIEVEMENTS
+                    achievements = [
+                        {"achievement_id": r[0],
+                         "name": ACHIEVEMENTS[r[0]][0],
+                         "season_id": r[1], "achieved_at": r[2]}
+                        for r in con.execute(
+                            "SELECT achievement_id, season_id, achieved_at"
+                            " FROM achievements WHERE player_id=?"
+                            " ORDER BY achieved_at DESC, season_id,"
+                            " achievement_id", (pid,)).fetchall()]
                     con.close()
                     return self._json(200, {"player_id": pid, "display_name": row[0],
-                                            "created_at": row[1], "seasons": seasons})
+                                            "created_at": row[1], "seasons": seasons,
+                                            "achievements": achievements})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "manual":
                     # B144 赛季运营二期：生成器说明书端点（docs/02 屏 9 / docs/05 §4——赛季存档
                     # 公开面）。基准/oracle 服务端现算（SYNTH 盘面 ⛔ BLIND 快照——说明书 =
@@ -1726,6 +1767,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                   profile_for=_profile_for)   # D157 账户级保证金合并
                 # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
                 _save_account(con, sid, res.new_state, pid)   # D173：pid 写回
+                # D183（B172 成就检测一）：赛季首笔成交（fills 非空——任意动作任意一边）
+                if res.fills:
+                    _grant_achievement(con, pid, sid, "first_trade")
                 con.commit()
                 con.close()
                 return self._json(200, {
@@ -1837,6 +1881,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     live_store, st, adv_day.isoformat())
                 _save_account(con, sid, st, pid)         # D173：pid 写回
                 bots_turn = _bots_turn(con, live_store, sid, adv_day)   # D181 回合
+                # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
+                # > 初始资金 100 万——_leaderboard_equity 现读口径同源 ⛔ 第二套
+                # equity；live_store 定价 last_price 刷新仅检测用——不落账）。
+                _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, live_store)
+                if _eq_p > Decimal("1000000"):
+                    _grant_achievement(con, pid, sid, "first_profit")
                 con.commit()
                 con.close()
                 return self._json(200, {
@@ -2024,12 +2074,22 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         _frozen.append((p_, _eq))
                     _frozen.sort(key=lambda e: (-e[1], e[0]))
                     for _i, (p_, _eq) in enumerate(_frozen):
+                        _tier = _tier_for(_eq)
+                        _medal = _medal_for(_i + 1)
                         con.execute(
                             "INSERT OR REPLACE INTO season_results"
                             " (season_id, player_id, final_rank, equity, tier,"
                             " medal, created_at) VALUES (?,?,?,?,?,?,?)",
-                            (sid, p_, _i + 1, str(_eq), _tier_for(_eq),
-                             _medal_for(_i + 1), _settled_at))
+                            (sid, p_, _i + 1, str(_eq), _tier,
+                             _medal, _settled_at))
+                        # D183（B172 成就检测三）：定版三成就——赛季完成（定版
+                        # 参与者）/奖牌得主（final_rank ≤ 3——金/银/铜 D176）/
+                        # 传奇段位（return ≥ +10% LEGEND D176 四档绝对收益）。
+                        _grant_achievement(con, p_, sid, "survivor")
+                        if _medal is not None:
+                            _grant_achievement(con, p_, sid, "medalist")
+                        if _tier == "LEGEND":
+                            _grant_achievement(con, p_, sid, "tier_legend")
                 else:                                       # 单结算指定玩家
                     if not PLAYER_RE.fullmatch(pid):
                         con.close()
