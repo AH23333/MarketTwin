@@ -1086,7 +1086,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 n = 0
             raw_body = self.rfile.read(n) if n else b""   # 先消费 body（⛔ 未读即响应 ⇒ 连接重置）
             parts = [p for p in self.path.split("/") if p]
-            if len(parts) == 3 and parts[0] == "season" and parts[2] in ("freeze", "settle", "rank"):
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "freeze":
+                # B165（差距②重构）：原三合一匹配（freeze|settle|rank）拆除为三独立分支
+                # ——settle/rank 前置闸（secret/sid/body）自持于各自分支首（闸序同构：
+                # secret(401) → sid(400) → body(400)——原 1089 段 fallthrough 540+ 行
+                # 层积（B153/B154 重写遗留）消除——功能零漂移：坏 body 400 语义保持）。
                 if not self._check_secret():
                     return self._json(401, {"error": "⛔ secret 校验失败"})   # ⛔回显 secret 值
                 sid = parts[1]
@@ -1096,32 +1100,31 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     body = json.loads(raw_body or b"{}")
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
-                if parts[2] == "freeze":
-                    for k in ("strategy_hash", "params_hash", "feature_versions",
-                              "experiment_N"):
-                        if k not in body:
-                            return self._json(400, {"error": f"body ⛔ 缺 {k}"})
-                    import datetime as dt
-                    con = sqlite3.connect(str(db_path))
-                    _ensure_schema(con)
-                    row = con.execute(
-                        "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
-                        " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
-                                             sid)).fetchone()
-                    frozen_at = dt.datetime.now(dt.timezone.utc).isoformat()   # 服务端权威（I4）
-                    if row is not None:
-                        con.close()
-                        return self._json(200, {"idempotent": True,
-                                                "experiment_N": row[0],
-                                                "season_id": sid})             # N 继承（G045）
-                    con.execute("INSERT INTO models VALUES (?,?,?,?,?,?)",
-                                (str(body["strategy_hash"]), str(body["params_hash"]), sid,
-                                 json.dumps(body["feature_versions"], sort_keys=True),
-                                 int(body["experiment_N"]), frozen_at))
-                    con.commit()
+                for k in ("strategy_hash", "params_hash", "feature_versions",
+                          "experiment_N"):
+                    if k not in body:
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                import datetime as dt
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute(
+                    "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
+                    " AND season_id=?", (str(body["strategy_hash"]), str(body["params_hash"]),
+                                         sid)).fetchone()
+                frozen_at = dt.datetime.now(dt.timezone.utc).isoformat()   # 服务端权威（I4）
+                if row is not None:
                     con.close()
-                    return self._json(200, {"idempotent": False, "season_id": sid,
-                                            "frozen_at": frozen_at})
+                    return self._json(200, {"idempotent": True,
+                                            "experiment_N": row[0],
+                                            "season_id": sid})             # N 继承（G045）
+                con.execute("INSERT INTO models VALUES (?,?,?,?,?,?)",
+                            (str(body["strategy_hash"]), str(body["params_hash"]), sid,
+                             json.dumps(body["feature_versions"], sort_keys=True),
+                             int(body["experiment_N"]), frozen_at))
+                con.commit()
+                con.close()
+                return self._json(200, {"idempotent": False, "season_id": sid,
+                                        "frozen_at": frozen_at})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "open":
                 # D172（B151 一期刀一）：开赛端点——状态机显式入口（无行隐式 RUNNING →
                 # 落行受管；opened_at 服务端权威 I4）。幂等 = 已 RUNNING 原样 200
@@ -1630,6 +1633,17 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
                     "window": window})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
+                # B165（差距②重构）：前置闸自持（原 1089 三合一匹配段 fallthrough 拆除——
+                #      闸序同构：secret(401) → sid(400) → body(400)——功能零漂移）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})   # ⛔回显 secret 值
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
                 #      D39 float 污染教训 + I4 服务端权威；数据源 = BLIND 快照，I6 服务面）
                 # D172：结算闸门前置——非 RUNNING ⛔ 结算（已结算赛季重结算 = 400 归一
@@ -1751,6 +1765,17 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "players": players_out,   # D174：per-账户分组（additive）
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
+                # B165（差距②重构）：前置闸自持（同 settle 段——rank ⛔ 读 body 但
+                #      解析即校验：坏 body 400 现语义保持——闸序同构零漂移）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})   # ⛔回显 secret 值
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")   # 解析即校验（rank ⛔ 使用）
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
                 # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；
                 # D83：**synth/live α = 服务端重算**（B045 注记的 body ⛔ 演示口径废止——
                 #      口径 = 各盘等权组合 sharpe（_recompute_metrics 同构复用 ⛔ 另立第二套）；
