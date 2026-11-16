@@ -326,8 +326,9 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     host.append(lock);
     return;
   }
+  host.append(playerBadge());   // D178（B157）：玩家上下文贯穿徽章
   try {
-    acct = await api.account();
+    acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
   } catch (e) { toast(`账户读取失败：${String(e)}`, "err"); return; }
 
   const secCard = el("div", { className: "card" });
@@ -397,6 +398,8 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
 
   function currentBody(): Record<string, string> {
     const b: Record<string, string> = { symbol_id: sym.value.trim(), qty: qty.value.trim(), trade_date: day.value };
+    const curPid = getPlayerId();
+    if (curPid) b["player_id"] = curPid;   // D178（B157）：玩家上下文贯穿（D173 body 可选键——空 = MVP 缺省）
     if (otype.value !== "MARKET") b["type"] = otype.value;
     if (tif.value !== "DAY") b["tif"] = tif.value;
     if (limitIn.value.trim()) b["limit_price"] = limitIn.value.trim();
@@ -536,6 +539,21 @@ function emptyRow(text: string): HTMLElement {
   return tr;
 }
 
+// D178（B157）：玩家上下文徽章——sessionStorage 本会话玩家（getPlayerId——D177 ② 同源）；
+// 空 = MVP 缺省账户（additive 拍板：未选玩家维持既有语义 ⛔ 动）。注册/切换/清除 = 游戏主控台（P11 段二）。
+function playerBadge(): HTMLElement {
+  const pid = getPlayerId();
+  const b = el("div", { className: "card", style: "margin-top:12px" });
+  b.append(el("div", { className: "card-k", text: "玩家上下文（本会话——D178 贯穿）" }));
+  if (pid) {
+    b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
+    b.append(el("p", { className: "hint", text: "本面板读写按此玩家（读面未入季 = 默认初始态 ⛔ 闸；写面未入季 = 400 引导先入季——主控台段二）。切换/清除 = 游戏主控台（P11）。" }));
+  } else {
+    b.append(el("p", { className: "hint", text: "未选玩家——本面板维持 MVP 缺省账户既有语义。注册/切换玩家 = 游戏主控台（P11 段二）。" }));
+  }
+  return b;
+}
+
 function recentTradeDate(): Date {
   // 缺省信号日 = 今天 - 1 天（次日有 bar 概率最高；用户可改——⛔ 服务端语义前端猜测）
   const d = new Date();
@@ -557,8 +575,9 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     host.append(g);
     return;
   }
+  host.append(playerBadge());   // D178（B157）：玩家上下文贯穿徽章
   try {
-    acct = await api.account();
+    acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
     const s = await ensureSnapshot();
     const cards = el("div", { className: "cards" });
     cards.append(numCard("现金 cash", +acct.cash), numCard("净值 nav", +acct.nav));
@@ -615,8 +634,9 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
     host.append(g);
     return;
   }
+  host.append(playerBadge());   // D178（B157）：玩家上下文贯穿徽章
   try {
-    loan = await api.loan();
+    loan = await api.loan();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
   } catch (e) {
     host.append(el("div", { className: "empty", text: `⛔ 贷款状态读取失败：${String(e)}` }));
     return;
@@ -779,6 +799,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     host.append(c);
     return;
   }
+  host.append(playerBadge());   // D178（B157）：玩家上下文徽章——单结算按钮随会话玩家显隐
   if (!getSecret()) {
     const c = el("div", { className: "card", style: "border-color:var(--warn)" });
     c.append(el("div", { className: "card-k", text: "先配 secret" }),
@@ -791,8 +812,63 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   const claimIn = el("input", { attrs: { value: "{}", placeholder: 'client_claim JSON，例 {"cum_ret":"0.05"}——服务端与重算对拍', style: "max-width:280px" } }) as HTMLInputElement;
   row.append(el("span", { className: "hint", text: "client_claim JSON：" }), claimIn, rankBtn, settleBtn);
   host.append(row);
+  // D178（B157）：单结算当前玩家（additive——会话玩家非空才显示；上方批量按钮语义 ⛔ 动）
+  const curPid = getPlayerId();
+  if (curPid) {
+    const soloRow = el("div", { className: "row", style: "margin-top:12px" });
+    const soloBtn = el("button", { text: `单结算当前玩家 ${curPid}（⛔ 状态转移）`, className: "btn" });
+    soloBtn.addEventListener("click", async () => {
+      if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+      if (!await confirmModal(`确认单结算玩家 ${curPid}？`,
+        `单结算 = 仅结算该玩家（D174 混合形态/D177 前端接线）：⛔ 赛季状态转移（RUNNING 维持——其余玩家续结算）；重复结算利息双计如实暴露。是否继续？`, false)) return;
+      soloBtn.textContent = "单结算中…";
+      try {
+        const r = await api.settle({}, curPid);
+        showSettleOut(r, `单结算 ${curPid}`);
+        toast(`单结算 ${curPid} 完成`, "ok");
+        try { acct = await api.account(); } catch { /* 瞬时失败可容忍 */ }
+      } catch (e) { toast(`单结算失败（未入季玩家先到主控台入季）：${String(e)}`, "err"); }
+      soloBtn.textContent = `单结算当前玩家 ${curPid}（⛔ 状态转移）`;
+    });
+    soloRow.append(el("span", { className: "hint", text: "D178 additive：" }), soloBtn);
+    host.append(soloRow);
+  }
   const out = el("div", { className: "col", style: "margin-top:16px" });
   host.append(out);
+
+  // D178（B157）：settle 结果展示共享（批量/单结算同形——SettleResult 形状不因 pid 变化）
+  function showSettleOut(r: SettleResult, tag: string = "赛季结算"): void {
+    out.textContent = "";
+    const cards = el("div", { className: "cards" });
+    for (const [k, v] of Object.entries(r.official)) cards.append(card(k, String(v)));
+    out.append(cards);
+    out.append(el("div", { className: "hint", style: "margin-top:8px", text: `【${tag}】官方口径 = ` + r.recompute }));
+    const div = el("div", { className: "grid-2", style: "margin-top:16px" });
+    const lc = el("div", { className: "card" });
+    lc.append(el("div", { className: "card-k", text: "负债结算" }));
+    if (r.loan) {
+      lc.append(el("p", { className: "mono", text: `本金 ${fmt.money(r.loan.loan_principal)}｜应计 ${fmt.money(r.loan.interest_accrued)}` }));
+    } else lc.append(el("p", { className: "hint", text: "零负债——贷款计息跳过" }));
+    if (r.margin_call) {
+      lc.append(el("p", { className: "status-err", text: "⚠ margin_call 触发——强平清算已执行/检查" }));
+    }
+    div.append(lc);
+    const dc = el("div", { className: "card" });
+    dc.append(el("div", { className: "card-k", text: "申报对拍" }));
+    if (r.diverged) {
+      const keys = Object.keys(r.divergence);
+      dc.append(el("p", { className: "status-err", text: "申报与官方口径失配（D71 服务端不采纳自报）：" + keys.join("、") }));
+      for (const k of keys) {
+        const dv = r.divergence[k];
+        dc.append(el("p", { className: "hint mono", text: k + "：client=" + String(dv.client ?? "未报") + " vs server=" + String(dv.server) }));
+      }
+    } else {
+      dc.append(el("p", { className: "status-ok", text: "申报与官方口径逐位一致 ✓" }));
+    }
+    dc.append(el("p", { className: "hint", text: `官方值：${Object.entries(r.official).map(([k, v]) => `${k}=${v}`).join(" ｜ ")}` }));
+    div.append(dc);
+    out.append(div);
+  }
 
   rankBtn.addEventListener("click", async () => {
     if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
@@ -822,37 +898,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     settleBtn.textContent = "结算中…";
     try {
       const r = await api.settle(claim);
-      out.textContent = "";
-      const cards = el("div", { className: "cards" });
-      for (const [k, v] of Object.entries(r.official)) cards.append(card(k, String(v)));
-      out.append(cards);
-      out.append(el("div", { className: "hint", style: "margin-top:8px", text: "官方口径 = " + r.recompute }));
-      const div = el("div", { className: "grid-2", style: "margin-top:16px" });
-      const lc = el("div", { className: "card" });
-      lc.append(el("div", { className: "card-k", text: "负债结算" }));
-      if (r.loan) {
-        lc.append(el("p", { className: "mono", text: `本金 ${fmt.money(r.loan.loan_principal)}｜应计 ${fmt.money(r.loan.interest_accrued)}` }));
-      } else lc.append(el("p", { className: "hint", text: "零负债——贷款计息跳过" }));
-      if (r.margin_call) {
-        const w = el("p", { className: "status-err", text: "⚠ margin_call 触发——强平清算已执行/检查" });
-        lc.append(w);
-      }
-      div.append(lc);
-      const dc = el("div", { className: "card" });
-      dc.append(el("div", { className: "card-k", text: "申报对拍" }));
-      if (r.diverged) {
-        const keys = Object.keys(r.divergence);
-        dc.append(el("p", { className: "status-err", text: "申报与官方口径失配（D71 服务端不采纳自报）：" + keys.join("、") }));
-        for (const k of keys) {
-          const dv = r.divergence[k];
-          dc.append(el("p", { className: "hint mono", text: k + "：client=" + String(dv.client ?? "未报") + " vs server=" + String(dv.server) }));
-        }
-      } else {
-        dc.append(el("p", { className: "status-ok", text: "申报与官方口径逐位一致 ✓" }));
-      }
-      dc.append(el("p", { className: "hint", text: `官方值：${Object.entries(r.official).map(([k, v]) => `${k}=${v}`).join(" ｜ ")}` }));
-      div.append(dc);
-      out.append(div);
+      showSettleOut(r);   // D178（B157）：展示提取共享（单结算同形复用——语义零漂移）
       toast("结算完成——账户负债/强平态按服务端规则演化", "ok");
       // 回刷相关面板缓存
       try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }

@@ -130,11 +130,17 @@ export const api = {
   teaching(): Promise<DemoAudit> {
     return getJSON("/probes/teaching-demo");
   },
-  account(): Promise<AccountStateView> {
-    return getJSON(`/season/${SEASON}/account`);
+  // D178（B157）：玩家上下文贯穿——pid 非空走 D173 路径形（len==4），空 = MVP 缺省账户
+  // （additive 拍板②：未选玩家维持既有语义零漂移）；未入季玩家读面 = 默认初始态（服务端 ⛔ 闸）。
+  account(pid: string = getPlayerId()): Promise<AccountStateView> {
+    return getJSON(pid
+      ? `/season/${SEASON}/account/${encodeURIComponent(pid)}`
+      : `/season/${SEASON}/account`);
   },
-  loan(): Promise<LoanState> {
-    return getJSON(`/season/${SEASON}/loan`);
+  loan(pid: string = getPlayerId()): Promise<LoanState> {
+    return getJSON(pid
+      ? `/season/${SEASON}/loan/${encodeURIComponent(pid)}`
+      : `/season/${SEASON}/loan`);
   },
   reveal(nDays: number): Promise<RevealResult> {
     return getJSON(`/season/${SEASON}/reveal/${nDays}`);
@@ -145,14 +151,20 @@ export const api = {
   sell(body: Record<string, string>): Promise<TradeResult> {
     return postJSON(`/season/${SEASON}/trade/sell`, body);
   },
-  advance(tradeDate: string): Promise<TradeResult> {
-    return postJSON(`/season/${SEASON}/trade/advance`, { trade_date: tradeDate });
+  advance(tradeDate: string, pid: string = getPlayerId()): Promise<TradeResult> {
+    const body: Record<string, string> = { trade_date: tradeDate };
+    if (pid) body.player_id = pid;   // D178（B157）：玩家上下文贯穿（D173 body 可选键——空 = MVP 缺省）
+    return postJSON(`/season/${SEASON}/trade/advance`, body);
   },
-  borrow(amount: string): Promise<LoanActionResult> {
-    return postJSON(`/season/${SEASON}/loan/borrow`, { amount });
+  borrow(amount: string, pid: string = getPlayerId()): Promise<LoanActionResult> {
+    const body: Record<string, string> = { amount };
+    if (pid) body.player_id = pid;   // D178：同上（写面未入季 = 400 引导先入季）
+    return postJSON(`/season/${SEASON}/loan/borrow`, body);
   },
-  repay(amount: string): Promise<LoanActionResult> {
-    return postJSON(`/season/${SEASON}/loan/repay`, { amount });
+  repay(amount: string, pid: string = getPlayerId()): Promise<LoanActionResult> {
+    const body: Record<string, string> = { amount };
+    if (pid) body.player_id = pid;
+    return postJSON(`/season/${SEASON}/loan/repay`, body);
   },
   // ⚠ server.py 该分支要求 body 含 client_claim(dict)；前端无「自报真值」语义 ⇒ 显式传空申报
   // D177（B156 四期刀一）：settle 混合形态（D174）——可选 playerId/sid：
