@@ -430,11 +430,20 @@ def _settle_account(con: sqlite3.Connection, live_store, liq_config_path,
     # 分红/拆股死线（窗口端 = 盲盘快照 max ts——赛季数据面边界 ⛔ 越季）。
     if snap["blind_bars"] and live_store is not None:
         end_ts = max(str(b["ts"]) for b in snap["blind_bars"])
-        st, settle_actions = _apply_due_actions(live_store, st, end_ts)
-        _pre_cash = st.cash
-        st = _accrue_short_fees(st, end_ts)    # D154：融券费 checkpoint（计息/强平前）
-        if settle_actions or st.cash != _pre_cash:
-            _save_account(con, sid, st, pid)   # 无贷款路径原只读——行动/计提落账需持久化
+        # B158 走查发现：盲盘快照 ts = 盲 id（B-xxxx）非日期形——流入
+        # read_actions/fromisoformat 即 500（tests 全用日期形 fixture 零覆盖）。
+        # 盲 ts 无日历语义 ⇒ 行动/计息窗口整块跳过（⛔ 假窗口应用）。
+        import datetime as _dt
+        try:
+            _dt.date.fromisoformat(end_ts)
+        except ValueError:
+            end_ts = None
+        if end_ts is not None:
+            st, settle_actions = _apply_due_actions(live_store, st, end_ts)
+            _pre_cash = st.cash
+            st = _accrue_short_fees(st, end_ts)    # D154：融券费 checkpoint（计息/强平前）
+            if settle_actions or st.cash != _pre_cash:
+                _save_account(con, sid, st, pid)   # 无贷款路径原只读——行动/计提落账需持久化
     # D98 二期/D102：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——
     # ⛔ body 传利息）；强平检查 = check_margin_call（margin_call = 警告字段
     # ⛔ 自动强平执行——完整强平见下）。

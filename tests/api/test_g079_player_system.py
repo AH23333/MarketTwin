@@ -299,3 +299,40 @@ def test_g079_join_season_gate_settled(srv):
     assert code == 200                                    # RUNNING → SETTLED
     code, obj = _post(url + "/season/S2026Q1/join", {"player_id": "alice"})
     assert code == 400 and "入季闸门" in obj["error"] and "SETTLED" in obj["error"]
+
+
+def test_g079_settle_blind_ts_snapshot_no_crash(tmp_path):
+    """B158 走查回归：盲盘快照 ts = 盲 id（B-xxxx 非日期形）+ 持仓玩家 settle
+    ⛔ 500（end_ts 流入 read_actions fromisoformat——真实盲快照/日期形 fixture
+    组合零覆盖）。盲 ts 无日历语义 ⇒ 行动/计息窗口整块跳过（_settle_account
+    形态防御）。锚：settle 200 + report 200（定版闸门过）。"""
+    st = _live_store(tmp_path)
+    blind = tmp_path / "b158-blind-ts"
+    blind.mkdir(parents=True)
+    (blind / "snapshot.json").write_text(json.dumps({
+        "season_id": "S2026Q1",
+        "blind_bars": [
+            {"symbol_id": "B4A71EB8E", "ts": "B-0001", "close": "10.0"},
+            {"symbol_id": "B4A71EB8E", "ts": "B-0002", "close": "11.0"},
+        ]}))
+    db = tmp_path / "b158.db"
+    srv_ = make_server(probes_root=tmp_path, db_path=db,
+                       secret=SECRET, live_store=st)
+    th = threading.Thread(target=srv_.serve_forever, daemon=True)
+    th.start()
+    url = f"http://127.0.0.1:{srv_.server_address[1]}"
+    try:
+        assert _post(url + "/player/register",
+                     {"player_id": "alice", "display_name": "Alice"})[0] == 200
+        assert _post(url + "/season/S2026Q1/join",
+                     {"player_id": "alice"})[0] == 200
+        code, _t = _post(url + "/season/S2026Q1/trade/buy",
+                         {"symbol_id": "3000001", "qty": 100,
+                          "trade_date": "2026-01-05", "player_id": "alice"})
+        assert code == 200        # 建仓（last_action_date 落日期形 LIVE bar ts）
+        code, _s = _post(url + "/season/S2026Q1/settle", {"client_claim": {}})
+        assert code == 200        # ⛔ 500 回归锚（盲 ts end_ts 防御）
+        code, _rep = _get(url + "/season/S2026Q1/report")
+        assert code == 200        # 定版闸门过（D176）
+    finally:
+        srv_.shutdown()
