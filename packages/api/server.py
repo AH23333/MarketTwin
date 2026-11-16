@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS account_states (
 );
 CREATE TABLE IF NOT EXISTS seasons (
   season_id TEXT NOT NULL PRIMARY KEY,
-  status TEXT NOT NULL, opened_at TEXT, settled_at TEXT, archived_at TEXT
+  status TEXT NOT NULL, opened_at TEXT, settled_at TEXT, archived_at TEXT,
+  events_enabled INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS season_results (
   season_id TEXT NOT NULL, player_id TEXT NOT NULL,
@@ -443,6 +444,29 @@ def _derive_seal(live_store, symbol_id: str, prev_row, cur_row):
     return close >= up, close <= dn
 
 
+def _events_enabled(con: sqlite3.Connection, sid: str) -> bool:
+    """D184（B173 游戏系统续期序四）：赛季市场事件闸现读（seasons.
+    events_enabled；无行隐式季缺省 0 ⛔ 事件——opt-in 显式开赛面）。"""
+    row = con.execute("SELECT events_enabled FROM seasons WHERE season_id=?",
+                      (sid,)).fetchone()
+    return bool(row[0]) if row is not None else False
+
+
+def _event_store(con: sqlite3.Connection, live_store, sid: str):
+    """D184（B173 游戏系统续期序四）：per-season 事件价格覆写代理——
+    events_enabled=1 ⇒ api.events.EventStore 包 live_store（read_bars 唯一
+    覆写点——trade/advance/leaderboard/settle 定价面同源；read_actions
+    现金流 ⛔ 覆写）；缺省原样透传（既有赛季行为零漂移）；live_store
+    None ⇒ None 透传（settle 无 store 兜底语义 D175 同族）。universe =
+    list_symbols("LIVE") 现读（题材潮子集面——D181 读面复用）。"""
+    if live_store is None:
+        return None
+    if not _events_enabled(con, sid):
+        return live_store
+    from api.events import EventStore
+    return EventStore(live_store, sid, live_store.list_symbols("LIVE"))
+
+
 def _ensure_schema(con: sqlite3.Connection) -> None:
     """建表 + 幂等迁移（D103：account_states 加 last_trade_date/last_price——
     D104：加 pending_orders——CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——
@@ -498,6 +522,12 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
         # D175（B154 二期刀一）：seasons 加 archived_at（归档转移时间戳 I4——
         # PRAGMA 检查 + ALTER 同款迁移——season_results 新表随 _DDL 建零迁移）。
         con.execute("ALTER TABLE seasons ADD COLUMN archived_at TEXT")
+    if _scols and "events_enabled" not in _scols:
+        # D184（B173 游戏系统续期序四）：seasons 加 events_enabled（市场事件
+        # opt-in 闸——open/reopen 落列；缺省 0 既有赛季/证人群零漂移；PRAGMA
+        # 检查 + ALTER 同款迁移）。
+        con.execute("ALTER TABLE seasons ADD COLUMN"
+                    " events_enabled INTEGER NOT NULL DEFAULT 0")
     _rcols = [r[1] for r in con.execute(
         "PRAGMA table_info(season_results)").fetchall()]
     if _rcols and "tier" not in _rcols:
@@ -1041,6 +1071,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                                  "（D174——leaderboard 现读定价需要）"})
                     con = sqlite3.connect(str(db_path))
                     _ensure_schema(con)
+                    # D184（B173 序四）：事件季估值面覆写（events_enabled=1 ⇒
+                    # es——最新收盘事件价；缺省原样透传零漂移）。
+                    es = _event_store(con, live_store, sid)
                     rows = con.execute(
                         "SELECT a.player_id, p.display_name FROM account_states a"
                         " JOIN players p ON p.player_id = a.player_id"
@@ -1049,7 +1082,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     entries = []
                     for r in rows:
                         st = _load_account(con, sid, r[0])
-                        nav, debt, equity = _leaderboard_equity(st, live_store)
+                        nav, debt, equity = _leaderboard_equity(st, es)
                         entries.append({"player_id": r[0], "display_name": r[1],
                                         "nav": nav, "debt": debt,
                                         "equity": equity})
@@ -1295,10 +1328,18 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:                                       # 平级分支自带 body 解析（B070）
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                events_enabled = body.get("events_enabled", False)   # D184 opt-in 闸
+                if not isinstance(events_enabled, bool):
+                    return self._json(400, {"error": "events_enabled ⛔ 布尔"})
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
-                row = con.execute("SELECT status, opened_at FROM seasons"
-                                  " WHERE season_id=?", (sid,)).fetchone()
+                row = con.execute("SELECT status, opened_at, events_enabled"
+                                  " FROM seasons WHERE season_id=?",
+                                  (sid,)).fetchone()
                 if row is not None and row[0] in ("SETTLED", "ARCHIVED"):
                     con.close()
                     return self._json(400, {"error": f"season ⛔ {row[0]}——"
@@ -1306,20 +1347,25 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if row is not None and row[0] == "RUNNING":
                     con.close()
                     return self._json(200, {"season_id": sid, "status": "RUNNING",
-                                            "opened_at": row[1], "idempotent": True})
+                                            "opened_at": row[1], "idempotent": True,
+                                            "events_enabled": bool(row[2])})
                 import datetime as _dt
                 opened_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
                 # 无行（隐式 RUNNING → 显式落行）/ DRAFT（占位——本刀无创建入口）
                 # → RUNNING。D175：显式列名（seasons 加 archived_at 列——位置式
-                # VALUES ⛔ 列数漂移炸点）。
+                # VALUES ⛔ 列数漂移炸点）。D184：events_enabled 随行落列（开赛
+                # 拍板市场事件闸——缺省 False 既有证人零漂移）。
                 con.execute("INSERT OR REPLACE INTO seasons"
-                            " (season_id, status, opened_at, settled_at, archived_at)"
-                            " VALUES (?,?,?,?,?)",
-                            (sid, "RUNNING", opened_at, None, None))
+                            " (season_id, status, opened_at, settled_at,"
+                            " archived_at, events_enabled)"
+                            " VALUES (?,?,?,?,?,?)",
+                            (sid, "RUNNING", opened_at, None, None,
+                             1 if events_enabled else 0))
                 con.commit()
                 con.close()
                 return self._json(200, {"season_id": sid, "status": "RUNNING",
-                                        "opened_at": opened_at, "idempotent": False})
+                                        "opened_at": opened_at, "idempotent": False,
+                                        "events_enabled": events_enabled})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "reopen":
                 # D182（B171 游戏系统续期序二）：赛季一键续开端点——老季 sid → 新季
                 # sid 季度自动推导（_next_season_id——S2026Q1→S2026Q2；Q4→次年 Q1）
@@ -1346,6 +1392,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 carry = body.get("carry_over_players", True)
                 if not isinstance(carry, bool):
                     return self._json(400, {"error": "carry_over_players ⛔ 布尔"})
+                # D184（B173 序四）：续开季事件旗——body 可选 events_enabled
+                #（None ⇒ 承接老季旗标——游戏体验随季延续；显式布尔覆盖）。
+                ev_flag = body.get("events_enabled")
+                if ev_flag is not None and not isinstance(ev_flag, bool):
+                    return self._json(400, {"error": "events_enabled ⛔ 布尔"})
                 new_sid = _next_season_id(sid)
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
@@ -1354,6 +1405,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(400, {"error": f"season ⛔ {_old}——续开闸门"
                                                      "（仅 SETTLED/ARCHIVED 可续开——D182）"})
+                if ev_flag is None:                 # 旗标缺省 = 老季承接（D184）
+                    _old_ev = con.execute(
+                        "SELECT events_enabled FROM seasons WHERE season_id=?",
+                        (sid,)).fetchone()
+                    ev_flag = bool(_old_ev[0]) if _old_ev is not None else False
                 _new_row = con.execute("SELECT status, opened_at FROM seasons"
                                        " WHERE season_id=?", (new_sid,)).fetchone()
                 if _new_row is not None and _new_row[0] in ("SETTLED", "ARCHIVED"):
@@ -1366,11 +1422,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 else:
                     import datetime as _dt
                     opened_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
-                    # 新季无行/DRAFT → RUNNING（open 端点 INSERT OR REPLACE 同构）
+                    # 新季无行/DRAFT → RUNNING（open 端点 INSERT OR REPLACE 同构；
+                    # D184：events_enabled 随行落列——承接/覆盖后的旗标定版）。
                     con.execute("INSERT OR REPLACE INTO seasons"
-                                " (season_id, status, opened_at, settled_at, archived_at)"
-                                " VALUES (?,?,?,?,?)",
-                                (new_sid, "RUNNING", opened_at, None, None))
+                                " (season_id, status, opened_at, settled_at,"
+                                " archived_at, events_enabled)"
+                                " VALUES (?,?,?,?,?,?)",
+                                (new_sid, "RUNNING", opened_at, None, None,
+                                 1 if ev_flag else 0))
                 carried: list = []
                 if carry:
                     from api import bots as _bots
@@ -1395,7 +1454,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con.close()
                 return self._json(200, {"old_season_id": sid, "new_season_id": new_sid,
                                         "status": "RUNNING", "opened_at": opened_at,
-                                        "carried_over": carried, "idempotent": idem})
+                                        "carried_over": carried, "idempotent": idem,
+                                        "events_enabled": ev_flag})   # D184 旗标可见
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "archive":
                 # D175（B154 二期刀一）：手动归档端点（question 拍板②——显式操作
                 # 无隐式副作用 K016 族防线）。仅 SETTLED 可归档（RUNNING 拒 400——
@@ -1694,7 +1754,15 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 symbol_id = str(body["symbol_id"])
                 start = (sig_day + _dt.timedelta(days=1)).isoformat()
-                rows = live_store.read_bars("LIVE", symbol_id, start, "2999-12-31")
+                # D184（B173 游戏系统续期序四）：市场事件覆写面——成交 bar 现读
+                #（events_enabled=1 ⇒ EventStore read_bars 价格覆写——跳空成交
+                # 语义；缺省原样透传零漂移）；旗标现读 = 瞬态连接（覆写层纯函数
+                # ⛔ 持库句柄——下文主连接独立开——I2 确定性）。
+                _con0 = sqlite3.connect(str(db_path))
+                _ensure_schema(_con0)
+                es = _event_store(_con0, live_store, sid)
+                _con0.close()
+                rows = es.read_bars("LIVE", symbol_id, start, "2999-12-31")
                 if not rows:
                     return self._json(400, {"error": f"⛔ 信号日 {sig_day} 无次日 bar"
                                              f"（{symbol_id} 无行情或已至最新——D103）"})
@@ -1704,9 +1772,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 r0 = rows[0]
                 # D152：封板标记盘层派生（DB flag 恒 False——前收现读 + 除权参考价
                 # 校正 + 板位前缀幅率）∪ DB flag——union 语义（合成桩置位仍生效）。
-                prev_rows = live_store.read_bars("LIVE", symbol_id, "1900-01-01",
-                                                 sig_day.isoformat())
-                d_lu, d_ld = _derive_seal(live_store, symbol_id,
+                # D184：前收/派生同走 es（事件季前收同比例——涨跌幅参考自洽）。
+                prev_rows = es.read_bars("LIVE", symbol_id, "1900-01-01",
+                                         sig_day.isoformat())
+                d_lu, d_ld = _derive_seal(es, symbol_id,
                                           prev_rows[-1] if prev_rows else None, r0)
                 bar = Bar(symbol_id=symbol_id, ts=str(r0["ts"]),
                           open=_D(str(r0["open"])), high=_D(str(r0["high"])),
@@ -1761,7 +1830,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 st = _load_account(con, sid, pid)
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
-                st, actions_applied = _apply_due_actions(live_store, st, bar.ts)
+                # D184：行动窗口现读同走 es（read_actions 现金流透传 ⛔ 覆写）。
+                st, actions_applied = _apply_due_actions(es, st, bar.ts)
                 st = _accrue_short_fees(st, bar.ts)   # D154：融券费 checkpoint 计提
                 res = kernel_step(st, bar, (intent,), prof, segment,
                                   profile_for=_profile_for)   # D157 账户级保证金合并
@@ -1834,25 +1904,30 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
                 st = _load_account(con, sid, pid)
+                # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
+                # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
+                # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
+                # 透传零漂移）。
+                es = _event_store(con, live_store, sid)
                 # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
                 # 应用——窗口内除权除息先落账再触发挂单）。
-                st, actions_applied = _apply_due_actions(live_store, st,
+                st, actions_applied = _apply_due_actions(es, st,
                                                          adv_day.isoformat())
                 st = _accrue_short_fees(st, adv_day.isoformat())   # D154：融券费 checkpoint
                 fills_all: list = []
                 rejects_all: list = []
                 for sym in sorted({o.symbol_id for o in st.pending_orders}):
-                    rows = live_store.read_bars("LIVE", sym, adv_day.isoformat(),
-                                                adv_day.isoformat())
+                    rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
+                                        adv_day.isoformat())
                     if not rows:
                         continue                       # 无该日 bar ⇒ 挂单保留（如实）
                     r0 = rows[0]
                     # D152：封板标记盘层派生（同 trade 端点——前收 = 推进日前最后
                     # 一根 bar——停牌缺口日跨多日仍取最近前收，复牌涨跌幅参考正确）。
-                    prev_rows = live_store.read_bars(
+                    prev_rows = es.read_bars(
                         "LIVE", sym, "1900-01-01",
                         (adv_day - _dt.timedelta(days=1)).isoformat())
-                    d_lu, d_ld = _derive_seal(live_store, sym,
+                    d_lu, d_ld = _derive_seal(es, sym,
                                               prev_rows[-1] if prev_rows else None, r0)
                     bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
                               open=_D(str(r0["open"])), high=_D(str(r0["high"])),
@@ -1877,16 +1952,31 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                        for rj in res.rejects)
                 # D158：自动强平空头（advance 唯一 checkpoint——计提/撮合后
                 # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
+                # D184：强平定价同走 es（事件季强平价 = 事件价——全链一致）。
                 st, liquidations = _maybe_liquidate_shorts(
-                    live_store, st, adv_day.isoformat())
+                    es, st, adv_day.isoformat())
                 _save_account(con, sid, st, pid)         # D173：pid 写回
-                bots_turn = _bots_turn(con, live_store, sid, adv_day)   # D181 回合
+                bots_turn = _bots_turn(con, es, sid, adv_day)   # D181 回合（D184 事件价）
                 # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
                 # > 初始资金 100 万——_leaderboard_equity 现读口径同源 ⛔ 第二套
-                # equity；live_store 定价 last_price 刷新仅检测用——不落账）。
-                _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, live_store)
+                # equity；es 定价 last_price 刷新仅检测用——不落账）。
+                _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
                 if _eq_p > Decimal("1000000"):
                     _grant_achievement(con, pid, sid, "first_profit")
+                # D184（B173 序四）：市场事件揭晓面——advance 响应 events 键
+                #（additive——事件 (sid, adv_day) 纯函数先在，本请求只揭晓
+                # ⛔ 新掷；禁用季恒空列表；名称/描述 = api.events.EVENTS 注册表
+                # 单源 ⛔ 第二套文案）。
+                from api.events import EVENTS as _EVENTS, roll_event as _roll
+                _ev_today = (_roll(sid, adv_day.isoformat(),
+                                   live_store.list_symbols("LIVE"))
+                             if _events_enabled(con, sid) else None)
+                events_out = [] if _ev_today is None else [{
+                    "event_id": _ev_today["event_id"],
+                    "name": _EVENTS[_ev_today["event_id"]][0],
+                    "description": _EVENTS[_ev_today["event_id"]][1],
+                    "factor": str(_ev_today["factor"]),
+                    "symbols": _ev_today["symbols"]}]
                 con.commit()
                 con.close()
                 return self._json(200, {
@@ -1899,6 +1989,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                       "costs_total": str(e.costs_total)}
                                      for e in liquidations],   # D158 可见性
                     "bots": bots_turn,                        # D181 bot 回合（advance = 全场回合）
+                    "events": events_out,                     # D184 揭晓面（additive）
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
                     "shorts": _shorts_view(st),               # D154 空头视图
@@ -2031,6 +2122,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "player_id ⛔ 非 str"})
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                # D184（B173 序四）：结算定版面事件覆写（_settle_account 强平/
+                # 定版 _leaderboard_equity 同源 es——events_enabled=1 ⇒
+                # EventStore；缺省原样透传零漂移；live_store None ⇒ None 透传
+                # ——D175 兜底语义不变）。
+                es = _event_store(con, live_store, sid)
                 players_out: dict = {}
                 if pid is None:                             # 批量全员 + 赛季收口
                     for (p_,) in con.execute(
@@ -2038,7 +2134,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             " WHERE season_id=? ORDER BY player_id",
                             (sid,)).fetchall():
                         players_out[p_] = _settle_account(
-                            con, live_store, liq_config_path, snap, sid, p_)
+                            con, es, liq_config_path, snap, sid, p_)
                     # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
                     # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
                     # trade/advance/settle 全闸拒）。
@@ -2070,7 +2166,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     _frozen = []
                     for (p_,) in _pool:
                         _nav, _debt, _eq = _leaderboard_equity(
-                            _load_account(con, sid, p_), live_store)
+                            _load_account(con, sid, p_), es)   # D184 事件价定版
                         _frozen.append((p_, _eq))
                     _frozen.sort(key=lambda e: (-e[1], e[0]))
                     for _i, (p_, _eq) in enumerate(_frozen):
@@ -2098,7 +2194,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         con.close()
                         return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
                     players_out[pid] = _settle_account(
-                        con, live_store, liq_config_path, snap, sid, pid)
+                        con, es, liq_config_path, snap, sid, pid)   # D184 事件价
                 top = players_out.get(MVP_ACCOUNT_ID if pid is None else pid,
                                       {"actions_applied": [], "loan": None,
                                        "margin_call": None, "liquidation": None})
