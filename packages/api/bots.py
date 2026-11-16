@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import random
+import re
 from decimal import Decimal
 
 BOT_STRATEGIES = ("momentum", "buyhold", "random")   # 白名单（G085 拒面）
@@ -19,6 +20,14 @@ BOT_UNIVERSE_MAX = 20        # universe 上限（回合读面成本控制）
 BOT_UNIVERSE_DEFAULT = 8     # 缺省 universe 大小（list_symbols 字典序前 N）
 _CASH_FACTOR = Decimal("0.9")   # 建仓成本余量（佣金/滑点/次日 open 跳空兜底——
                                 # 预算 0.9×cash，现金 ⛏ 超扣由 kernel reject 诚实兜底）
+# D182（B171 游戏系统续期序二）：系统 bot 精确形态（bot-{strategy}-{nn}——
+# 用户自选 bot-foo ⛔ 误伤；carry_over 玩家承接排除面单源）。
+SYSTEM_BOT_RE = re.compile(r"^bot-(" + "|".join(BOT_STRATEGIES) + r")-\d{2}$")
+
+
+def is_system_bot(pid: str) -> bool:
+    """系统 bot 精确判别（spawn 生成形态——用户自选近似 id ⛔ 误伤）。"""
+    return bool(SYSTEM_BOT_RE.fullmatch(pid))
 
 
 def bot_pid(strategy: str, n: int) -> str:

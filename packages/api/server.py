@@ -177,6 +177,18 @@ def _season_status(con: sqlite3.Connection, sid: str) -> str:
     return str(row[0]) if row is not None else "RUNNING"
 
 
+def _next_season_id(sid: str) -> str:
+    """D182（B171 游戏系统续期序二）：新季 sid 季度自动推导（S2026Q1 → S2026Q2；
+    Q4 → 次年 Q1——S2026Q4 → S2027Q1）。输入已过 SEASON_RE 前置闸（调用方保证
+    ——本函数 ⛔ 重复校验防线）。"""
+    year, quarter = int(sid[1:5]), int(sid[6])
+    if quarter == 4:
+        year, quarter = year + 1, 1
+    else:
+        quarter += 1
+    return f"S{year}Q{quarter}"
+
+
 def _apply_due_actions(live_store, st, as_of: str):
     """D147：G021 通道接线——企业行动到账（(last_action_date, as_of] 窗口现读现应用）。
     游标 ''（新账户/存量行）⇒ 窗口空 + 游标起算（⛔ 追溯——历史行动不补发——玩家
@@ -1267,6 +1279,82 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con.close()
                 return self._json(200, {"season_id": sid, "status": "RUNNING",
                                         "opened_at": opened_at, "idempotent": False})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "reopen":
+                # D182（B171 游戏系统续期序二）：赛季一键续开端点——老季 sid → 新季
+                # sid 季度自动推导（_next_season_id——S2026Q1→S2026Q2；Q4→次年 Q1）
+                # + 新季 open（opened_at 服务端权威 I4——open 端点同族）+ 真玩家批量
+                # join 承接（body 可选 carry_over_players 缺省 True——老季 players ⋈
+                # account_states 内连真玩家（系统 bot 排除——bots.is_system_bot 单源；
+                # 隐式 mvp-player ⛔ players 行天然不列）逐玩家 join 语义（初始资金
+                # 新发 cash 100 万——join 幂等闸同源 ⛔ 双发））；**bot 不承接**
+                # （bots 表 per-season——新季无行 ⛔ 回合行动；玩家可再 spawn——
+                # bot_id 续号幂等 D181）；老季闸 = 仅 SETTLED/ARCHIVED 可续开
+                # （RUNNING/无行 拒 400——未收口季 ⛔ 续开）；新季闸 = SETTLED/
+                # ARCHIVED 拒 400（跳跃两季 ⛔——逐季 reopen）；新季 RUNNING/DRAFT/
+                # 无行 ⇒ 开（open 端点同族语义）；幂等 = 新季已 RUNNING 原样 200
+                # （opened_at ⛔ 重写漂移 + carry_over 逐玩家幂等跳过）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                carry = body.get("carry_over_players", True)
+                if not isinstance(carry, bool):
+                    return self._json(400, {"error": "carry_over_players ⛔ 布尔"})
+                new_sid = _next_season_id(sid)
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                _old = _season_status(con, sid)
+                if _old not in ("SETTLED", "ARCHIVED"):
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_old}——续开闸门"
+                                                     "（仅 SETTLED/ARCHIVED 可续开——D182）"})
+                _new_row = con.execute("SELECT status, opened_at FROM seasons"
+                                       " WHERE season_id=?", (new_sid,)).fetchone()
+                if _new_row is not None and _new_row[0] in ("SETTLED", "ARCHIVED"):
+                    con.close()
+                    return self._json(400, {"error": f"season {new_sid} ⛔ {_new_row[0]}"
+                                                     "——跳跃闸门（逐季 reopen——D182）"})
+                idem = _new_row is not None and _new_row[0] == "RUNNING"
+                if idem:
+                    opened_at = _new_row[1]
+                else:
+                    import datetime as _dt
+                    opened_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                    # 新季无行/DRAFT → RUNNING（open 端点 INSERT OR REPLACE 同构）
+                    con.execute("INSERT OR REPLACE INTO seasons"
+                                " (season_id, status, opened_at, settled_at, archived_at)"
+                                " VALUES (?,?,?,?,?)",
+                                (new_sid, "RUNNING", opened_at, None, None))
+                carried: list = []
+                if carry:
+                    from api import bots as _bots
+                    from kernel.types import AccountState
+                    _rows = con.execute(
+                        "SELECT DISTINCT a.player_id FROM account_states a"
+                        " JOIN players p ON p.player_id = a.player_id"
+                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        (sid,)).fetchall()
+                    for (p_,) in _rows:
+                        if _bots.is_system_bot(p_):
+                            continue          # 系统 bot 不承接（新季再 spawn——D182）
+                        if con.execute("SELECT 1 FROM account_states"
+                                       " WHERE season_id=? AND player_id=?",
+                                       (new_sid, p_)).fetchone() is not None:
+                            continue          # join 幂等闸（⛔ 初始资金双发 D173）
+                        st = AccountState(account_id=f"acct-{new_sid}:{p_}",
+                                          season_id=new_sid)
+                        _save_account(con, new_sid, st, p_)
+                        carried.append(p_)
+                con.commit()
+                con.close()
+                return self._json(200, {"old_season_id": sid, "new_season_id": new_sid,
+                                        "status": "RUNNING", "opened_at": opened_at,
+                                        "carried_over": carried, "idempotent": idem})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "archive":
                 # D175（B154 二期刀一）：手动归档端点（question 拍板②——显式操作
                 # 无隐式副作用 K016 族防线）。仅 SETTLED 可归档（RUNNING 拒 400——
