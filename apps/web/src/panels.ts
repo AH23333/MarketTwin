@@ -3,13 +3,13 @@
 // ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
 
-import { api, SRC, SEASON, getSecret, setSecret } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId } from "./api.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView } from "./types.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -1123,6 +1123,425 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   oWrap.append(ot);
   host.append(oWrap);
   host.append(el("div", { className: "hint", style: "margin-top:12px", text: "教学注记：任何白名单外的 op（eval/exec/__import__/open…）一律拒——T1 面结构性根除任意代码执行（D167）；未声明参数拒（center=True 走私防线——G039 的 DSL 前置）；I6 禁区键（seed/secret/hmac）树内拒；节点 64/深度 8 上限。" }));
+}
+
+// ============================================================
+// P11 游戏主控台（D177/B156——D171 四期；game 面 11 端点接线）
+// ============================================================
+
+// 展示层翻译（D176 拍板②：wire 枚举英文——展示层翻译 status 同款先例；
+// ⛔ 改判服务端枚举——仅展示映射，未知值如实「未知」）
+const STATUS_LABEL: Record<string, string> = {
+  DRAFT: "未开赛", RUNNING: "进行中", SETTLED: "已结算", ARCHIVED: "已归档",
+};
+const TIER_LABEL: Record<string, string> = {
+  LEGEND: "传奇", STAR: "明星", STEADY: "稳健", APPRENTICE: "学徒",
+};
+const MEDAL_LABEL: Record<string, string> = {
+  GOLD: "🥇 金牌", SILVER: "🥈 银牌", BRONZE: "🥉 铜牌",
+};
+// 服务端 SEASON_RE/PLAYER_RE 同款（D100 双写注记义务：漂移 ⇒ 前置校验失真 ⛔ 静默——服务端仍终审）
+const SEASON_RE_FRONTEND = /^S\d{4}Q[1-4]$/;
+const PLAYER_RE_FRONTEND = /^[A-Za-z0-9_-]{1,32}$/;
+
+function statusBadge(status: string): string {
+  return `${status} · ${STATUS_LABEL[status] ?? "未知"}`;
+}
+function tierLabel(tier: string): string {
+  return `${tier} · ${TIER_LABEL[tier] ?? "未知段位"}`;
+}
+function medalLabel(medal: string): string {
+  return MEDAL_LABEL[medal] ?? medal;
+}
+
+export async function renderGameConsole(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("游戏主控台",
+    "赛季运营 + 本地多玩家 + 胜负目标面（D171 四期——game 面 11 端点，D177）：状态机/开赛/结算（批量收口 + 单结算）/归档 + 玩家注册/入季/切换（sessionStorage 本会话态）+ 历史赛季 + 排行榜 + 成绩单（段位/奖牌/收益率——Decimal 字符串原样 D20 ⛔ 前端重算）"));
+  if (SRC !== "api") {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 主控台交互" }),
+      el("p", { className: "hint", text: "主控台 11 端点均为 api 模式面（读面公开端点 + 写面 secret 校验）——file 模式无数据拷贝，以 ?src=api&port=NNNN 打开（D100 ⛔ 假交互）。" }));
+    host.append(c);
+    return;
+  }
+  if (!getSecret()) {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("div", { className: "card-k", text: "先配 secret" }),
+      el("p", { className: "hint", text: "开赛/结算/归档/注册/入季为写面端点——请先到「交易台」顶部填入服务端 secret（D55 env 口径，本地演示）。" }));
+    host.append(c);
+  }
+
+  // ---- 段一：赛季运营（状态卡 + 开赛/结算/归档） ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:18px" });
+    h.append(el("h2", { text: "赛季运营" }), el("span", { className: "hint", text: "状态机 D172（无行 = RUNNING 视图）+ 开赛幂等 + 结算混合形态 D174 + 归档 D175（仅 SETTLED）" }));
+    host.append(h); }
+  const sidIn = el("input", { attrs: { value: SEASON, placeholder: "SYYYYQN", style: "max-width:130px" } }) as HTMLInputElement;
+  const stRefreshBtn = el("button", { text: "刷新状态", className: "btn" });
+  const openBtn = el("button", { text: "开赛（POST /open）", className: "btn" });
+  const settleAllBtn = el("button", { text: "批量结算·赛季收口（POST /settle）", className: "btn btn-danger" });
+  const settleOneBtn = el("button", { text: "单结算当前玩家", className: "btn" });
+  const archiveBtn = el("button", { text: "归档（POST /archive）", className: "btn" });
+  const row1 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
+  row1.append(el("span", { className: "hint", text: "赛季 sid：" }), sidIn, stRefreshBtn);
+  const rowOps = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
+  rowOps.append(openBtn, settleAllBtn, settleOneBtn, archiveBtn);
+  host.append(row1, rowOps);
+  const stCards = el("div", { className: "cards", style: "margin-top:12px" });
+  const settleOut = el("div", { className: "col", style: "margin-top:12px" });
+  host.append(stCards, settleOut);
+
+  const curSid = (): string => sidIn.value.trim();
+  const needSid = (): boolean => {
+    if (!SEASON_RE_FRONTEND.test(curSid())) { toast("sid ⛔ 格式（SYYYYQN）", "err"); return false; }
+    return true;
+  };
+  const needSecret = (): boolean => {
+    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return false; }
+    return true;
+  };
+
+  async function refreshStatus(): Promise<void> {
+    if (!needSid()) return;
+    try {
+      const r = await api.seasonStatus(curSid());
+      stCards.textContent = "";
+      stCards.append(
+        card("状态", statusBadge(r.status), "无行 = RUNNING 视图（D172 ②）", true),
+        card("opened_at", r.opened_at ?? "—（隐式 RUNNING 未落行）"),
+        card("settled_at", r.settled_at ?? "—"),
+      );
+    } catch (e) { toast(`status 拉取失败：${String(e)}`, "err"); }
+    try {
+      const pl = await api.seasonPlayers(curSid());
+      rosterLine.textContent = pl.players.length
+        ? `入季名单：${pl.players.map((p) => `${p.player_id}（${p.display_name}）`).join("、")}`
+        : "入季名单：空（无人入季）";
+    } catch { rosterLine.textContent = "入季名单：拉取失败"; }
+  }
+
+  function showSettle(r: SettleResult, label: string): void {
+    settleOut.textContent = "";
+    settleOut.append(el("div", { className: "card-k", text: label }));
+    const m = el("div", { className: "cards", style: "margin-top:8px" });
+    for (const [k, v] of Object.entries(r.official)) m.append(card(k, String(v)));
+    settleOut.append(m);
+    const s = el("div", { className: "cards", style: "margin-top:10px" });
+    s.append(card("结算账户数", String(Object.keys(r.players ?? {}).length), "players 键 per-账户分组（D174）"));
+    if (r.loan) s.append(card("负债计息", r.loan.interest_accrued, `本金 ${r.loan.loan_principal}`));
+    if (r.margin_call) s.append(card("margin_call", "触发", "强平检查已执行（D98/D104）"));
+    if (r.liquidation && r.liquidation.triggered) {
+      s.append(card("强平变现", `${r.liquidation.sold.length} 笔`, `auto_repay=${String(r.liquidation.auto_repay)}`));
+    }
+    settleOut.append(s);
+    settleOut.append(el("div", { className: "hint", style: "margin-top:8px", text: "官方口径 = " + r.recompute }));
+  }
+
+  openBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    openBtn.textContent = "…";
+    try {
+      const r = await api.openSeason(curSid());
+      toast(`开赛完成：${r.status}（${r.idempotent ? "幂等——已开赛，opened_at 未漂移" : "新开赛"}）`, "ok");
+      await refreshStatus();
+      await refreshSeasons();
+    } catch (e) { toast(`开赛被拒：${String(e)}`, "err", 4200); }
+    openBtn.textContent = "开赛（POST /open）";
+  });
+
+  settleAllBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    if (!await confirmModal("确认批量结算（赛季收口）？",
+      "settle 批量全员（D174）：该季全部账户跑完整结算管线（计息/强平）→ RUNNING→SETTLED 终态 → 战绩定版落表（名次/段位/奖牌，D175/D176——此后本季交易/推进/结算全闸拒）。重复批量结算利息重复计提如实。是否继续？")) return;
+    settleAllBtn.textContent = "结算中…";
+    try {
+      const r = await api.settle({}, undefined, curSid());
+      showSettle(r, `批量结算结果（${curSid()}）`);
+      toast("批量结算完成——赛季已收口（SETTLED + 定版落表）", "ok");
+      await refreshStatus();
+      await refreshSeasons();
+    } catch (e) { toast(`结算失败：${String(e)}`, "err", 5200); }
+    settleAllBtn.textContent = "批量结算·赛季收口（POST /settle）";
+  });
+
+  settleOneBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    const pid = getPlayerId();
+    if (!pid) { toast("未设当前玩家——先在「玩家」段注册/切换", "err", 4200); return; }
+    if (!PLAYER_RE_FRONTEND.test(pid)) { toast("当前玩家 id ⛔ 格式", "err"); return; }
+    if (!await confirmModal(`确认单结算玩家 ${pid}？`,
+      "settle 单结算（D174 混合形态）：只结算该玩家——⛔ 状态转移（RUNNING 维持，其余玩家续结算）；赛季收口走批量结算。是否继续？", false)) return;
+    settleOneBtn.textContent = "结算中…";
+    try {
+      const r = await api.settle({}, pid, curSid());
+      showSettle(r, `单结算结果（${pid}——RUNNING 维持）`);
+      toast(`单结算完成：${pid}（RUNNING 维持）`, "ok");
+    } catch (e) { toast(`单结算失败：${String(e)}`, "err", 5200); }
+    settleOneBtn.textContent = "单结算当前玩家";
+  });
+
+  archiveBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    if (!await confirmModal("确认归档该赛季？",
+      "archive（D175）：仅 SETTLED 可归档；SETTLED → ARCHIVED 终态——此后写面全闸拒（历史只读可查）。是否继续？")) return;
+    archiveBtn.textContent = "…";
+    try {
+      const r = await api.archiveSeason(curSid());
+      toast(`归档完成：${r.status}（${r.idempotent ? "幂等——已归档，archived_at 未漂移" : "新归档"}）`, "ok");
+      await refreshStatus();
+      await refreshSeasons();
+    } catch (e) { toast(`归档被拒：${String(e)}`, "err", 4200); }
+    archiveBtn.textContent = "归档（POST /archive）";
+  });
+
+  // ---- 段二：玩家（注册/切换/入季——当前玩家 sessionStorage 本会话态，D177 拍板②） ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "玩家" }), el("span", { className: "hint", text: "本地多玩家（D171 ②/D173）：幂等注册（同 id 同名 200/异名 400 ⛔ 静默改写）+ 入季发初始资金 100 万（幂等防双发）+ 当前玩家本会话态（刷新丢回缺省 MVP 面）" }));
+    host.append(h); }
+  const playerChip = el("span", { className: "badge", text: "" });
+  function syncPlayerChip(): void {
+    const pid = getPlayerId();
+    playerChip.textContent = pid ? `当前玩家：${pid}` : "当前玩家：未设置（缺省 MVP 面）";
+  }
+  syncPlayerChip();
+  const row2 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
+  row2.append(playerChip);
+  const regPidIn = el("input", { attrs: { placeholder: "player_id（1-32 位字母数字_-）", style: "max-width:210px" } }) as HTMLInputElement;
+  const regNameIn = el("input", { attrs: { placeholder: "显示名（≤32 字）", style: "max-width:150px" } }) as HTMLInputElement;
+  const regBtn = el("button", { text: "注册（POST /player/register）", className: "btn btn-accent" });
+  const row3 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
+  row3.append(regPidIn, regNameIn, regBtn);
+  const switchPidIn = el("input", { attrs: { placeholder: "player_id 切换（空 = 清空回缺省）", style: "max-width:210px" } }) as HTMLInputElement;
+  const switchBtn = el("button", { text: "切换", className: "btn" });
+  const joinBtn = el("button", { text: "当前玩家入季（POST /join）", className: "btn" });
+  const row4 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
+  row4.append(switchPidIn, switchBtn, joinBtn);
+  const rosterLine = el("div", { className: "hint", style: "margin-top:6px", text: "入季名单：—" });
+  host.append(row2, row3, row4, rosterLine);
+
+  regBtn.addEventListener("click", async () => {
+    if (!needSecret()) return;
+    const pid = regPidIn.value.trim();
+    const name = regNameIn.value.trim();
+    if (!PLAYER_RE_FRONTEND.test(pid)) { toast("player_id ⛔ 格式（1-32 位字母数字_-）", "err"); return; }
+    if (!name || name.length > 32) { toast("display_name ⛔ 空/超 32 字", "err"); return; }
+    regBtn.textContent = "…";
+    try {
+      const r = await api.register(pid, name);
+      setPlayerId(pid);           // 注册成功即切换为当前玩家（本会话态）
+      syncPlayerChip();
+      toast(`注册完成：${r.display_name}（${r.idempotent ? "幂等——已注册" : "新注册"}）——已设为当前玩家`, "ok");
+    } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
+    regBtn.textContent = "注册（POST /player/register）";
+  });
+
+  switchBtn.addEventListener("click", () => {
+    const pid = switchPidIn.value.trim();
+    if (!pid) { setPlayerId(""); syncPlayerChip(); toast("已清空当前玩家（回缺省 MVP 面）", "info"); return; }
+    if (!PLAYER_RE_FRONTEND.test(pid)) { toast("player_id ⛔ 格式（1-32 位字母数字_-）", "err"); return; }
+    setPlayerId(pid);
+    syncPlayerChip();
+    toast(`当前玩家：${pid}（本会话态——刷新回缺省）`, "ok");
+  });
+
+  joinBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    const pid = getPlayerId();
+    if (!pid) { toast("未设当前玩家——先注册/切换", "err", 4200); return; }
+    joinBtn.textContent = "…";
+    try {
+      const r = await api.join(curSid(), pid);
+      toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "幂等——已入季，资金不双发" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
+      await refreshStatus();
+    } catch (e) { toast(`入季被拒：${String(e)}`, "err", 4200); }
+    joinBtn.textContent = "当前玩家入季（POST /join）";
+  });
+
+  // ---- 段三：玩家档案（跨季战绩——段位/奖牌展示，D175/D176） ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "玩家档案" }), el("span", { className: "hint", text: "GET /player/{pid}（D173/D175/D176）：跨季战绩累积——定版条目 rank/equity/tier/medal（未定版 results_frozen=false ⛔ 假名次）" }));
+    host.append(h); }
+  const profileBtn = el("button", { text: "查询当前玩家档案", className: "btn" });
+  const profileOut = el("div", { className: "col", style: "margin-top:10px" });
+  host.append(profileBtn, profileOut);
+  profileBtn.addEventListener("click", async () => {
+    const pid = getPlayerId();
+    if (!pid) { toast("未设当前玩家——先注册/切换", "err", 4200); return; }
+    profileBtn.textContent = "…";
+    try {
+      const r = await api.player(pid);
+      profileOut.textContent = "";
+      const head = el("div", { className: "cards" });
+      head.append(card("玩家", `${r.player_id}（${r.display_name}）`, `created_at ${r.created_at}`, true),
+        card("入季赛季数", String(r.seasons.length)));
+      profileOut.append(head);
+      const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
+      const t = el("table");
+      const thead = el("thead");
+      const th = el("tr");
+      for (const x of ["赛季", "状态", "名次", "equity", "段位", "奖牌", "定版"]) th.append(el("th", { text: x }));
+      thead.append(th);
+      const tb = el("tbody");
+      for (const s of r.seasons) {
+        const tr = el("tr");
+        tr.append(el("td", { className: "mono", text: s.season_id }),
+          el("td", { text: statusBadge(s.status) }),
+          el("td", { className: "mono", text: s.rank !== undefined ? String(s.rank) : "—" }),
+          el("td", { className: "mono", text: s.equity ?? "—" }),
+          el("td", { text: s.tier !== undefined ? tierLabel(s.tier) : "—" }),
+          el("td", { text: s.medal !== undefined ? medalLabel(s.medal) : "—" }),
+          el("td", { text: s.results_frozen ? "已定版" : "未定版" }));
+        tb.append(tr);
+      }
+      t.append(thead, tb);
+      wrap.append(t);
+      profileOut.append(wrap);
+    } catch (e) { toast(`档案查询失败：${String(e)}`, "err", 4200); }
+    profileBtn.textContent = "查询当前玩家档案";
+  });
+
+  // ---- 段四：历史赛季列表（D175） ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "历史赛季" }), el("span", { className: "hint", text: "GET /seasons（D175）：仅显式落行季（season_id 字典序）——隐式无行季 ⛔ 列 ⛔ 虚构" }));
+    host.append(h); }
+  const seasonsOut = el("div", { className: "col", style: "margin-top:10px" });
+  host.append(seasonsOut);
+  async function refreshSeasons(): Promise<void> {
+    try {
+      const r = await api.seasons();
+      seasonsOut.textContent = "";
+      if (r.count === 0) {
+        seasonsOut.append(el("div", { className: "empty", text: "无显式落行季——「开赛」后此处可查" }));
+        return;
+      }
+      const wrap = el("div", { className: "tbl-wrap" });
+      const t = el("table");
+      const thead = el("thead");
+      const th = el("tr");
+      for (const x of ["赛季", "状态", "opened_at", "settled_at", "archived_at", "入季数", "定版数"]) th.append(el("th", { text: x }));
+      thead.append(th);
+      const tb = el("tbody");
+      for (const s of r.seasons) {
+        const tr = el("tr");
+        tr.append(el("td", { className: "mono", text: s.season_id }),
+          el("td", { text: statusBadge(s.status) }),
+          el("td", { className: "mono", text: s.opened_at ?? "—" }),
+          el("td", { className: "mono", text: s.settled_at ?? "—" }),
+          el("td", { className: "mono", text: s.archived_at ?? "—" }),
+          el("td", { className: "mono", text: String(s.player_count) }),
+          el("td", { className: "mono", text: String(s.results_count) }));
+        tb.append(tr);
+      }
+      t.append(thead, tb);
+      wrap.append(t);
+      seasonsOut.append(wrap);
+    } catch (e) {
+      seasonsOut.textContent = "";
+      seasonsOut.append(el("div", { className: "empty", text: `seasons 拉取失败：${String(e)}` }));
+    }
+  }
+
+  // ---- 段五：排行榜（运行时现算 D174）+ 成绩单（定版面 D176） ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "排行榜与成绩单" }), el("span", { className: "hint", text: "leaderboard（D174 运行时现算——live_store 定价 + 空池如实）+ report（D176 成绩单定版面——仅定版后可读；段位四档绝对收益 + 金银铜）" }));
+    host.append(h); }
+  const lbBtn = el("button", { text: "刷新排行榜（GET /leaderboard）", className: "btn" });
+  const repBtn = el("button", { text: "刷新成绩单（GET /report）", className: "btn" });
+  const row5 = el("div", { className: "row", style: "margin-top:10px;gap:10px" });
+  row5.append(lbBtn, repBtn);
+  const lbOut = el("div", { className: "col", style: "margin-top:10px" });
+  const repOut = el("div", { className: "col", style: "margin-top:16px" });
+  host.append(row5, lbOut, repOut);
+
+  lbBtn.addEventListener("click", async () => {
+    if (!needSid()) return;
+    lbBtn.textContent = "…";
+    try {
+      const r = await api.leaderboard(curSid());
+      lbOut.textContent = "";
+      if (r.count === 0) {
+        lbOut.append(el("div", { className: "empty", text: "空池——显式玩家入季后可查（mvp-player ⛔ 列——D174）" }));
+      } else {
+        const wrap = el("div", { className: "tbl-wrap" });
+        const t = el("table");
+        const thead = el("thead");
+        const th = el("tr");
+        for (const x of ["rank", "player_id", "显示名", "nav", "debt", "equity"]) th.append(el("th", { text: x }));
+        thead.append(th);
+        const tb = el("tbody");
+        for (const e of r.entries) {
+          const tr = el("tr");
+          tr.append(el("td", { className: "mono", text: String(e.rank) }),
+            el("td", { className: "mono", text: e.player_id }),
+            el("td", { text: e.display_name }),
+            el("td", { className: "mono", text: e.nav }),
+            el("td", { className: "mono", text: e.debt }),
+            el("td", { className: "mono", text: e.equity }));
+          tb.append(tr);
+        }
+        t.append(thead, tb);
+        wrap.append(t);
+        lbOut.append(wrap);
+        lbOut.append(el("div", { className: "hint", style: "margin-top:8px", text: r.pricing }));
+      }
+    } catch (e) {
+      lbOut.textContent = "";
+      lbOut.append(el("div", { className: "empty", text: `排行榜不可得：${String(e)}` }));
+    }
+    lbBtn.textContent = "刷新排行榜（GET /leaderboard）";
+  });
+
+  repBtn.addEventListener("click", async () => {
+    if (!needSid()) return;
+    repBtn.textContent = "…";
+    try {
+      const r = await api.report(curSid());
+      repOut.textContent = "";
+      const head = el("div", { className: "cards" });
+      head.append(card("状态", statusBadge(r.status), `${r.season_id} · 定版 ${r.count} 人`, true));
+      if (r.settled_at) head.append(card("settled_at", r.settled_at));
+      repOut.append(head);
+      const tierCards = el("div", { className: "cards", style: "margin-top:10px" });
+      const tk = Object.keys(r.tiers);
+      if (tk.length === 0) {
+        tierCards.append(el("div", { className: "hint", text: "段位分布：—（B155 前定版行 NULL 如实缺键——D176 ⛔ 补评）" }));
+      } else {
+        for (const k of tk) tierCards.append(card(tierLabel(k), String(r.tiers[k]), "人数"));
+      }
+      repOut.append(tierCards);
+      const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
+      const t = el("table");
+      const thead = el("thead");
+      const th = el("tr");
+      for (const x of ["rank", "奖牌", "player_id", "显示名", "equity", "return", "段位"]) th.append(el("th", { text: x }));
+      thead.append(th);
+      const tb = el("tbody");
+      for (const e of r.entries) {
+        const tr = el("tr");
+        tr.append(el("td", { className: "mono", text: String(e.rank) }),
+          el("td", { text: e.medal !== undefined ? medalLabel(e.medal) : "—" }),
+          el("td", { className: "mono", text: e.player_id }),
+          el("td", { text: e.display_name }),
+          el("td", { className: "mono", text: e.equity }),
+          el("td", { className: "mono", text: e.return }),
+          el("td", { text: e.tier !== undefined ? tierLabel(e.tier) : "—" }));
+        tb.append(tr);
+      }
+      t.append(thead, tb);
+      wrap.append(t);
+      repOut.append(wrap);
+      repOut.append(el("div", { className: "hint", style: "margin-top:8px", text: "口径注记：return = equity/初始资金 100 万 − 1（Decimal 字符串原样，D20/D176 ⛔ 前端重算）；段位结算时定版（阈值后改 ⛔ 改历史段位）" }));
+    } catch (e) {
+      repOut.textContent = "";
+      const msg = e instanceof Error ? e.message : String(e);
+      repOut.append(el("div", { className: "empty", text: `成绩单不可得：${msg}${msg.includes("成绩单闸门") ? "——赛季未定版（单结算 ⛔ 定版——批量结算收口后可读，D176）" : ""}` }));
+    }
+    repBtn.textContent = "刷新成绩单（GET /report）";
+  });
+
+  // ---- 初次加载：状态卡 + 入季名单 + 历史赛季（轻量读面） ----
+  await refreshStatus();
+  await refreshSeasons();
 }
 
 // ============================================================

@@ -96,6 +96,9 @@ export interface SettleResult {
   official: Record<string, string>;
   divergence: Record<string, DivergeDetail>;
   diverged: boolean;
+  // D174（B153）：players 键 additive per-账户分组（批量 = MVP 缺省 + 显式玩家；
+  // 单结算 = 指定玩家单键）——P11 主控台消费（D177）；值为 _settle_account 管线结果
+  players?: Record<string, unknown>;
   loan: { interest_accrued: string; loan_principal: string } | null;
   margin_call: boolean | null;
   liquidation: {
@@ -175,4 +178,126 @@ export interface BacktestResultView {
   n_ts: number;
   n_symbols: number;
   window: string;
+}
+
+// ---- P11 游戏主控台（D177/B156——D171 四期；唯一出处 = server.py 现读响应构造段）----
+// game 面 11 端点投影形：Decimal 字段一律字符串线格式（D20）——前端原样展示 ⛔ 重算。
+
+// GET /season/{sid}/status（D172——无行 = RUNNING 视图）
+export interface SeasonStatusView {
+  season_id: string;
+  status: string;
+  opened_at: string | null;
+  settled_at: string | null;
+}
+
+// GET /season/{sid}/players（D173——入季名单：account_states ⋈ players 内连）
+export interface SeasonPlayersView {
+  season_id: string;
+  players: Array<{ player_id: string; display_name: string }>;
+}
+
+// GET /season/{sid}/leaderboard（D174——真玩家池 equity 排行；无 live_store 503）
+export interface LeaderboardEntryView {
+  rank: number;
+  player_id: string;
+  display_name: string;
+  nav: string;
+  debt: string;
+  equity: string;
+}
+export interface LeaderboardView {
+  season_id: string;
+  count: number;
+  entries: LeaderboardEntryView[];
+  pricing: string;
+}
+
+// GET /season/{sid}/report（D176——成绩单定版面；RUNNING/无行拒 400 成绩单闸门；
+// tier/medal 条件键（NULL/无牌省略 ⛔ 虚报）；return = equity/初始资金 − 1 Decimal str 原样）
+export interface ReportEntryView {
+  rank: number;
+  player_id: string;
+  display_name: string;
+  equity: string;
+  return: string;
+  tier?: string;
+  medal?: string;
+}
+export interface ReportView {
+  season_id: string;
+  status: string;
+  opened_at: string | null;
+  settled_at: string | null;
+  archived_at: string | null;
+  count: number;
+  tiers: Record<string, number>;
+  entries: ReportEntryView[];
+}
+
+// GET /seasons（D175——历史赛季列表；仅显式落行季）
+export interface SeasonRowView {
+  season_id: string;
+  status: string;
+  opened_at: string | null;
+  settled_at: string | null;
+  archived_at: string | null;
+  player_count: number;
+  results_count: number;
+}
+export interface SeasonsView {
+  count: number;
+  seasons: SeasonRowView[];
+}
+
+// GET /player/{pid}（D173/D175/D176——档案 + 跨季战绩；定版条目 rank/equity/tier/medal
+// 条件键（未定版 results_frozen=false 无名次 ⛔ 假名次））
+export interface PlayerSeasonView {
+  season_id: string;
+  account_id: string;
+  status: string;
+  rank?: number;
+  equity?: string;
+  tier?: string;
+  medal?: string;
+  results_frozen: boolean;
+}
+export interface PlayerProfileView {
+  player_id: string;
+  display_name: string;
+  created_at: string;
+  seasons: PlayerSeasonView[];
+}
+
+// POST /season/{sid}/open（D172——幂等 opened_at ⛔ 漂移）
+export interface OpenResultView {
+  season_id: string;
+  status: string;
+  opened_at: string | null;
+  idempotent: boolean;
+}
+
+// POST /season/{sid}/archive（D175——仅 SETTLED 可归档；ARCHIVED 幂等）
+export interface ArchiveResultView {
+  season_id: string;
+  status: string;
+  archived_at: string | null;
+  idempotent: boolean;
+}
+
+// POST /player/register（D173——幂等注册；同 id 异 display_name 400 冲突 ⛔ 静默改写）
+export interface RegisterResultView {
+  player_id: string;
+  display_name: string;
+  created_at: string;
+  idempotent: boolean;
+}
+
+// POST /season/{sid}/join（D173——三前置闸 + 幂等防初始资金双发）
+export interface JoinResultView {
+  season_id: string;
+  player_id: string;
+  account_id?: string;
+  cash?: string;
+  idempotent: boolean;
 }

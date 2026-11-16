@@ -6,6 +6,8 @@
 import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
+  SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
+  PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -102,6 +104,21 @@ export function setSecret(v: string): void {
   } catch { /* 存不上不阻塞演示——每次操作需在请求头现给 */ }
 }
 
+// ---------------- 当前玩家（D177 拍板②：sessionStorage 本会话态——secret 同款先例；刷新丢回 MVP 面） ----------------
+export function getPlayerId(): string {
+  try {
+    return sessionStorage.getItem("markettwin.player") ?? "";
+  } catch {
+    return "";   // 沙箱拒绝 sessionStorage ⇒ 空（未设玩家态——各操作按需现输）
+  }
+}
+export function setPlayerId(v: string): void {
+  try {
+    if (v) sessionStorage.setItem("markettwin.player", v);
+    else sessionStorage.removeItem("markettwin.player");
+  } catch { /* 存不上不阻塞演示——操作时需现输 */ }
+}
+
 // ---------------- 端点词汇表（唯一出处 = server.py 现读） ----------------
 export const api = {
   health(): Promise<{ ok: boolean; service: string; mvp: boolean }> {
@@ -138,8 +155,14 @@ export const api = {
     return postJSON(`/season/${SEASON}/loan/repay`, { amount });
   },
   // ⚠ server.py 该分支要求 body 含 client_claim(dict)；前端无「自报真值」语义 ⇒ 显式传空申报
-  settle(clientClaim: Record<string, unknown>): Promise<SettleResult> {
-    return postJSON(`/season/${SEASON}/settle`, { client_claim: clientClaim });
+  // D177（B156 四期刀一）：settle 混合形态（D174）——可选 playerId/sid：
+  //   缺省 playerId = 批量全员 + 赛季收口（RUNNING→SETTLED + 定版落表 D175/D176）；
+  //   带 playerId = 单结算指定玩家（⛔ 状态转移——RUNNING 维持——其余玩家续结算）；
+  //   缺省 sid = URL SEASON（P11 主控台传任意 sid——⛔ 钉死）。
+  settle(clientClaim: Record<string, unknown>, playerId?: string, sid: string = SEASON): Promise<SettleResult> {
+    const body: Record<string, unknown> = { client_claim: clientClaim };
+    if (playerId !== undefined) body.player_id = playerId;
+    return postJSON(`/season/${sid}/settle`, body);
   },
   // ⚠ server settle/rank 为写面（secret 校验）——rank 亦 POST 分支（现读 399/750）
   rank(): Promise<RankResult> {
@@ -157,5 +180,39 @@ export const api = {
   },
   freeze(body: Record<string, unknown>): Promise<{ idempotent?: boolean; experiment_N?: number; frozen_at?: string; season_id?: string }> {
     return postJSON(`/season/${SEASON}/freeze`, body);
+  },
+  // ---------------- P11 游戏主控台（D177/B156——D171 四期；game 面 11 端点，唯一出处 = server.py 现读） ----------------
+  // 读面 6：status/players/leaderboard/report/seasons/player（⛔ secret 公开语义）；
+  // 写面 5：open/settle(混合)/archive/register/join（secret 校验）。
+  // sid 由调用方传（P11 操作任意赛季——⛔ 钉死 SEASON）。
+  seasonStatus(sid: string): Promise<SeasonStatusView> {
+    return getJSON(`/season/${sid}/status`);
+  },
+  seasonPlayers(sid: string): Promise<SeasonPlayersView> {
+    return getJSON(`/season/${sid}/players`);
+  },
+  leaderboard(sid: string): Promise<LeaderboardView> {
+    return getJSON(`/season/${sid}/leaderboard`);
+  },
+  report(sid: string): Promise<ReportView> {
+    return getJSON(`/season/${sid}/report`);
+  },
+  seasons(): Promise<SeasonsView> {
+    return getJSON("/seasons");
+  },
+  player(pid: string): Promise<PlayerProfileView> {
+    return getJSON(`/player/${encodeURIComponent(pid)}`);
+  },
+  openSeason(sid: string): Promise<OpenResultView> {
+    return postJSON(`/season/${sid}/open`, {});
+  },
+  archiveSeason(sid: string): Promise<ArchiveResultView> {
+    return postJSON(`/season/${sid}/archive`, {});
+  },
+  register(playerId: string, displayName: string): Promise<RegisterResultView> {
+    return postJSON("/player/register", { player_id: playerId, display_name: displayName });
+  },
+  join(sid: string, playerId: string): Promise<JoinResultView> {
+    return postJSON(`/season/${sid}/join`, { player_id: playerId });
   },
 };
