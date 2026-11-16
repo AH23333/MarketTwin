@@ -49,7 +49,7 @@ def test_g091_levels_list_and_payload_hygiene(srv):
     s, r = _call(srv, "GET", "/teaching/levels")
     assert s == 200
     lv = r["levels"]
-    assert [x["level"] for x in lv] == list(range(1, 14))       # 1-13 顺序链
+    assert [x["level"] for x in lv] == list(range(1, 16))       # 1-15 顺序链（B179 +L14/L15）
     assert all(x["kind"] in ("action", "choice", "read") for x in lv)
     s, p = _call(srv, "GET", "/teaching/level/1")
     assert s == 200
@@ -100,9 +100,19 @@ def test_g091_choice_levels_verdict_match(srv):
     s, r = _call(srv, "POST", "/teaching/level/13/attempt", {"answer": "drag"})
     assert s == 200 and r["passed"] is True
     assert r["engine"]["evidence"]["verdict"] == "cost-drag"
+    # L14（B179）：正式成绩只认服务端重跑（对错双臂 + 引擎证据 I4 信号-only）
+    s, r = _call(srv, "POST", "/teaching/level/14/attempt", {"answer": "server"})
+    assert s == 200 and r["passed"] is True
+    assert r["engine"]["evidence"]["authority"] == "server"
+    s, r = _call(srv, "POST", "/teaching/level/14/attempt", {"answer": "client"})
+    assert s == 200 and r["passed"] is False
     s, r = _call(srv, "POST", "/teaching/level/9/attempt", {"answer": "read"})
     assert s == 200 and r["passed"] is True
     assert r["engine"]["check_passed"] is None                   # 阅读关诚实缺省
+    # L15（B179）：T2 边界指路阅读关——诚实缺省同 L9
+    s, r = _call(srv, "POST", "/teaching/level/15/attempt", {"answer": "read"})
+    assert s == 200 and r["passed"] is True
+    assert r["engine"]["check_passed"] is None
 
 
 def test_g091_attempt_boundaries(srv):

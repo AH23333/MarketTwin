@@ -1388,6 +1388,35 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         threshold=GENERATOR_DIVIDEND_THRESHOLD,
                         gate_readings=readings)
                     return self._json(200, manual)
+                if len(parts) == 4 and parts[0] == "season" and parts[2] == "ml" \
+                        and parts[3] == "dataset":
+                    # B179（T2 Pyodide 档）：ML 训练数据集端点（公开读面 ⛔ secret——
+                    # manual/snapshot 同款 D102 观测语义；数据面 = SYNTH 快照 ⛔ BLIND/LIVE
+                    # ——D168 同族）。行 = ts/symbol_id/close/volume + 金丝雀 f_aux_07
+                    # （docs/07 §6.2 中性名陷阱列——真实世界 t 时刻 ⛔ 可知；误用即
+                    # 未来信息实锤 ⇒ 成绩作废——实验提交面静态扫描 + 客户端置换自检双拦）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    try:
+                        snap = _load_synth_snapshot(Path(probes_root), sid)
+                    except LookupError as e:
+                        return self._json(404, {"error": str(e)})
+                    except ValueError as e:
+                        return self._json(404, {"error": str(e)})
+                    from api.ml_lab import build_ml_dataset
+                    try:
+                        ds = build_ml_dataset(snap["synth_bars"])
+                    except ValueError as e:
+                        return self._json(503, {"error": f"synth 快照 ⛔ {str(e)[:160]}"})
+                    return self._json(200, {
+                        "season_id": sid,
+                        "n_ts": ds["n_ts"], "n_symbols": ds["n_symbols"],
+                        "window": f"SYNTH:{ds['window'][0]}..{ds['window'][1]}",
+                        "columns": ["ts", "symbol_id", "close", "volume", ds["canary"]],
+                        "rows": ds["rows"],
+                        "note": "行含中性名陷阱列（误用即未来信息——成绩作废）；"
+                                "正式成绩只认服务端重跑（模型只输出信号）"})
                 if (len(parts) == 4 and parts[0] == "season" and parts[2] == "reveal"
                         and parts[3].isdigit()):
                     sid = parts[1]
@@ -2349,6 +2378,82 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "metrics": metrics_wire,
                     "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
                     "window": window})
+            if len(parts) == 4 and parts[0] == "season" and parts[2] == "ml" \
+                    and parts[3] == "experiment":
+                # B179（T2 Pyodide 档）：ML 实验提交端点（docs/07 §一 I4 + §六）。
+                # 玩家浏览器 Pyodide 训练（服务端 ⛔ 执行用户 Python）⇒ 提交
+                # {code, weights, eval_from?, eval_to?}——weights = 模型输出信号
+                # （目标仓位——I4 信号-only ⛔ 输出成交价）；闸序：secret(401) →
+                # sid(400) → body(400) → AST 泄漏扫描(400——成绩作废 ⛔ 记账) →
+                # SYNTH 快照(404) → 数据面预检(503——D71 归一) → weights 校验+权威重跑
+                # (400/200) → ExperimentLedger 记账 N 递增（G036）；
+                # metrics = experiment.metrics 物理单源（D164）⛔ 第二套口径；
+                # W·R 语义 = runner G019 同款（t 收盘仓位吃 t→t+1 段收益）。
+                if not self._check_secret():
+                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "code" not in body or "weights" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 code/weights"})
+                eval_from = body.get("eval_from")
+                eval_to = body.get("eval_to")
+                for k, v in (("eval_from", eval_from), ("eval_to", eval_to)):
+                    if v is not None and not isinstance(v, str):
+                        return self._json(400, {"error": f"{k} ⛔ 须为 ts 字符串或省略"})
+                from api.ml_lab import (build_ml_dataset, scan_code_leaks,
+                                        run_weights_experiment, weights_canon_hash)
+                leak = scan_code_leaks(body["code"])
+                if leak is not None:
+                    return self._json(400, {"error": f"code ⛔ {leak}"})
+                try:
+                    snap = _load_synth_snapshot(Path(probes_root), sid)
+                except LookupError as e:
+                    return self._json(404, {"error": str(e)})
+                except ValueError as e:
+                    return self._json(404, {"error": str(e)})
+                try:
+                    build_ml_dataset(snap["synth_bars"])   # 数据面前置预检（缺格/空窗 → 503）
+                except ValueError as e:
+                    return self._json(503, {"error": f"synth 快照 ⛔ {str(e)[:160]}"})
+                try:
+                    res = run_weights_experiment(body["weights"], snap["synth_bars"],
+                                                 eval_from=eval_from, eval_to=eval_to)
+                except ValueError as e:
+                    return self._json(400, {"error": f"weights ⛔ {str(e)[:160]}"})
+                import datetime as dt
+                from experiment.ledger import ExperimentLedger, SPLIT_PURGED_EMBARGO
+                code_hash = hashlib.sha256(
+                    str(body["code"]).encode("utf-8")).hexdigest()
+                m = res["metrics"]
+                metrics_wire = {"sharpe": str(m["sharpe"]),
+                                "cum_ret": str(m["cum_ret"]),
+                                "max_dd": str(m["max_dd"])}
+                window = f"SYNTH:{res['window'][0]}..{res['window'][1]}"
+                eval_window = f"SYNTH:{res['eval_window'][0]}..{res['eval_window'][1]}"
+                led = ExperimentLedger(_experiments_path)
+                try:
+                    experiment_N = led.record(
+                        account_id=MVP_ACCOUNT_ID, season_id=sid,
+                        strategy_hash=code_hash,          # 源码面（T2 两面：code/信号分记）
+                        params_hash=weights_canon_hash(   # 信号面（weights+eval 窗 canonical）
+                            body["weights"], eval_from, eval_to),
+                        train_window=window, valid_window=eval_window,
+                        split=SPLIT_PURGED_EMBARGO,       # 平台唯一合法切分（D28）
+                        metrics=metrics_wire,
+                        created_at=dt.datetime.now(dt.timezone.utc).isoformat())   # I4 服务端权威
+                finally:
+                    led.close()
+                return self._json(200, {
+                    "season_id": sid,
+                    "experiment_N": experiment_N,
+                    "metrics": metrics_wire,
+                    "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
+                    "window": window, "eval_window": eval_window})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "settle":
                 # B165（差距②重构）：前置闸自持（原 1089 三合一匹配段 fallthrough 拆除——
                 #      闸序同构：secret(401) → sid(400) → body(400)——功能零漂移）。

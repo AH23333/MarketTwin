@@ -12,7 +12,7 @@ import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
-  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
+  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache,
 } from "./panels.js";
 
@@ -69,6 +69,9 @@ function tabCoach(panelId: string): void {
   } else if (panelId === "p-settle") {
     coachMark("settle",
       "赛季结算与排行榜在这里——申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
+  } else if (panelId === "p-ml") {
+    coachMark("ml",
+      "在浏览器里写 Python 训模型：模型只交信号（目标仓位），正式成绩只认服务端重跑；数据集里埋了中性名陷阱列——误用即未来信息、成绩作废", 7000);
   }
 }
 
@@ -87,8 +90,8 @@ function chipWire(): void {
     badge.textContent = SRC === "api" ? `api · 127.0.0.1:${PORT}` : "file · 运行时拷贝";
     badge.classList.add(SRC === "api" ? "badge-src-api" : "badge-src-file");
     badge.title = SRC === "api"
-      ? "B040 API 端点直连（server.py 起服 + env MARKETTWIN_SERVER_SECRET 注入端口）"
-      : "D68 运行时拷贝（snapshot.json/audit.json）——交互端点禁用（⛔ 假交互）";
+      ? "API 端点直连（server.py 起服 + env MARKETTWIN_SERVER_SECRET 注入端口）"
+      : "运行时拷贝（snapshot.json/audit.json）——交互端点禁用（⛔ 假交互）";
   }
   const rf = document.getElementById("btn-refresh");
   rf?.addEventListener("click", async () => {
@@ -139,6 +142,7 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-settle", async (h) => { await renderSettle(h); }],
   ["p-manual", async (h) => { await renderManual(h); }],   // P9 生成器说明书（屏 9——B145/D166）
   ["p-backtest", async (h) => { await renderBacktest(h); }],   // P10 T1 策略工作台（屏 10——D169/D168/G077）
+  ["p-ml", async (h) => { await renderML(h); }],   // P13 ML 实验室（B179 T2 Pyodide 档——浏览器训练/服务端重跑）
   ["p-console", async (h) => { await renderGameConsole(h); }],   // P11 游戏主控台（D177/B156——D171 四期：game 面 11 端点）
   ["p-auth", async (h) => { await renderAuth(h); }],   // P12 账号（D186/B175 登录体系序一：注册/登录/档案——玩家操作免 secret 拍板②）
   ["p-help", (h) => { h.innerHTML = helpHTML(); }],

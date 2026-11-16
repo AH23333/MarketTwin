@@ -11,14 +11,11 @@ from experiment.dsl import interpret_dsl
 from experiment.metrics import metrics_from_returns
 
 
-def run_backtest(tree, bars) -> dict:
-    """DSL 树 + bars（dict 行：symbol_id/ts/close——SYNTH 快照面）→ 回测结果。
-
-    返回 {"metrics": {sharpe, cum_ret, max_dd: Decimal}, "returns": list[float],
-    "n_ts", "n_symbols", "window": (first_ts, last_ts)}。
-    returns[i] = tss[i]→tss[i+1] 段组合收益（len == n_ts − 1）。
-    树坏（validate_dsl）/bars 缺格/空窗/非正价 raise ValueError（调用方归一 400/503）。
-    确定性（纯函数 + dsl 平局字典序）。"""
+def px_matrix(bars) -> tuple:
+    """bars（dict 行：symbol_id/ts/close）→ (tss, syms, px)。
+    B179 抽出（G077 run_backtest 原内联段——语义零漂移）：T2 ml_lab 重跑同款
+    px/R 构造复用本函数 ⛔ 第二份矩阵构造（K016 复制漂移防线）。
+    少于 2 ts / 缺格 raise ValueError（调用方归一 400/503）。"""
     tss = sorted({str(b["ts"]) for b in bars})
     syms = sorted({str(b["symbol_id"]) for b in bars})
     if len(tss) < 2:
@@ -30,6 +27,18 @@ def run_backtest(tree, bars) -> dict:
         px[tp[str(b["ts"])], sp[str(b["symbol_id"])]] = float(b["close"])
     if np.isnan(px).any():
         raise ValueError("bars ⛔ 缺格（每 symbol×ts 必须齐——回测前提）")
+    return tss, syms, px
+
+
+def run_backtest(tree, bars) -> dict:
+    """DSL 树 + bars（dict 行：symbol_id/ts/close——SYNTH 快照面）→ 回测结果。
+
+    返回 {"metrics": {sharpe, cum_ret, max_dd: Decimal}, "returns": list[float],
+    "n_ts", "n_symbols", "window": (first_ts, last_ts)}。
+    returns[i] = tss[i]→tss[i+1] 段组合收益（len == n_ts − 1）。
+    树坏（validate_dsl）/bars 缺格/空窗/非正价 raise ValueError（调用方归一 400/503）。
+    确定性（纯函数 + dsl 平局字典序）。"""
+    tss, syms, px = px_matrix(bars)
     closes = {s: [float(px[i, j]) for i in range(len(tss))]
               for j, s in enumerate(syms)}
     weights = interpret_dsl(tree, closes, tss)     # list[dict[symbol, 1/k|0]]，len == n_ts

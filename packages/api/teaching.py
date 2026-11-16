@@ -137,10 +137,28 @@ _LEVELS: dict[int, dict] = {
         "_explanation": "交易成本侵蚀（D105）：成本占比 = 成本/换手，超 2% 警示线 ⇒ 过度交易实锤。小额高频下佣金最低 5 元的下限 + 卖出印花税单边——磨损比你直觉的大。",
         "_wrong": {"healthy": "300 元绝对值不大，但占换手 3%——超警示线就是过度交易。"},
     },
+    14: {
+        "kind": "choice", "title": "正式成绩谁说了算",
+        "task": "你的模型在浏览器里训练完，本地预览 Sharpe 2.8。排行榜上的正式成绩以哪个为准？",
+        "scenario": {"本地预览": "Sharpe 2.8（浏览器里算的）", "提交物": "源码 + 模型输出的目标仓位（信号）"},
+        "options": [_mk_choice("client", "浏览器里算的 2.8——客户端自报即成绩"), _mk_choice("server", "服务端权威重跑——客户端数值只是预览")],
+        "_correct": "server",
+        "_explanation": "信号-only（I4）：模型只输出信号（目标仓位），⛔ 输出成交价——撮合与费用由服务端权威重跑；客户端预览与服务端逐分一致是确定性红利，但正式成绩只认服务端（⛔ 客户端自报——篡改/口径漂移面结构性封死）。",
+        "_wrong": {"client": "客户端数值是预览不是成绩——正式成绩只认服务端权威重跑。"},
+    },
+    15: {
+        "kind": "read", "title": "ML 实验室边界（指路）",
+        "task": "阅读关（⛔ 无机检）：「ML 实验室」在浏览器里跑 Python——实测可用：numpy/pandas/scikit-learn/statsmodels；⛔ torch 等深度学习框架（不进浏览器档）；数据集里埋有中性名陷阱列（误用即未来信息，成绩作废）；正式成绩只认服务端重跑。看懂了点「明白了」。",
+        "scenario": {"能跑": "numpy/pandas/scikit-learn/statsmodels（浏览器实测）", "⛔ 不能跑": "torch 等深度学习框架（服务端沙箱 = 可选自托管，非默认路径）", "防过拟合防线": "泄漏静态扫描 + 陷阱列 + 试验记账 N"},
+        "options": [_mk_choice("read", "明白了")],
+        "_correct": "read",
+        "_explanation": "T2 档边界如实（⛔ 假装支持）：重型框架不进浏览器档；「T1 工作台」是不写代码的积木档、「ML 实验室」是写 Python 的浏览器档——按需选。",
+        "_wrong": {},
+    },
 }
 
-# 关卡顺序（1→13 顺序解锁——关 9 阅读关在链内）
-LEVEL_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+# 关卡顺序（1→15 顺序解锁——关 9/15 阅读关在链内）
+LEVEL_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
 
 def list_levels() -> list[dict]:
@@ -174,6 +192,7 @@ _ENGINE_EVIDENCE = {
     11: dict(news_used=[{"title": "重大重组公告", "published": "2026-01-06T09:30:00"}], as_of="2026-01-05T23:59:59"),
     12: dict(nav="2500", loan_debt="10000", threshold="0.30"),
     13: dict(turnover="10000", costs="300", threshold="0.02"),
+    14: dict(submitted_artifact="weights", authority="server"),
 }
 
 _OUTCOME_TEXT = {
@@ -199,9 +218,12 @@ def attempt(level_no: int, answer: str) -> "dict | None":
         r = run_level_check(level_no, **_ENGINE_EVIDENCE[level_no])
         engine = {"level": r.level, "check_passed": r.passed,
                   "evidence": {k: str(v) for k, v in r.evidence.items()}}
+    elif lv["kind"] == "read":
+        engine = {"level": level_no, "check_passed": None,
+                  "evidence": {"note": "阅读关——无机检（G049：诊断展示/边界指路 ⛔ 机检范围）"}}
     else:
         engine = {"level": level_no, "check_passed": None,
-                  "evidence": {"note": "阅读关——无机检（G049：关 9 = 诊断展示 ⛔ 机检范围）"}}
+                  "evidence": {"note": "本关无机检——判定 = 预期对拍"}}
     outcome = _OUTCOME_TEXT.get(level_no, {}).get(answer, "")
     if not outcome:
         outcome = "答对——你的预期与引擎判决一致" if passed else "引擎判决与你的预期不一致"

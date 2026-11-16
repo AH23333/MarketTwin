@@ -205,6 +205,47 @@ export interface BacktestResultView {
   window: string;
 }
 
+// ---- B179 T2 Pyodide 档（ML 实验室）：数据集 + 实验提交两投影形 ----
+// GET /season/{sid}/ml/dataset——公开读面（⛔ secret）；rows 含中性名陷阱列
+// f_aux_07（末 ts 无 t+1 ⇒ null 诚实缺省）；⛔ 误用（未来信息 ⇒ 成绩作废）。
+export interface MlDatasetRow {
+  ts: string;
+  symbol_id: string;
+  close: number;
+  volume: number;
+  f_aux_07: number | null;
+}
+
+export interface MlDatasetView {
+  season_id: string;
+  n_ts: number;
+  n_symbols: number;
+  window: string;
+  columns: string[];
+  rows: MlDatasetRow[];
+  note: string;
+}
+
+// 客户端模型输出的信号行（I4 信号-only——目标仓位 ⛔ 成交价）
+export interface MlWeight {
+  ts: string;
+  sym: string;
+  w: number;
+}
+
+// POST /season/{sid}/ml/experiment——{code, weights, eval_from?, eval_to?}；
+// 服务端权威重跑（W·R 同款语义）+ ExperimentLedger 记账 N 递增；
+// eval_window = 验证窗（metrics 只取窗内段收益——purged 切分验证面）。
+export interface MlExperimentResultView {
+  season_id: string;
+  experiment_N: number;
+  metrics: BacktestMetricsView;
+  n_ts: number;
+  n_symbols: number;
+  window: string;
+  eval_window: string;
+}
+
 // ---- P11 游戏主控台（D177/B156——D171 四期；唯一出处 = server.py 现读响应构造段）----
 // game 面 11 端点投影形：Decimal 字段一律字符串线格式（D20）——前端原样展示 ⛔ 重算。
 

@@ -173,6 +173,17 @@ def check_13_trade_cost_drag(*, turnover, costs, threshold="0.02") -> CheckResul
                                     "verdict": "healthy" if passed else "cost-drag"})
 
 
+# ---------- 关 14：正式成绩谁说了算（I4 信号-only——B179 T2 档教学面） ----------
+
+def check_14_signals_only(*, submitted_artifact, authority) -> CheckResult:
+    """I4：模型提交物 = 信号（目标仓位——submitted_artifact == "weights"）⇔
+    成交价 ⛔ 模型输出；正式成绩权威 = 服务端重跑（authority == "server"——
+    ⛔ 客户端自报成绩——撮合与费用由服务端内核说了算）。"""
+    passed = submitted_artifact == "weights" and authority == "server"
+    return CheckResult(14, passed, {"submitted_artifact": submitted_artifact,
+                                    "authority": authority})
+
+
 # ---------- 注册表与统一入口 ----------
 
 LEVELS = {
@@ -188,6 +199,7 @@ LEVELS = {
     11: check_11_sentiment_lookahead,
     12: check_12_loan_risk,
     13: check_13_trade_cost_drag,
+    14: check_14_signals_only,
 }
 
 

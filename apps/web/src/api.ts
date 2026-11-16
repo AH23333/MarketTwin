@@ -10,6 +10,7 @@ import type {
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt,
+  MlDatasetView, MlWeight, MlExperimentResultView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -231,6 +232,20 @@ export const api = {
   // 401 secret / 400 validate_dsl / 404 SYNTH 快照缺 / 503 数据面（D71 归一）
   backtest(dsl: unknown): Promise<BacktestResultView> {
     return postJSON(`/season/${SEASON}/backtest`, { dsl });
+  },
+  // ---- B179 T2 Pyodide 档（ML 实验室）：dataset 公开读面 + experiment 写面 ----
+  // dataset 行含中性名陷阱列 f_aux_07（误用即未来信息——成绩作废）；
+  // experiment = 服务端权威重跑（模型只交信号——I4）+ AST 泄漏扫描 + 记账 N 递增。
+  mlDataset(): Promise<MlDatasetView> {
+    return getJSON(`/season/${SEASON}/ml/dataset`);
+  },
+  mlExperiment(code: string, weights: MlWeight[], evalFrom?: string, evalTo?: string): Promise<MlExperimentResultView> {
+    const body: Record<string, unknown> = { code, weights };
+    if (evalFrom !== undefined && evalTo !== undefined) {
+      body.eval_from = evalFrom;
+      body.eval_to = evalTo;
+    }
+    return postJSON(`/season/${SEASON}/ml/experiment`, body);
   },
   freeze(body: Record<string, unknown>): Promise<{ idempotent?: boolean; experiment_N?: number; frozen_at?: string; season_id?: string }> {
     return postJSON(`/season/${SEASON}/freeze`, body);
