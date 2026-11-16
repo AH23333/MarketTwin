@@ -3,13 +3,13 @@
 // ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken } from "./api.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView } from "./types.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -1741,4 +1741,178 @@ export function helpHTML(): string {
   <h3 style="font-size:15px">设计出处</h3>
   <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p>
   `;
+}
+
+// ---------------- P12 账号（D186/B175 登录体系序一——question 三拍板①②③兑现） ----------------
+// 形态：一账号多档案（拍板①）+ 登录后玩家操作免 secret（拍板②——token 走
+// X-Auth-Token，服务端 _auth_write 归属判定）+ 旧本地档案保留不迁移（拍板③
+// ⛔ 认领）；管理面（开赛/结算/归档/bots）仍需 secret（secret 体系并行 ⛔ 替代）。
+// token/当前玩家 = sessionStorage 本会话态（secret/玩家先例——刷新丢回登录面）。
+const USERNAME_RE_FRONTEND = /^[A-Za-z0-9_-]{3,32}$/;   // 服务端 USERNAME_RE 同源现读
+
+export async function renderAuth(host: HTMLElement): Promise<void> {
+  host.textContent = "";   // renderActive 先塞骨架屏——渲染函数自清场（B174 频闪教训）
+  host.append(panelShell("账号",
+    "注册/登录（D186 登录体系序一）：一账号多档案 + 登录后玩家操作免 secret（交易/推进/入季/借贷走 token）+ 旧本地档案保留不迁移；管理面（开赛/结算/归档/机器人）仍需 secret"));
+  if (SRC !== "api") {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 账号面" }),
+      el("p", { className: "hint", text: "auth 端点为 api 模式面——以 ?src=api&port=NNNN 打开（D100 ⛔ 假交互）。" }));
+    host.append(c);
+    return;
+  }
+  const box = el("div", { style: "margin-top:12px" });
+  host.append(box);
+  if (getAuthToken()) {
+    await renderLoggedIn(box);
+  } else {
+    renderAuthForms(box);
+  }
+}
+
+function renderAuthForms(box: HTMLElement): void {
+  box.textContent = "";
+  // ---- 注册卡（注册并登录一步走——注册幂等/冲突服务端裁决） ----
+  const regCard = el("div", { className: "card", attrs: { style: "margin-top:4px" } });
+  regCard.append(el("div", { className: "card-k", text: "注册账号（POST /auth/register）" }),
+    el("p", { className: "hint", text: "用户名 3-32 位字母数字_-；密码 6-128 位（PBKDF2 落库 ⛔ 明文）。注册成功自动登录。" }));
+  const regU = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", style: "max-width:220px" } }) as HTMLInputElement;
+  const regP = el("input", { attrs: { placeholder: "密码（6-128 位）", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
+  const regBtn = el("button", { text: "注册并登录", className: "btn btn-accent" });
+  const regRow = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
+  regRow.append(regU, regP, regBtn);
+  regCard.append(regRow);
+  // ---- 登录卡 ----
+  const loginCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+  loginCard.append(el("div", { className: "card-k", text: "登录（POST /auth/login）" }),
+    el("p", { className: "hint", text: "token = 本会话态（sessionStorage——刷新丢回登录面；7 天服务端 TTL）。登录后本会话玩家操作免 secret。" }));
+  const loginU = el("input", { attrs: { placeholder: "用户名", style: "max-width:220px" } }) as HTMLInputElement;
+  const loginP = el("input", { attrs: { placeholder: "密码", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
+  const loginBtn = el("button", { text: "登录", className: "btn btn-accent" });
+  const loginRow = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
+  loginRow.append(loginU, loginP, loginBtn);
+  loginCard.append(loginRow);
+  box.append(regCard, loginCard);
+
+  async function doLogin(username: string, password: string): Promise<void> {
+    loginBtn.textContent = "…";
+    regBtn.textContent = "…";
+    try {
+      const r = await api.authLogin(username, password);
+      setAuthToken(r.token);
+      toast(`登录成功：${r.username}（有效期至 ${r.expires_at.slice(0, 10)}）`, "ok");
+      await renderLoggedIn(box);
+    } catch (e) { toast(`登录被拒：${String(e)}`, "err", 4200); }
+    loginBtn.textContent = "登录";
+    regBtn.textContent = "注册并登录";
+  }
+
+  regBtn.addEventListener("click", async () => {
+    const u = regU.value.trim(), p = regP.value;
+    if (!USERNAME_RE_FRONTEND.test(u)) { toast("用户名 ⛔ 格式（3-32 位字母数字_-）", "err"); return; }
+    if (p.length < 6 || p.length > 128) { toast("密码 ⛔ 长度（6-128）", "err"); return; }
+    regBtn.textContent = "…";
+    try {
+      const r = await api.authRegister(u, p);
+      toast(`注册完成：${u}（${r.idempotent ? "幂等——已注册" : "新注册"}）`, "ok");
+      await doLogin(u, p);
+      return;   // doLogin 已复位按钮文案
+    } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
+    regBtn.textContent = "注册并登录";
+  });
+  loginBtn.addEventListener("click", async () => {
+    const u = loginU.value.trim(), p = loginP.value;
+    if (!u || !p) { toast("用户名/密码 ⛔ 空", "err"); return; }
+    await doLogin(u, p);
+  });
+}
+
+async function renderLoggedIn(box: HTMLElement): Promise<void> {
+  box.textContent = "";
+  let me: AuthMeView;
+  try {
+    me = await api.authMe();
+  } catch (e) {
+    setAuthToken("");   // 会话过期/无效——清态回登录面（服务端 401 权威裁决）
+    toast(`登录态已失效：${String(e)}——请重新登录`, "err", 4200);
+    renderAuthForms(box);
+    return;
+  }
+  // ---- 身份卡 ----
+  const who = el("div", { className: "cards" });
+  who.append(card("已登录", me.username, `注册于 ${me.created_at?.slice(0, 10) ?? "—"}`, true),
+    card("档案数", String(me.profiles.length), "一账号多档案（拍板①）"),
+    card("当前玩家", getPlayerId() || "未设置（缺省 MVP 面）", "本会话态——「以此身份游戏」切换"));
+  box.append(who);
+  // ---- 档案列表 ----
+  const profCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+  profCard.append(el("div", { className: "card-k", text: "我的玩家档案（/auth/me）" }));
+  if (!me.profiles.length) {
+    profCard.append(el("p", { className: "hint", text: "暂无档案——用下方表单创建（token 归属注册，免 secret）。" }));
+  }
+  for (const p of me.profiles) {
+    const row = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap;align-items:center" });
+    const useBtn = el("button", { text: "以此身份游戏", className: "btn" });
+    const pid = p.player_id;
+    useBtn.addEventListener("click", () => {
+      setPlayerId(pid);
+      toast(`当前玩家：${pid}（${p.display_name}）——交易/推进/借贷本会话免 secret`, "ok");
+      void renderLoggedIn(box);   // 当前玩家卡回刷
+    });
+    row.append(el("span", { className: "badge", text: pid }),
+      el("span", { className: "hint", text: p.display_name }),
+      el("span", { className: "hint", text: p.created_at.slice(0, 10) }),
+      useBtn);
+    profCard.append(row);
+  }
+  // ---- 新建档案（token 归属注册——拍板②免 secret） ----
+  const newPid = el("input", { attrs: { placeholder: "player_id（1-32 位字母数字_-）", style: "max-width:220px" } }) as HTMLInputElement;
+  const newName = el("input", { attrs: { placeholder: "显示名（≤32 字）", style: "max-width:150px" } }) as HTMLInputElement;
+  const newBtn = el("button", { text: "注册档案（token 归属）", className: "btn btn-accent" });
+  const newRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
+  newRow.append(newPid, newName, newBtn);
+  profCard.append(el("p", { className: "hint", style: "margin-top:12px", text: "新建档案：注册后归本账号（owner 落库）；之后入季/交易/推进/借贷均可凭登录态操作（免 secret）。" }), newRow);
+  box.append(profCard);
+  // ---- 入季快捷（当前玩家） ----
+  const joinRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
+  const joinBtn = el("button", { text: `当前玩家入季（${SEASON}）`, className: "btn" });
+  joinRow.append(joinBtn);
+  box.append(joinRow);
+  // ---- 登出 ----
+  const outRow = el("div", { className: "row", style: "margin-top:16px" });
+  const logoutBtn = el("button", { text: "登出（POST /auth/logout）", className: "btn" });
+  outRow.append(logoutBtn);
+  box.append(outRow);
+
+  newBtn.addEventListener("click", async () => {
+    const pid = newPid.value.trim(), name = newName.value.trim();
+    if (!PLAYER_RE_FRONTEND.test(pid)) { toast("player_id ⛔ 格式（1-32 位字母数字_-）", "err"); return; }
+    if (!name || name.length > 32) { toast("display_name ⛔ 空/超 32 字", "err"); return; }
+    newBtn.textContent = "…";
+    try {
+      const r = await api.register(pid, name);   // postJSON 自动带 X-Auth-Token（服务端归属绑定）
+      setPlayerId(pid);
+      toast(`档案注册完成：${r.display_name}——已设为当前玩家${r.idempotent ? "（幂等）" : ""}`, "ok");
+      await renderLoggedIn(box);
+    } catch (e) { toast(`档案注册被拒：${String(e)}`, "err", 4200); newBtn.textContent = "注册档案（token 归属）"; }
+  });
+  joinBtn.addEventListener("click", async () => {
+    const pid = getPlayerId();
+    if (!pid) { toast("未设当前玩家——先点档案旁「以此身份游戏」", "err", 4200); return; }
+    joinBtn.textContent = "…";
+    try {
+      const r = await api.join(SEASON, pid);   // token 免 secret（拍板②）
+      toast(`入季完成：${pid}（${r.idempotent ? "幂等——已入季" : `初始资金 ${r.cash ?? "1000000"}`}）`, "ok");
+    } catch (e) { toast(`入季被拒：${String(e)}`, "err", 4200); }
+    joinBtn.textContent = `当前玩家入季（${SEASON}）`;
+  });
+  logoutBtn.addEventListener("click", async () => {
+    logoutBtn.textContent = "…";
+    try {
+      await api.authLogout();
+    } catch { /* 网络失败也照常清本地态——服务端 TTL 兜底 */ }
+    setAuthToken("");
+    toast("已登出（token 已撤销/清除）", "ok");
+    renderAuthForms(box);
+  });
 }

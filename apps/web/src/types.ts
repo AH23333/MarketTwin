@@ -319,3 +319,32 @@ export interface DataHealthView {
   generated_at: string;          // I4 服务端权威
   sources: SourceHealthRow[];
 }
+
+// ---------------- D186（B175 登录体系序一）：账号鉴权面 ----------------
+// POST /auth/register（开放注册——⛔ secret；幂等 = 同用户名同密码 200/异密码 400）
+export interface AuthRegisterResultView {
+  username: string;
+  created_at: string | null;
+  idempotent?: boolean;
+}
+
+// POST /auth/login（token 32 字节 urlsafe——本会话态 sessionStorage；⛔ 进 URL/日志）
+export interface AuthLoginResultView {
+  token: string;
+  username: string;
+  expires_at: string;            // I4 服务端权威（7 天 TTL）
+}
+
+export interface AuthProfileView {
+  player_id: string;
+  display_name: string;
+  created_at: string;
+}
+
+// GET /auth/me（X-Auth-Token 闸——登录身份 + 账号档案面现读）
+export interface AuthMeView {
+  username: string;
+  created_at: string | null;
+  profiles: AuthProfileView[];   // 一账号多档案（拍板①）
+}
+

@@ -8,7 +8,7 @@ import type {
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
-  DataHealthView,
+  DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -84,9 +84,18 @@ export function postJSON<T>(path: string, body: unknown): Promise<T> {
   if (SRC !== "api") {
     return Promise.reject(new ApiError(0, "file 模式 ⛔ 假交互——以 ?src=api&port=NNNN 打开后操作"));
   }
+  // D186（B175 登录体系序一）：登录态 token 并行注入（X-Auth-Token——服务端
+  // _auth_write 双鉴权：secret 或 token 拥有该玩家——玩家操作免 secret 拍板②；
+  // ⛔ 依赖 token 替代 secret：管理面（开赛/结算/归档/bots）仍校验 secret）。
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Server-Secret": getSecret(),
+  };
+  const tok = getAuthToken();
+  if (tok) headers["X-Auth-Token"] = tok;
   return request<T>(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Server-Secret": getSecret() },
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -119,6 +128,21 @@ export function setPlayerId(v: string): void {
     if (v) sessionStorage.setItem("markettwin.player", v);
     else sessionStorage.removeItem("markettwin.player");
   } catch { /* 存不上不阻塞演示——操作时需现输 */ }
+}
+
+// ---------------- 账号登录态（D186/B175 拍板②：sessionStorage 本会话态——secret 同款先例） ----------------
+export function getAuthToken(): string {
+  try {
+    return sessionStorage.getItem("markettwin.token") ?? "";
+  } catch {
+    return "";   // 沙箱拒绝 sessionStorage ⇒ 空（未登录态——auth 端点自然 401 显式暴露）
+  }
+}
+export function setAuthToken(v: string): void {
+  try {
+    if (v) sessionStorage.setItem("markettwin.token", v);
+    else sessionStorage.removeItem("markettwin.token");
+  } catch { /* 存不上不阻塞演示——登录态每次会话现登 */ }
 }
 
 // ---------------- 端点词汇表（唯一出处 = server.py 现读） ----------------
@@ -233,5 +257,24 @@ export const api = {
   },
   join(sid: string, playerId: string): Promise<JoinResultView> {
     return postJSON(`/season/${sid}/join`, { player_id: playerId });
+  },
+  // ---------------- D186（B175 登录体系序一）：账号鉴权四端点（唯一出处 = server.py 现读） ----------------
+  authRegister(username: string, password: string): Promise<AuthRegisterResultView> {
+    return postJSON("/auth/register", { username, password });
+  },
+  authLogin(username: string, password: string): Promise<AuthLoginResultView> {
+    return postJSON("/auth/login", { username, password });
+  },
+  authLogout(): Promise<{ ok: boolean }> {
+    return postJSON("/auth/logout", {});
+  },
+  authMe(): Promise<AuthMeView> {
+    // GET /auth/me——X-Auth-Token 闸（GET 默认无头——显式注入；401 = 未登录/过期）
+    if (SRC !== "api") {
+      return Promise.reject(new ApiError(0, "file 模式 ⛔ 账号面——以 ?src=api&port=NNNN 打开后使用"));
+    }
+    return request<AuthMeView>("/auth/me", {
+      headers: { "X-Auth-Token": getAuthToken() },
+    });
   },
 };

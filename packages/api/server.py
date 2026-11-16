@@ -8,9 +8,12 @@
 # I4：冻结走服务端权威（frozen_at 服务端注入当前时刻——模块 ⛔ 取时钟纪律不适用于 API 网关层）。
 # B144 二期：GET /season/{sid}/manual（生成器说明书——基准/oracle 现算 + audit 现读注入 D163
 #   + threshold 服务面常量正式接线 D165）。
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import sqlite3
 import sys
 from decimal import Decimal
@@ -79,6 +82,16 @@ CREATE TABLE IF NOT EXISTS achievements (
   player_id TEXT NOT NULL, achievement_id TEXT NOT NULL,
   season_id TEXT NOT NULL, achieved_at TEXT NOT NULL,
   PRIMARY KEY (player_id, achievement_id, season_id)
+);
+CREATE TABLE IF NOT EXISTS accounts (
+  username TEXT NOT NULL PRIMARY KEY,
+  password_hash TEXT NOT NULL, salt TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token TEXT NOT NULL PRIMARY KEY,
+  username TEXT NOT NULL, created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
 );
 """
 
@@ -536,6 +549,13 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
         # 定版行 NULL 如实（⛔ 补评——阈值定版语义：结算时定段落）。
         con.execute("ALTER TABLE season_results ADD COLUMN tier TEXT")
         con.execute("ALTER TABLE season_results ADD COLUMN medal TEXT")
+    _pcols = [r[1] for r in con.execute(
+        "PRAGMA table_info(players)").fetchall()]
+    if _pcols and "owner_username" not in _pcols:
+        # D186（B175 登录体系序一）：players 加 owner_username（账号归属列——
+        # NULL = 本地档案（拍板③ 保留不迁移 ⛔ 认领）；token 写面归属判定
+        # 单点；PRAGMA + ALTER 同款 additive 迁移——既有行 NULL 如实）。
+        con.execute("ALTER TABLE players ADD COLUMN owner_username TEXT")
 
 
 def _joined(con: sqlite3.Connection, sid: str, pid: str) -> bool:
@@ -742,6 +762,23 @@ def server_secret() -> str:
     return s
 
 
+# ---------------- D186（B175 登录体系序一）：账号鉴权原语 ----------------
+USERNAME_RE = re.compile(r"[A-Za-z0-9_-]{3,32}")   # 与 PLAYER_RE 同族（用户名 ⛔ 中文——URL/头安全）
+AUTH_TOKEN_TTL_DAYS = 7                            # 会话有效期（I4 服务端权威——expires_at 落库）
+_PBKDF2_ITER = 120_000                             # OWASP 2023 ≥ 600k？本地单机档折中 12 万 + per-user salt
+
+
+def _hash_password(password: str, salt_hex: str) -> str:
+    """PBKDF2-HMAC-SHA256（stdlib hashlib——零依赖纪律；⛔ 明文/可逆哈希）。"""
+    return hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex),
+        _PBKDF2_ITER).hex()
+
+
+def _new_salt_hex() -> str:
+    return secrets.token_hex(16)
+
+
 def _load_snapshot(probes_root: Path, season_id: str) -> dict:
     """probes 扫描 season_id 匹配的快照（MVP 注册口径——生产 = 对象存储/库）；
     ⛔ 服务脏快照（audit.leak_clean 必须为 True——I6 服务面防线）。"""
@@ -906,16 +943,57 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             self.wfile.write(body)
 
         def do_OPTIONS(self):
-            # D73 CORS 预检：跨源 POST 的 X-Server-Secret/Content-Type 头需预检放行
+            # D73 CORS 预检：跨源 POST 的 X-Server-Secret/X-Auth-Token/Content-Type 头需预检放行
+            # （D186/B175：+X-Auth-Token——登录态 token 头跨源写面需要）
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Server-Secret")
+            self.send_header("Access-Control-Allow-Headers",
+                             "Content-Type, X-Server-Secret, X-Auth-Token")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
         def _check_secret(self) -> bool:
             return self.headers.get("X-Server-Secret", "") == secret
+
+        def _session_user(self, con: sqlite3.Connection) -> "str | None":
+            """D186（B175 登录体系序一）：X-Auth-Token → 会话用户名（过期/无效/缺头
+            ⇒ None——⛔ 区分错误码：调用方按语境归一 401/403）。过期行顺手 DELETE
+            （惰性清扫——请求驱动 I4 同族）。"""
+            tok = self.headers.get("X-Auth-Token", "")
+            if not tok:
+                return None
+            import datetime as _dt
+            row = con.execute("SELECT username, expires_at FROM auth_sessions"
+                              " WHERE token=?", (tok,)).fetchone()
+            if row is None:
+                return None
+            try:
+                exp = _dt.datetime.fromisoformat(row[1])
+            except ValueError:
+                return None
+            now = _dt.datetime.now(_dt.timezone.utc)
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=_dt.timezone.utc)
+            if exp < now:
+                con.execute("DELETE FROM auth_sessions WHERE token=?", (tok,))
+                con.commit()
+                return None
+            return str(row[0])
+
+        def _auth_write(self, con: sqlite3.Connection, pid: str) -> bool:
+            """D186 玩家写面鉴权（拍板②「玩家操作免 secret」）：① X-Server-Secret
+            （管理员/本地全权——既有证人零破坏向后兼容）或 ② X-Auth-Token 会话
+            拥有该玩家（players.owner_username == 会话用户——token 自建档案）。
+            MVP 缺省玩家/旧本地档案（owner NULL）仅 ① 路可达（拍板③ ⛔ 认领）。"""
+            if self._check_secret():
+                return True
+            user = self._session_user(con)
+            if user is None:
+                return False
+            prow = con.execute("SELECT owner_username FROM players"
+                               " WHERE player_id=?", (pid,)).fetchone()
+            return prow is not None and prow[0] == user
 
         def do_GET(self):
             parts = [p for p in self.path.split("/") if p]
@@ -937,6 +1015,28 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if parts == ["health"]:
                     return self._json(200, {"ok": True, "service": "markettwin-api",
                                             "mvp": True})
+                if parts == ["auth", "me"]:
+                    # D186（B175 登录体系序一）：登录身份现读（X-Auth-Token 闸——
+                    # ⛔ secret 替代：并行双鉴权面；档案面 = owner 归属行现读）。
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    user = self._session_user(con)
+                    if user is None:
+                        con.close()
+                        return self._json(401, {"error": "⛔ 未登录/会话过期"
+                                                 "（X-Auth-Token——先 POST /auth/login）"})
+                    arow = con.execute("SELECT created_at FROM accounts"
+                                       " WHERE username=?", (user,)).fetchone()
+                    profs = con.execute(
+                        "SELECT player_id, display_name, created_at FROM players"
+                        " WHERE owner_username=? ORDER BY created_at",
+                        (user,)).fetchall()
+                    con.close()
+                    return self._json(200, {
+                        "username": user,
+                        "created_at": arow[0] if arow else None,
+                        "profiles": [{"player_id": r[0], "display_name": r[1],
+                                      "created_at": r[2]} for r in profs]})
                 if parts == ["data", "health"]:
                     # B166（差距③序二刀一）：数据健康读端点——docs/02 §七 屏 3
                     # 「数据健康页」（M1 优先级——「第 3 屏 M1 就要有」）。
@@ -1293,6 +1393,95 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 n = 0
             raw_body = self.rfile.read(n) if n else b""   # 先消费 body（⛔ 未读即响应 ⇒ 连接重置）
             parts = [p for p in self.path.split("/") if p]
+            if parts == ["auth", "register"]:
+                # D186（B175 登录体系序一）：账号注册（⛔ secret——开放注册面；
+                # 用户名 3-32 位字母数字_- 同 PLAYER_RE 族；密码 6-128 位；
+                # PBKDF2-HMAC-SHA256 per-user salt 落库 ⛔ 明文；幂等口径 =
+                # 同用户名同密码再注册 ⇒ 200 idempotent（异密码 ⇒ 400 ⛔ 覆写））。
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                for k in ("username", "password"):
+                    if k not in body:
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                username = str(body["username"])
+                if not USERNAME_RE.fullmatch(username):
+                    return self._json(400, {"error": "username ⛔ 格式"
+                                             "（3-32 位字母数字_-）"})
+                password = str(body["password"])
+                if not 6 <= len(password) <= 128:
+                    return self._json(400, {"error": "password ⛔ 长度（6-128）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute("SELECT password_hash, salt, created_at"
+                                  " FROM accounts WHERE username=?",
+                                  (username,)).fetchone()
+                if row is not None:
+                    if _hash_password(password, row[1]) != row[0]:
+                        con.close()
+                        return self._json(400, {"error": "username ⛔ 已注册"
+                                                 "（密码不符——⛔ 覆写）"})
+                    con.close()
+                    return self._json(200, {"username": username,
+                                            "created_at": row[2],
+                                            "idempotent": True})
+                import datetime as _dt
+                salt = _new_salt_hex()
+                created_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                con.execute("INSERT INTO accounts (username, password_hash,"
+                            " salt, created_at) VALUES (?,?,?,?)",
+                            (username, _hash_password(password, salt),
+                             salt, created_at))
+                con.commit()
+                con.close()
+                return self._json(200, {"username": username,
+                                        "created_at": created_at,
+                                        "idempotent": False})
+            if parts == ["auth", "login"]:
+                # D186：账号登录（⛔ secret）——PBKDF2 恒时比较（ hashlib.
+                # compare_digest ⛔ 计时侧信道——本地档注记延续）；token =
+                # secrets.token_urlsafe(32)（I4 服务端权威——auth_sessions 落库
+                # 7 天 TTL；⛔ 回显密码哈希/salt）。
+                try:
+                    body = json.loads(raw_body or b"{}")
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                for k in ("username", "password"):
+                    if k not in body:
+                        return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                username = str(body["username"])
+                password = str(body["password"])
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                row = con.execute("SELECT password_hash, salt FROM accounts"
+                                  " WHERE username=?", (username,)).fetchone()
+                if row is None or not hmac.compare_digest(
+                        _hash_password(password, row[1]), row[0]):
+                    con.close()
+                    return self._json(401, {"error": "用户名/密码 ⛔ 不符"})
+                import datetime as _dt
+                now = _dt.datetime.now(_dt.timezone.utc)
+                expires_at = (now + _dt.timedelta(days=AUTH_TOKEN_TTL_DAYS)).isoformat()
+                token = secrets.token_urlsafe(32)
+                con.execute("INSERT INTO auth_sessions (token, username,"
+                            " created_at, expires_at) VALUES (?,?,?,?)",
+                            (token, username, now.isoformat(), expires_at))
+                con.commit()
+                con.close()
+                return self._json(200, {"token": token, "username": username,
+                                        "expires_at": expires_at})
+            if parts == ["auth", "logout"]:
+                # D186：登出（token 撤销——行删除；无 token/无效 token ⇒ 200
+                # idempotent ⛔ 报错——登出语义幂等）。
+                tok = self.headers.get("X-Auth-Token", "")
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                if tok:
+                    con.execute("DELETE FROM auth_sessions WHERE token=?", (tok,))
+                    con.commit()
+                con.close()
+                return self._json(200, {"ok": True})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "freeze":
                 # B165（差距②重构）：原三合一匹配（freeze|settle|rank）拆除为三独立分支
                 # ——settle/rank 前置闸（secret/sid/body）自持于各自分支首（闸序同构：
@@ -1510,8 +1699,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 用户自选 + 幂等注册（D173 ③：同 id 同 display_name 再注册 ⇒ 200
                 # idempotent；同 id 异 display_name ⇒ 400 冲突 ⛔ 静默改写）；
                 # ⛔ 保留 id MVP_ACCOUNT_ID（劫持缺省玩家面防线——隐式在籍语义保护）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D186（B175 登录体系序一）：双鉴权（拍板②③）——X-Auth-Token ⇒
+                # 账号档案（owner_username = 会话用户）；X-Server-Secret ⇒ 本地
+                # 档案（owner NULL——D171 旧形态延续）；两者皆无 ⇒ 401。劫持
+                # 防线：token 再注册已存在档案须归属相符（NULL/异主 ⇒ 403
+                # ⛔ 认领——拍板③ 旧档案保留不迁移）。
                 try:
                     body = json.loads(raw_body or b"{}")
                 except Exception:
@@ -1530,30 +1722,44 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "display_name ⛔ 空/超 32 字"})
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
-                row = con.execute("SELECT display_name, created_at FROM players"
-                                  " WHERE player_id=?", (pid,)).fetchone()
-                if row is not None:
+                owner = self._session_user(con)          # D186：token 路档案归属
+                if owner is None and not self._check_secret():
                     con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                             "（secret 或账号 token——其一）"})
+                row = con.execute("SELECT display_name, created_at, owner_username"
+                                  " FROM players WHERE player_id=?", (pid,)).fetchone()
+                if row is not None:
                     if row[0] != display_name:
+                        con.close()
                         return self._json(400, {"error": f"player_id ⛔ 已注册"
                                                  f"（display_name 冲突：{row[0]}）"})
+                    if owner is not None and row[2] != owner:
+                        con.close()
+                        return self._json(403, {"error": "player_id ⛔ 已存在且归属"
+                                                 "不符（本地/他人档案 ⛔ 认领）"})
+                    con.close()
                     return self._json(200, {"player_id": pid, "display_name": row[0],
                                             "created_at": row[1], "idempotent": True})
                 import datetime as _dt
                 created_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
-                con.execute("INSERT INTO players VALUES (?,?,?)",
-                            (pid, display_name, created_at))
+                con.execute("INSERT INTO players (player_id, display_name,"
+                            " created_at, owner_username) VALUES (?,?,?,?)",
+                            (pid, display_name, created_at, owner))
                 con.commit()
                 con.close()
                 return self._json(200, {"player_id": pid, "display_name": display_name,
-                                        "created_at": created_at, "idempotent": False})
+                                        "created_at": created_at,
+                                        "owner_username": owner,
+                                        "idempotent": False})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "join":
                 # D173（B152 一期刀二）：入季端点——注册玩家进赛季 + 初始资金发放（cash
                 # 100 万——AccountState 默认初始态同源 D102 ⛔ 第二套口径）；三前置闸：
                 # 注册（players 有行）+ 赛季状态 RUNNING（D172 状态机）+ 幂等（已入季 ⇒
                 # 200 idempotent ⛔ 初始资金双发）；account_id = f"acct-{sid}:{pid}"。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D186（B175 登录体系序一）：写面鉴权 = _auth_write（secret 或账号
+                # token 拥有该玩家——拍板② 玩家操作免 secret；闸序后移 = body 先解析
+                # player_id 方可归属判定——闸序语义零漂移：401 仍在业务闸前）。
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1568,6 +1774,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                if not self._auth_write(con, pid):
+                    con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                             "（secret 或账号 token 拥有该玩家——其一）"})
                 prow = con.execute("SELECT display_name FROM players"
                                    " WHERE player_id=?", (pid,)).fetchone()
                 if prow is None:
@@ -1656,8 +1866,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     prow = con.execute("SELECT display_name FROM players"
                                        " WHERE player_id=?", (pid,)).fetchone()
                     if prow is None:
-                        con.execute("INSERT INTO players VALUES (?,?,?)",
-                                    (pid, name, created_at))
+                        con.execute("INSERT INTO players (player_id, display_name,"
+                                    " created_at, owner_username)"
+                                    " VALUES (?,?,?,NULL)",
+                                    (pid, name, created_at))   # D186：bots 档案 owner NULL（服务方档案 ⛔ 账号归属）
                         idem = False
                     elif prow[0] != name:
                         con.close()
@@ -1691,8 +1903,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 约束真生效：cash 不足 ⇒ 部分还款 min（两融语义——D97 语义在真联动下成立））；
                 # ⛔ loans 表退役（D102 裁决：读写全改 account_states——⛔ 双写漂移——loans 表
                 # 结构保留历史兼容 ⛔ 读写）；完整强平（含持仓变现）= 交易端点实现后（D102 注记）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D186（B175 登录体系序一）：写面鉴权 = _auth_write（拍板②——
+                # 闸序后移同 join：body 先解析 player_id 方可归属判定）。
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1708,6 +1920,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 from kernel.loan import apply_borrow, apply_repay
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                if not self._auth_write(con, pid):
+                    con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                             "（secret 或账号 token 拥有该玩家——其一）"})
                 if not _joined(con, sid, pid):             # D173：显式玩家须入季（隐式 MVP 免检）
                     con.close()
                     return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
@@ -1735,8 +1951,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # ⛔ body 传价）；完整强平自动变现留二期（D102 注记延续）。
                 # D154：short（融券卖出）/cover（买券还券）四动作扩——成交前置
                 # 融券费 checkpoint 计提（_accrue_short_fees——存量空头费游标推进）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D186（B175 登录体系序一）：写面鉴权 = _auth_write（拍板②——
+                # 闸序后移：body 先解析 player_id 方可归属判定）。
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1766,6 +1982,15 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 pid = str(body.get("player_id", MVP_ACCOUNT_ID))   # D173：player_id 贯穿
                 if not PLAYER_RE.fullmatch(pid):
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                # D186：玩家写面鉴权（secret 或账号 token 拥有该玩家——拍板②；
+                # 瞬态连接同 _con0 先例——主连接下文独立开）。
+                _cona = sqlite3.connect(str(db_path))
+                _ensure_schema(_cona)
+                _ok = self._auth_write(_cona, pid)
+                _cona.close()
+                if not _ok:
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                             "（secret 或账号 token 拥有该玩家——其一）"})
                 symbol_id = str(body["symbol_id"])
                 start = (sig_day + _dt.timedelta(days=1)).isoformat()
                 # D184（B173 游戏系统续期序四）：市场事件覆写面——成交 bar 现读
@@ -1880,8 +2105,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 #（orders 空——只处理 pending）——⛔ 后台自动推进（无请求不推进——
                 # I4 服务端权威 + 确定性 I2：symbol 字典序）；GTC 挂单在 bar 上依
                 # _trigger_price 触发；无该日 bar（停牌/无数据）⇒ 挂单保留。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D186（B175 登录体系序一）：写面鉴权 = _auth_write（拍板②——
+                # 闸序后移：body 先解析 player_id 方可归属判定）。
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1908,6 +2133,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 from kernel.types import Bar
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                if not self._auth_write(con, pid):
+                    con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                             "（secret 或账号 token 拥有该玩家——其一）"})
                 # D172：推进闸门——非 RUNNING ⛔ 推进（挂单成交 = 交易面同族——400 归一
                 # D172 ③；无行 = RUNNING 向后兼容 D172 ②）。
                 _gate = _season_status(con, sid)
@@ -2049,7 +2278,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 except ValueError as e:
                     return self._json(503, {"error": f"synth 快照 ⛔ {str(e)[:160]}"})
                 import datetime as dt
-                import hashlib
+                # D186：hashlib 模块级 import（login 分支 hashlib.compare_digest
+                # 先行引用——局部 import 令 do_POST 全作用域遮蔽 ⇒ UnboundLocalError
+                # ——B070 同族作用域坑；此处删局部 import 复用模块级）。
                 canon = json.dumps(body["dsl"], sort_keys=True,
                                    separators=(",", ":"), ensure_ascii=False)
                 tree_hash = hashlib.sha256(canon.encode("utf-8")).hexdigest()
