@@ -920,6 +920,20 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
         def do_GET(self):
             parts = [p for p in self.path.split("/") if p]
             try:
+                if not parts:
+                    # B174/D185：根路由友好提示——用户浏览器直访 API 端口原裸
+                    # {"error": "not found"}（实测困惑「这是什么」）。本服务 =
+                    # 纯 JSON API（⛔ 界面托管——web 静态面独立于 apps/web），
+                    # 根路由回服务自述 + 界面入口 + 路由样例（⛔ secret——
+                    # 观测面公开语义，health 同款 D102 先例）。
+                    return self._json(200, {
+                        "service": "markettwin-api", "mvp": True,
+                        "hint": "纯 JSON API——本端口无界面；游戏界面请开 web 客户端"
+                                " apps/web/index.html?src=api&port=<本端口>",
+                        "routes_sample": ["GET /health", "GET /data/health",
+                                          "GET /seasons", "GET /season/<sid>"],
+                        "routes_doc": "work/01-产品技术文档.md §5（全路由现读口径）",
+                    })
                 if parts == ["health"]:
                     return self._json(200, {"ok": True, "service": "markettwin-api",
                                             "mvp": True})

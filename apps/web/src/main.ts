@@ -26,6 +26,51 @@ async function boot(): Promise<void> {
   await preflight();
   await renderActive();        // 缺省 = market
   syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
+  maybeGuide();                // B174 新手引导：首访自动弹（localStorage 记忆——顶栏「指南」随时重开）
+}
+
+// ---------- 新手引导（B174/D185 体验反馈批——用户实测「对着一堆数字一头雾水」） ----------
+const ONBOARD_KEY = "mt.onboarded.v1";
+
+function showGuide(): void {
+  document.getElementById("overlay-root")?.querySelector(".overlay.guide")?.remove();   // 防叠
+  const overlay = el("div", { className: "overlay guide" });
+  const modal = el("div", { className: "modal" });
+  modal.append(el("h3", { text: "欢迎来到 MarketTwin · 双盘对照投资游戏" }));
+  const steps: Array<[string, string]> = [
+    ["① 填 secret（api 模式）", "到「交易台」顶部输入服务端 secret（起服控制台打印的那串）→「保存到本会话」。"],
+    ["② 建玩家 · 开赛季", "到「游戏主控台」：注册玩家 → 入季 → 「开赛」（缺省 S2026Q1）。"],
+    ["③ 交易 · 推进", "回「交易台」：填 LIVE 代码/数量 → 买入/卖出；「推进挂单」按钮推进交易日，成交/拒单实时回执。"],
+    ["④ 看成绩 · 进阶", "「我的账户」看持仓净值；「结算排名」看排行榜/段位/奖牌；进阶：「盲盘揭示」「教学关」「T1 工作台」「两融借款」。"],
+  ];
+  const ol = el("ol");
+  for (const [t, d] of steps) {
+    const li = el("li");
+    li.append(el("strong", { text: t }), el("p", { className: "hint", text: d }));
+    ol.append(li);
+  }
+  modal.append(ol);
+  if (SRC !== "api") {
+    modal.append(el("p", { className: "hint", text: "当前 file 模式只读（⛔ 假交互）——完整玩法请以 ?src=api&port=NNNN 打开。" }));
+  }
+  const actions = el("div", { className: "actions" });
+  const ok = el("button", { text: "开始游戏", className: "btn btn-accent" });
+  ok.addEventListener("click", () => {
+    try { localStorage.setItem(ONBOARD_KEY, "1"); } catch { /* file:// 沙箱可能抛——不阻塞关闭 */ }
+    overlay.remove();
+  });
+  actions.append(ok);
+  modal.append(actions);
+  overlay.append(modal);
+  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.remove(); });   // 背景点击仅关闭（⛔ 误触记忆——「开始」才落 onboarded）
+  document.getElementById("overlay-root")?.append(overlay);
+  ok.focus();
+}
+
+function maybeGuide(): void {
+  let seen = false;
+  try { seen = localStorage.getItem(ONBOARD_KEY) === "1"; } catch { seen = false; }
+  if (!seen) showGuide();
 }
 
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
@@ -56,6 +101,9 @@ function chipWire(): void {
     syncChip();
     toast("已刷新", "ok");
   });
+
+  // B174 新手引导：顶栏「指南」随时重开（首访自动弹在 boot 尾 maybeGuide）
+  document.getElementById("btn-guide")?.addEventListener("click", () => showGuide());
 
   // account 区 secret 同步提示
   if (SRC === "api" && !getSecret()) {

@@ -1668,6 +1668,7 @@ function healthLight(maxTs: string, nowIso: string): { cls: string; label: strin
 }
 
 export async function renderHealth(host: HTMLElement): Promise<void> {
+  host.textContent = "";   // B174 频闪修复：renderActive 先塞 120px 骨架屏（shimmer 无限动画）再调本函数——其余十渲染函数均清场，唯此函数漏（用户实测「顶部一大片频闪」= 骨架屏永留）
   host.append(panelShell("数据健康", "GET /data/health（B166/G083）——免费源必然过期/挂掉：透明展示比藏起来更诚实（D10）"));
   const h = await api.dataHealth();
   const cards = el("div", { className: "cards" });
