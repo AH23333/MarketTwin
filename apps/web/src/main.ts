@@ -12,7 +12,7 @@ import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
-  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderGameConsole, helpHTML, seasonLabel,
+  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderGameConsole, renderHealth, helpHTML, seasonLabel,
   resetPanelsCache,
 } from "./panels.js";
 
@@ -84,6 +84,7 @@ function themeWire(): void {
 const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-market", renderMarket],
   ["p-trade", async (h) => { await renderTrade(h); } ],
+  ["p-health", async (h) => { await renderHealth(h); }],   // P3 数据健康（屏 3——B167/差距③序二刀二：G083 数据面）
   ["p-account", async (h) => { await renderAccount(h); }],
   ["p-loan", async (h) => { await renderLoan(h); }],
   ["p-reveal", async (h) => { await renderReveal(h); }],

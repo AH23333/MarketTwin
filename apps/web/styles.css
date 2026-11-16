@@ -228,6 +228,13 @@ a { color: var(--accent); text-decoration: none; }
 .podium-sub { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
 .badge-ok { color: var(--ok); border-color: var(--ok); }
 
+/* P3 数据健康状态灯（B167——差距③序二刀二；docs/02 §七 屏 3） */
+.light { display: inline-block; padding: 1px 10px; border: 1px solid; border-radius: 10px; font-size: 12px; }
+.light-green { color: var(--ok); border-color: var(--ok); }
+.light-yellow { color: var(--warn); border-color: var(--warn); }
+.light-red { color: var(--danger); border-color: var(--danger); }
+.light-grey { color: var(--ink-3); border-color: var(--line-1); }
+
 .seg { display: flex; gap: 2px; padding: 3px; background: var(--bg-2); border: 1px solid var(--line-1); border-radius: 999px; }
 .seg button {
   appearance: none; border: 0; background: transparent; cursor: pointer;

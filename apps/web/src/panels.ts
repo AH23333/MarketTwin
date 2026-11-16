@@ -1650,6 +1650,67 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
 }
 
 // ============================================================
+// P3 数据健康（B167——差距③序二刀二；docs/02 §七 屏 3「数据健康页」（M1——「第 3 屏 M1 就要有」））
+// ============================================================
+// 状态灯展示派生规则（⛔ 服务端口径——max_ts 距 generated_at 日历日数）：
+// ≤7 = 绿（EOD 周末+假日容差）/ ≤30 = 黄 / >30 = 红——规则显式标注 ⛔ 藏起来。
+const LIGHT_DAYS_GREEN = 7;
+const LIGHT_DAYS_YELLOW = 30;
+
+function healthLight(maxTs: string, nowIso: string): { cls: string; label: string } {
+  const max = Date.parse(maxTs);
+  const now = Date.parse(nowIso);
+  if (!Number.isFinite(max) || !Number.isFinite(now)) return { cls: "light light-grey", label: "未知" };
+  const days = Math.floor((now - max) / 86400000);
+  if (days <= LIGHT_DAYS_GREEN) return { cls: "light light-green", label: "新鲜" };
+  if (days <= LIGHT_DAYS_YELLOW) return { cls: "light light-yellow", label: "滞后" };
+  return { cls: "light light-red", label: "过期" };
+}
+
+export async function renderHealth(host: HTMLElement): Promise<void> {
+  host.append(panelShell("数据健康", "GET /data/health（B166/G083）——免费源必然过期/挂掉：透明展示比藏起来更诚实（D10）"));
+  const h = await api.dataHealth();
+  const cards = el("div", { className: "cards" });
+  cards.append(
+    card("服务", h.service, `ok = ${h.ok}`, true),
+    card("读数时刻", h.generated_at, "I4 服务端权威"),
+    card("源 × 盘分组", String(h.sources.length), "source_id × board（同源两盘两行）"),
+  );
+  host.append(cards);
+  const wrap = el("div", { className: "tbl-wrap", style: "margin-top:14px" });
+  const t = el("table");
+  const thead = el("thead");
+  const th = el("tr");
+  for (const x of ["状态", "源", "盘", "条数", "标的数", "min ts", "max ts", "FRESH", "DELAYED", "STALE"]) th.append(el("th", { text: x }));
+  thead.append(th);
+  const tb = el("tbody");
+  for (const s of h.sources) {
+    const light = healthLight(s.max_ts, h.generated_at);
+    const tr = el("tr");
+    const lightTd = el("td");
+    lightTd.append(el("span", { className: light.cls, text: light.label }));   // ⛔ innerHTML——DOM 原子件拼装
+    tr.append(lightTd,
+      el("td", { className: "mono", text: s.source_id }),
+      el("td", { className: "mono", text: s.board }),
+      el("td", { className: "mono", text: fmt.int(s.bars) }),
+      el("td", { className: "mono", text: fmt.int(s.symbols) }),
+      el("td", { className: "mono", text: s.min_ts }),
+      el("td", { className: "mono", text: s.max_ts }),
+      el("td", { className: "mono", text: fmt.int(s.freshness.FRESH) }),
+      el("td", { className: "mono", text: fmt.int(s.freshness.DELAYED) }),
+      el("td", { className: "mono", text: fmt.int(s.freshness.STALE) }));
+    tb.append(tr);
+  }
+  t.append(thead, tb);
+  wrap.append(t);
+  host.append(wrap);
+  if (h.sources.length === 0) {
+    host.append(el("div", { className: "empty", text: "空库——sources=[]（诚实缺省 ⛔ 虚构行，D10）" }));
+  }
+  host.append(el("div", { className: "hint", style: "margin-top:12px", text: "诚实缺省（D10）：配额余量/故障转移日志 = ⛔ 数据未持久化（管线层概念无查询面）——本页 ⛔ 假数据。状态灯 = max_ts 距读数时刻日历日数（≤7 新鲜/≤30 滞后/>30 过期——展示派生规则 ⛛ 服务端口径）；freshness 分布 = bars.freshness 列现读（I5——FRESH/DELAYED/STALE）。" }));
+}
+
+// ============================================================
 // P8 玩法说明
 // ============================================================
 export function helpHTML(): string {

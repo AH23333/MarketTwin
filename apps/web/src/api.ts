@@ -8,6 +8,7 @@ import type {
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
+  DataHealthView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -23,6 +24,7 @@ const FILE_MAP: Record<string, string> = {
   [`/season/${SEASON}/snapshot`]: "./snapshot.json",
   [`/season/${SEASON}/manual`]: "./manual.json",
   "/probes/teaching-demo": "./audit.json",
+  "/data/health": "./data-health.json",   // B167（差距③序二刀二）：数据健康运行时拷贝（snapshot/manual 同口径 gitignored）
 };
 
 export class ApiError extends Error {
@@ -123,6 +125,11 @@ export function setPlayerId(v: string): void {
 export const api = {
   health(): Promise<{ ok: boolean; service: string; mvp: boolean }> {
     return getJSON("/health");
+  },
+  // GET /data/health——数据健康（B166/差距③序二刀一/G083）：每源 source_id × board
+  // 两键分组聚合（条数/标的数/min-max ts + freshness 三值分布）——⛔ secret 公开读面
+  dataHealth(): Promise<DataHealthView> {
+    return getJSON("/data/health");
   },
   snapshot(): Promise<Snapshot> {
     return getJSON(`/season/${SEASON}/snapshot`);

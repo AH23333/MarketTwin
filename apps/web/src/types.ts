@@ -301,3 +301,21 @@ export interface JoinResultView {
   cash?: string;
   idempotent: boolean;
 }
+
+// GET /data/health（B166——差距③序二刀一：数据健康读端点；⛔ secret 公开读面；G083）
+export interface SourceHealthRow {
+  source_id: string;
+  board: string;                 // LIVE | SYNTH | BLIND（分组维度两键——同源两盘两行 ⛔ 合并）
+  bars: number;
+  symbols: number;
+  min_ts: string;
+  max_ts: string;
+  freshness: { FRESH: number; DELAYED: number; STALE: number };   // I5 列现读
+}
+
+export interface DataHealthView {
+  ok: boolean;
+  service: string;
+  generated_at: string;          // I4 服务端权威
+  sources: SourceHealthRow[];
+}

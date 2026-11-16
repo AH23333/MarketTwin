@@ -39,6 +39,8 @@ apps/web/snapshot.json
 apps/web/audit.json
 # apps/web 运行时产物（B145/D166——manual.json=生成器说明书拷贝，源=probes/b143-manual/manual.json 同形 / api 模式服务端现算）
 apps/web/manual.json
+# apps/web 运行时产物（B167——data-health.json=数据健康拷贝，源=GET /data/health 响应 / api 模式服务端现读）
+apps/web/data-health.json
 
 # === 密钥 / 环境（BYOK key ⛔ 进库）===
 .env
