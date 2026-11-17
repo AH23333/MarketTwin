@@ -111,10 +111,10 @@ def test_g093_quest_chain_happy_path(srv):
     code, st = _quest(url, "alice")                          # 未注册——事实如实
     assert code == 200                                        # 公开面 ⛔ secret
     assert _flags(st) == [False, False, False, False]
-    assert _evidence(st) == ["未注册或未入季（players/account_states 行缺其一）",
-                             "first_trade 未落账（无成交）",
-                             "loan_principal = 0",
-                             "前三任务未全过（派生）"]
+    assert _evidence(st) == ["尚未注册或尚未入季（注册、入季两步都要完成）",
+                             "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
+                             "当前借款本金 0",
+                             "前三任务尚未全部完成"]
     assert [q["no"] for q in st["quests"]] == [1, 2, 3, 4]
     assert [q["key"] for q in st["quests"]] == ["join", "first_fill",
                                                 "loan", "graduation"]
@@ -125,20 +125,20 @@ def test_g093_quest_chain_happy_path(srv):
     _register_join(url, "alice", "Alice")
     code, st = _quest(url, "alice")
     assert code == 200 and _flags(st) == [True, False, False, False]
-    assert _evidence(st)[0] == "已注册并入季（players + account_states 有行）"
+    assert _evidence(st)[0] == "已注册并入季"
     code, obj = _post(url + "/season/S2026Q1/trade/buy",      # 市价 100 股——次日 open 11.0 成交
                       {"symbol_id": "3000001", "qty": 100,
                        "trade_date": "2026-01-05", "player_id": "alice"})
     assert code == 200 and obj["fills"]
     code, st = _quest(url, "alice")
     assert _flags(st) == [True, True, False, False]
-    assert _evidence(st)[1] == "achievements first_trade 落账"
+    assert _evidence(st)[1] == "成就「赛季首笔交易」已落账"
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": 200000, "player_id": "alice"})[0] == 200
     code, st = _quest(url, "alice")
     assert _flags(st) == [True, True, True, True]             # 毕业关 = 前三合取派生
-    assert _evidence(st)[2] == "loan_principal = 200000"
-    assert _evidence(st)[3] == "前三任务全过（派生）"
+    assert _evidence(st)[2] == "当前借款本金 200000"
+    assert _evidence(st)[3] == "前三任务全部完成"
     assert st["season_id"] == "S2026Q1" and st["player_id"] == "alice"
     code, lv = _get(url + "/teaching/levels")                 # 知识角端点零动
     assert code == 200
@@ -177,7 +177,7 @@ def test_g093_quest_graduation_is_conjunction(srv):
                  {"amount": 2000, "player_id": "carol"})[0] == 200
     code, st = _quest(url, "carol")
     assert code == 200 and _flags(st) == [True, False, True, False]
-    assert _evidence(st)[3] == "前三任务未全过（派生）"
+    assert _evidence(st)[3] == "前三任务尚未全部完成"
 
 
 def test_g093_quest_noop_player_zero_loan(srv):
@@ -187,7 +187,7 @@ def test_g093_quest_noop_player_zero_loan(srv):
     _register_join(url, "dave", "Dave")
     code, st = _quest(url, "dave")
     assert code == 200 and _flags(st) == [True, False, False, False]
-    assert _evidence(st)[2] == "loan_principal = 0"
+    assert _evidence(st)[2] == "当前借款本金 0"
 
 
 def test_g093_quest_season_isolation(srv):

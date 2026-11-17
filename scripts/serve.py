@@ -10,6 +10,7 @@
 import os
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -21,6 +22,32 @@ ROOT = Path(__file__).resolve().parents[1]
 API_ENTRY = ROOT / "packages" / "api" / "server.py"
 WEB_DIR = ROOT / "apps" / "web"
 SECRET_FILE = ROOT / "secrets" / "local_server_secret.txt"
+
+
+def ensure_web_build() -> bool:
+    """B187（A1）：main.js 是 gitignored 编译产物——fresh clone 缺件时浏览器开的是
+    死页（index.html 引 ./main.js 404，无任何编译期诊断）。启动前自检：缺失 ⇒
+    自动 npx tsc -p apps/web 编译；npx 不在/编译失败 ⇒ 明确报错退出（⛔ 静默开死页）。"""
+    mainjs = WEB_DIR / "main.js"
+    if mainjs.exists():
+        return True
+    npx = shutil.which("npx")
+    if not npx:
+        print("⛔ 前端产物 apps/web/main.js 缺失，且未找到 npx——"
+              "请安装 Node.js 后重跑，或手动编译：cd apps/web && npx tsc", flush=True)
+        return False
+    print("· apps/web/main.js 缺失——自动编译前端（npx tsc -p apps/web）…", flush=True)
+    try:
+        r = subprocess.run([npx, "tsc", "-p", str(WEB_DIR)],
+                           cwd=str(ROOT), timeout=300)
+    except subprocess.TimeoutExpired:
+        print("⛔ 前端编译超时（>300s）——请手动编译：cd apps/web && npx tsc", flush=True)
+        return False
+    if r.returncode != 0 or not mainjs.exists():
+        print("⛔ 前端编译失败——请手动排查：cd apps/web && npx tsc", flush=True)
+        return False
+    print("✓ 前端编译完成", flush=True)
+    return True
 
 
 def load_or_make_secret() -> str:
@@ -48,6 +75,8 @@ def free_port() -> int:
 def main() -> int:
     if not API_ENTRY.exists():
         print(f"⛔ 未找到 API 入口：{API_ENTRY}", flush=True)
+        return 2
+    if not ensure_web_build():
         return 2
     secret = load_or_make_secret()
     env = dict(os.environ, MARKETTWIN_SERVER_SECRET=secret,

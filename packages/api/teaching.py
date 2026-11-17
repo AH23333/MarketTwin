@@ -248,19 +248,19 @@ QUESTS: list[dict] = [
     {"no": 1, "key": "join", "target": "p-auth",
      "title": "注册并入季",
      "task": "到「账号」tab 注册账号（自动登录），再回「游戏主控台 → 玩家」段注册你的玩家 id、点「当前玩家入季」——初始资金 100 万到账。",
-     "hint": "判定 = 已注册（players 有行）且入季（account_states 有行）——两事实都真才完成（游客演示账户成交不算）。"},
+     "hint": "完成条件：已注册玩家 + 已入季，两步都要完成（游客演示账户的操作不算——想保留战绩就注册）。"},
     {"no": 2, "key": "first_fill", "target": "p-trade",
      "title": "第一笔成交",
-     "task": "到「交易台」：挑一只标的市价买入 100 股——信号日次日 open 成交；拒单也是课（看回执原因再试）。",
-     "hint": "判定 = 成就「赛季首笔交易」落账（achievements）——成交即事实。"},
+     "task": "到「交易台」：挑一只标的市价买入 100 股——信号日次日开盘价成交；拒单也是课（看回执原因再试）。",
+     "hint": "完成条件：名下产生第一笔计入的成交（拒单不算——看回执原因再试）。"},
     {"no": 3, "key": "loan", "target": "p-loan",
      "title": "借第一笔钱",
-     "task": "到「贷款」tab：借入 200,000 加杠杆——注意净值/负债比跌破 0.30 触发强平报警。",
-     "hint": "判定 = loan_principal > 0（account_states）——借款即事实。"},
+     "task": "到「两融借款」tab：借入 200,000 加杠杆——注意维持担保比例（净值/负债）跌破 0.30 会触发强平报警。",
+     "hint": "完成条件：当前有未偿还借款。"},
     {"no": 4, "key": "graduation", "target": "",
      "title": "毕业 · 进阶指路",
-     "task": "第一局上手完成。进阶：「结算」tab（盲池分位/赛季结算——写面需 secret）、「ML 实验室」（浏览器训模型提交信号）、「T1 工作台」（积木回测）、知识角 15 关（市场与回测陷阱问答）。",
-     "hint": "毕业 = 前三任务派生全过（纯指路阅读——无独立谓词，诚实标注）。"},
+     "task": "第一局上手完成。进阶：「结算排名」（盲池分位/赛季结算——需管理口令）、「ML 实验室」（浏览器训模型提交信号）、「T1 工作台」（积木回测）、知识角 15 关（市场与回测陷阱问答）。",
+     "hint": "完成前三关即自动完成本关。"},
 ]
 
 
@@ -275,12 +275,12 @@ def quest_status(*, joined: bool, first_trade: bool,
     passed = {"join": joined, "first_fill": first_trade,
               "loan": loan_principal > 0, "graduation": done3}
     evidence = {
-        "join": "已注册并入季（players + account_states 有行）" if joined
-               else "未注册或未入季（players/account_states 行缺其一）",
-        "first_fill": "achievements first_trade 落账" if first_trade
-                      else "first_trade 未落账（无成交）",
-        "loan": f"loan_principal = {loan_principal}",
-        "graduation": "前三任务全过（派生）" if done3 else "前三任务未全过（派生）",
+        "join": "已注册并入季" if joined
+                else "尚未注册或尚未入季（注册、入季两步都要完成）",
+        "first_fill": "成就「赛季首笔交易」已落账" if first_trade
+                      else "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
+        "loan": f"当前借款本金 {loan_principal}",
+        "graduation": "前三任务全部完成" if done3 else "前三任务尚未全部完成",
     }
     return [dict(q, passed=passed[q["key"]], evidence=evidence[q["key"]])
             for q in QUESTS]

@@ -1270,8 +1270,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                      "nav": str(e["nav"]), "debt": str(e["debt"]),
                                      "equity": str(e["equity"])}
                                     for i, e in enumerate(entries)],
-                        "pricing": "live_store 现读最新收盘（D174——无行情 symbol"
-                                   " nav() 成本估兜底）"})
+                        "pricing": "定价 = 最新收盘价现读（无行情标的按持仓成本估值）"})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "report":
                     # D176（B155 三期刀一）：结算成绩单读端点（⛔ secret——
                     # leaderboard/status 同款公开语义；四期 P11 成绩单数据源
@@ -1293,7 +1292,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if srow is None or srow[0] not in ("SETTLED", "ARCHIVED"):
                         con.close()
                         return self._json(400, {"error":
-                            "season ⛔ RUNNING——成绩单闸门（仅定版后可读——D176）"})
+                            "season RUNNING——成绩单闸门（仅定版后可读）"})
                     rows = con.execute(
                         "SELECT r.player_id, p.display_name, r.final_rank,"
                         " r.equity, r.tier, r.medal FROM season_results r"

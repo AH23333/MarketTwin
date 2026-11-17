@@ -1,8 +1,8 @@
 # MarketTwin · 双盘对照投资游戏
 
-一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**两个盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
+一个网页投资游戏：真实盘吃真实世界行情，模拟盘吃由真实历史生成的合成未来，玩家用同一套模型和同一套手续费规则同时打盘。产品真正计量的是**盘与盘之间的落差**，并把它归因到费用、滑点、过拟合、生成器伪规律和玩家自己的手。
 
-> **当前状态**：MVP 功能面完整——数据层（CN_A 554 + US_EQ 50 + 北交所 357 全量，共 426,236 bars）、交易/贷款/舆情三大功能线、BLIND 赛季对照、13 关教学机检、防过拟合全套。逐批次的开发流水账与恢复快照在 [work/02 交接文档](work/02-交接文档.md) 与 [work/04 进度账本](work/04-进度账本.md)，本 README 只做项目概览与使用入口。
+> **当前状态**：MVP 功能面完整——数据层（CN_A 554 + US_EQ 50 + 北交所 357 全量，共 441,613 bars）、交易/贷款/舆情三大功能线、BLIND 赛季对照、15 关教学机检、防过拟合全套。逐批次的开发流水账与恢复快照在 [work/02 交接文档](work/02-交接文档.md) 与 [work/04 进度账本](work/04-进度账本.md)，本 README 只做项目概览与使用入口。
 
 ## 项目结构
 
@@ -18,13 +18,13 @@
 | `packages/blind` | BLIND 混淆映射（HMAC 服务端保密 + 保留期 embargo + leak_scan） |
 | `packages/report` | 落差归因（成本瀑布 / 行为指标对照 / 两段分解） |
 | `packages/season` | 赛季层（权威结算 / 冻结幂等 / 揭示公平 / BLIND 百分位排名） |
-| `packages/levels` | 教学关机检（13 关——前视/成本/泄密/杠杆/强平等） |
+| `packages/levels` | 教学关机检（15 关——前视/成本/泄密/杠杆/强平等） |
 | `packages/profiles` | 市场画像（CN_A / US_EQ 费率 / 段位 / 最小申报单位） |
 | `packages/api` | HTTP API 服务（标准库 http.server 零框架） |
 | `packages/sentiment` | 舆情信号（开关 / 按季差异化配置 / BLIND 抽象 / 前视过滤） |
 | `apps/web` | 前端（vanilla TS + 原生 ESM——BLIND 盘渲染 / 贷款面板 / 交易面板） |
 | `pipelines` | 数据管道（ingest / backfill / expand / season_e2e / blind_snapshot / alpha_scan / teaching_demo 等） |
-| `tests` | pytest 证人（正件 + 变异臂，311+ 用例） |
+| `tests` | pytest 证人（正件 + 变异臂，709 用例） |
 | `work/` | 执行活文档（治理体系——见下「开发与治理」表） |
 | `docs/` | 设计方案（冻结——历史提案） |
 | `probes/` | 管道审计产物（摘要口径） |
@@ -32,27 +32,30 @@
 ## 快速开始
 
 ```bash
-# 1) 依赖安装（Python 3.11+——依赖清单见 pyproject.toml）
+# 1) 依赖安装（Python 3.11+——依赖清单见 pyproject.toml；前端零 npm 依赖，仅需 Node 的 npx tsc）
 pip install -e .
 
-# 2) 数据库构建（真实行情入库——DuckDB data/market.duckdb）
-python pipelines/ingest_cn_a.py      # CN_A 主宇宙
-python pipelines/backfill_cn_a.py    # 2y 窗口回填（缺口补取）
-python pipelines/ingest_us_eq.py     # US_EQ 批量
+# 2) 数据入库（真实行情——DuckDB data/market.duckdb）
+python pipelines/ingest_cn_a.py pilot    # CN_A 冒烟集：10 只板别代表（最小可玩路径，约几分钟）
+python pipelines/ingest_cn_a.py full     # CN_A 宇宙 v1：全市场列表序前 300 只
+python pipelines/backfill_cn_a.py        # 2y 窗口回填（缺口补取）
+python pipelines/ingest_us_eq.py         # US_EQ 批量（可选）
 
 # 3) 赛季生成 + BLIND 快照
 python pipelines/season_e2e.py
 python pipelines/blind_snapshot.py S2026Q1 b028-blind-snapshot
 
-# 4) API 服务
-python packages/api/server.py        # 端口/secret 等服务端参数见 work/01 §API
+# 4) 一键启动（推荐）：起 API + 前端静态服务 + 开浏览器；控制台打印管理口令与 URL；
+#    apps/web/main.js 缺失时自动 npx tsc 编译（该文件 gitignored——fresh clone 不再开死页）
+python scripts/serve.py
 
-# 5) 前端（vanilla TS——零 npm 依赖）
-cd apps/web && npx tsc               # src/*.ts → 根产物 main.js 等（gitignored）
-# 打开 index.html：file 模式直接打开；api 模式 index.html?src=api&port=NNNN 连 API
+#    手动路径（替代 4）：
+#    python packages/api/server.py      # 端口/secret 等服务端参数见 work/01 §API
+#    cd apps/web && npx tsc             # src/*.ts → 根产物 main.js 等（gitignored）
+#    打开 index.html：file 模式直接打开；api 模式 index.html?src=api&port=NNNN 连 API
 
-# 6) 测试
-python -m pytest tests -q            # 全量（正件 + 变异臂）
+# 5) 测试
+python -m pytest tests -q               # 全量（正件 + 变异臂）
 ```
 
 > 各数据管道（bank_expand / bjb_expand / expand_universe 等）用法见各文件头部注释。

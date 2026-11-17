@@ -53,7 +53,7 @@ function maybeCoach(): void {
       "欢迎——真实/合成/盲盘三盘对照，量的是盘间落差。无需注册：去「交易台」用演示账户直接买第一单；想保留战绩，成交后再到「账号」注册");
   } else {
     coachMark("welcome",
-      "当前 file 模式为只读快照（行情可看 ⛔ 交互禁用）——本地起服后以 ?src=api&port=NNNN 打开即可实盘");
+      "当前为本地文件模式（只读快照——行情可看、交互禁用）——本地起服后以 ?src=api&port=NNNN 打开即可实盘");
   }
   // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
   window.addEventListener("mt:first-fill", () => {
@@ -98,7 +98,7 @@ function chipWire(): void {
     badge.classList.add(SRC === "api" ? "badge-src-api" : "badge-src-file");
     badge.title = SRC === "api"
       ? "API 端点直连（本地服务端）"
-      : "运行时拷贝（snapshot.json/audit.json）——交互端点禁用（⛔ 假交互）";
+      : "本地只读快照（运行时拷贝 snapshot.json/audit.json）——交互功能禁用";
   }
   const rf = document.getElementById("btn-refresh");
   rf?.addEventListener("click", async () => {
@@ -199,7 +199,7 @@ async function renderActive(rebuild = false): Promise<void> {
   } catch (e) {
     tabWire.delete(curTab);   // 失败面板解除懒加载锁定（B111：原失败后卡死错误态——切回不重试）
     host.textContent = "";
-    host.append(el("div", { className: "empty", text: `⛔ 渲染失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `渲染失败：${String(e)}` }));
   }
 }
 
@@ -217,11 +217,11 @@ function selectTab(panelId: string): void {
 
 // 启动
 boot().catch(async (e: unknown) => {
-  toast(`⛔ app 启动异常：${String(e)}`, "err", 8000);
+  toast(`app 启动异常：${String(e)}`, "err", 8000);
   const host = document.getElementById("p-market");
   if (host) {
     host.textContent = "";
-    host.append(el("div", { className: "empty", text: `⛔ 加载失败：${String(e)}\n\n检查：server 是否在跑？file 模式需同目录 snapshot.json` }));
+    host.append(el("div", { className: "empty", text: `加载失败：${String(e)}\n\n检查：服务端是否在运行？本地文件模式需同目录 snapshot.json` }));
   }
 });
 
