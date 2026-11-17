@@ -1074,8 +1074,38 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": "关卡号 ⛔ 非数字"})
                     payload = level_payload(int(parts[2]))
                     if payload is None:
-                        return self._json(404, {"error": f"关卡 {parts[2]} ⛔ 不存在（1-13 链）"})
+                        return self._json(404, {"error": f"关卡 {parts[2]} ⛔ 不存在（1-15 链）"})
                     return self._json(200, payload)
+                if len(parts) == 4 and parts[0] == "teaching" and parts[1] == "quest":
+                    # D190（B181 第一局任务链）：真实流程引导状态现读（公开面 ⛔
+                    # secret——teaching 同族；完成态 = 真实库派生 ⛔ 打卡制：
+                    # joined = account_states 行 / first_trade = achievements
+                    # 落账 / loan_principal = 账户贷款本金——三事实现读入纯
+                    # 函数 teaching.quest_status；未注册/未入季 = 全未完成事实
+                    # 如实（⛔ 400——引导面要的就是「先去做」状态））。
+                    sid, pid = parts[2], parts[3]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    if not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                    from decimal import Decimal as _D
+                    from api.teaching import quest_status
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    _row = con.execute(
+                        "SELECT loan_principal FROM account_states"
+                        " WHERE season_id=? AND player_id=?", (sid, pid)).fetchone()
+                    ft = con.execute(
+                        "SELECT 1 FROM achievements WHERE player_id=?"
+                        " AND achievement_id='first_trade' AND season_id=?",
+                        (pid, sid)).fetchone() is not None
+                    qs = quest_status(joined=_row is not None,
+                                      first_trade=ft,
+                                      loan_principal=_D(_row[0]) if _row is not None
+                                      else _D(0))
+                    con.close()
+                    return self._json(200, {"season_id": sid, "player_id": pid,
+                                            "quests": qs})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "snapshot":
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):

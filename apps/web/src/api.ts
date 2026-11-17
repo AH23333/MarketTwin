@@ -9,7 +9,7 @@ import type {
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
-  TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt,
+  TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
   MlDatasetView, MlWeight, MlExperimentResultView,
 } from "./types.js";
 
@@ -172,6 +172,11 @@ export const api = {
   },
   teachingAttempt(n: number, answer: string): Promise<TeachingAttempt> {
     return postJSON(`/teaching/level/${n}/attempt`, { answer });
+  },
+  // D190（B181）第一局任务链：真实流程引导状态现读（公开面——完成态 = 真实库
+  // 派生 ⛔ 打卡制；未注册/未入季 = 全未完成事实如实返回）
+  tutorialQuest(season: string, player: string): Promise<TutorialQuestStatus> {
+    return getJSON(`/teaching/quest/${season}/${player}`);
   },
   // D178（B157）：玩家上下文贯穿——pid 非空走 D173 路径形（len==4），空 = MVP 缺省账户
   // （additive 拍板②：未选玩家维持既有语义零漂移）；未入季玩家读面 = 默认初始态（服务端 ⛔ 闸）。

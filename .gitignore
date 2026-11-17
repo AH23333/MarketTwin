@@ -43,6 +43,8 @@ apps/web/manual.json
 apps/web/data-health.json
 # UI 走查截图留档（B180——.b180_walk_shots/=p-ml/teaching 实机走查 6 张，非 git 留盘——B158 .b158_walk_shots 先例）
 .b180_walk_shots/
+# UI 走查截图留档（B181——.b181_walk_shots/=D190 教学第一局任务链实机走查，非 git 留盘——同上先例）
+.b181_walk_shots/
 
 # === 密钥 / 环境（BYOK key ⛔ 进库）===
 .env

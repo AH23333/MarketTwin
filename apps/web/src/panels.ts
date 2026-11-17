@@ -741,9 +741,11 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
 // ============================================================
 // P6 教学关
 // ============================================================
-// P6 教学关（B178/D188 互动化重做：13 关顺序解锁——体验关亲手触发引擎/
-// 判定关你来当机检/阅读关看懂即过；判定服务端 levels 引擎同源 ⛔ 客户端
-// 假判定；进度 localStorage（服务端零会话）；file 模式 ⛔ 互动降级只读）
+// P6 教学关（D190/B181 真实流程引导重做：主线 = 第一局任务链——每步真实
+// 界面动作（注册入季/成交/借贷），完成态 = 服务端现读真实库派生（⛔ localStorage
+// 打卡 ⛔ 预设文案假触发——完成 = 事实）；D188 15 关问答降为「知识角」选修
+// 折叠区（进度 localStorage 客户端自治——自测性质可接受，与主线分道）；file
+// 模式 ⛔ 假交互引导锁；机检自证附录保留）
 // ============================================================
 
 const TEACH_PROGRESS_KEY = "mt.teach.progress";
@@ -814,16 +816,75 @@ async function appendTeachAudit(host: HTMLElement): Promise<void> {
 }
 
 export async function renderTeaching(host: HTMLElement): Promise<void> {
+  // D190（B181）：主线第一局任务链 + 知识角选修 + 自证附录三层。
   host.textContent = "";
-  host.append(panelShell("教学关（互动）", "15 关顺序解锁：体验关亲手触发引擎 · 判定关你来当机检 · 阅读关看懂即过——判定全走服务端引擎同源（⛔ 客户端假判定）"));
+  host.append(panelShell("第一局 · 真实流程引导", "带你真实界面完成第一局——任务完成 = 服务端现读真实游戏状态派生（⛔ 打卡制——完成 = 事实）"));
   if (SRC !== "api") {
     const lock = el("div", { className: "card", attrs: { style: "border-color:var(--warn)" } });
-    lock.append(el("div", { className: "card-k", text: "互动教学需 api 模式" }));
-    lock.append(el("p", { className: "hint", text: "file 模式 ⛔ 假交互——教学判定必须走服务端引擎。本地起服后以 ?src=api&port=NNNN 打开即可互动；下面附录可看只读自证报告。" }));
+    lock.append(el("div", { className: "card-k", text: "真实流程引导需 api 模式" }));
+    lock.append(el("p", { className: "hint", text: "file 模式 ⛔ 假交互——任务判定必须走服务端真实状态。本地起服后以 ?src=api&port=NNNN 打开即可开始第一局；下面附录可看只读自证报告。" }));
     host.append(lock);
     await appendTeachAudit(host);
     return;
   }
+  // ---- 主线：第一局任务链（真实动作 + 服务端现读完成态） ----
+  const ctx = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+  ctx.append(el("div", { className: "card-k", text: "玩家上下文" }));
+  const ctxText = el("p", { className: "hint", text: `赛季 ${SEASON} · 玩家 ${getPlayerId() || "mvp-player"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。` });
+  ctx.append(ctxText);
+  const refreshBtn = el("button", { text: "刷新完成状态", className: "btn", attrs: { style: "margin-top:8px" } });
+  ctx.append(refreshBtn);
+  host.append(ctx);
+  const questBox = el("div", { className: "cards", attrs: { style: "grid-template-columns:repeat(auto-fill,minmax(360px,1fr));margin-top:14px" } });
+  host.append(questBox);
+  const loadQuests = async (): Promise<void> => {
+    const pid = getPlayerId() || "mvp-player";   // 点击时现读 ⛔ 渲染时快照（B181 走查实锤：注册后回本页刷新必须查新 pid——懒加载面板不重渲染）
+    ctxText.textContent = `赛季 ${SEASON} · 玩家 ${pid}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。`;
+    questBox.textContent = "";
+    refreshBtn.textContent = "查询中…";
+    try {
+      const st = await api.tutorialQuest(SEASON, pid);
+      for (const q of st.quests) {
+        const c = el("div", { className: "card", attrs: { style: q.passed ? "border-color:var(--ok);" : "" } });
+        const head = el("div", { className: "card-k" });
+        head.append(el("span", { text: `${q.passed ? "✓" : "○"} 任务 ${q.no} · ${q.title}` }));
+        head.append(el("span", { className: `badge ${q.passed ? "badge-ok" : "badge-src-api"}`, text: q.passed ? "已完成" : "待完成" }));
+        c.append(head);
+        c.append(el("p", { className: "hint", style: "margin-top:8px", text: q.task }));
+        c.append(el("div", { className: "mono", attrs: { style: "font-size:12px;margin-top:6px;color:var(--ink-2)" }, text: `服务端事实：${q.evidence}` }));
+        c.append(el("div", { className: "hint", attrs: { style: "font-size:11px;margin-top:6px" }, text: q.hint }));
+        if (q.target) {
+          const goLabel: Record<string, string> = { "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-loan": "去贷款 →" };
+          const go = el("button", { text: goLabel[q.target] ?? "去做 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
+          go.addEventListener("click", () => {
+            (document.querySelector(`#tabs button[data-panel="${q.target}"]`) as HTMLButtonElement | null)?.click();
+          });
+          c.append(go);
+        }
+        questBox.append(c);
+      }
+    } catch (e) {
+      questBox.append(el("div", { className: "empty", text: `⛔ 任务状态拉取失败：${String(e)}` }));
+    }
+    refreshBtn.textContent = "刷新完成状态";
+  };
+  refreshBtn.addEventListener("click", () => void loadQuests());
+  await loadQuests();
+  // ---- 知识角（选修）：D188 15 关问答降级折叠区 ----
+  const corner = el("details", { attrs: { style: "margin-top:18px" } });
+  corner.append(el("summary", { text: "知识角（选修）· 15 关问答——市场与回测陷阱（判定服务端引擎同源）", attrs: { style: "cursor:pointer;color:var(--ink-2)" } }));
+  const cbox = el("div");
+  corner.append(cbox);
+  host.append(corner);
+  await renderKnowledgeCorner(cbox);
+  await appendTeachAudit(host);
+}
+
+async function renderKnowledgeCorner(host: HTMLElement): Promise<void> {
+  // D188 互动化 15 关（D190 降级知识角选修）：顺序解锁问答——进度 localStorage
+  // 客户端自治（问答本就是自测性质 ⛔ 影响真实游戏状态——与服务端事实派生的
+  // 主线任务链分道）；file 模式已在 renderTeaching 前置拦（到这里必为 api）。
+  host.textContent = "";
   const { levels } = await api.teachingLevels();
   let done = loadTeachProgress();
   let active: number = levels.find(l => !done.includes(l.level))?.level ?? levels[levels.length - 1].level;
@@ -833,11 +894,11 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   const barRow = el("div", { className: "row", style: "margin-top:8px;align-items:center" });
   for (const m of levels) {
     const b = el("span", { className: `badge ${done.includes(m.level) ? "badge-ok" : "badge-src-file"}`, attrs: { style: "cursor:pointer", title: `关 ${m.level} · ${m.title}` }, text: done.includes(m.level) ? `${m.level}✓` : `${m.level}` });
-    b.addEventListener("click", () => { active = m.level; void renderTeaching(host); });
+    b.addEventListener("click", () => { active = m.level; void renderKnowledgeCorner(host); });
     barRow.append(b);
   }
   const reset = el("button", { text: "重置进度", className: "btn", attrs: { style: "margin-left:12px" } });
-  reset.addEventListener("click", () => { saveTeachProgress([]); void renderTeaching(host); });
+  reset.addEventListener("click", () => { saveTeachProgress([]); void renderKnowledgeCorner(host); });
   barRow.append(reset);
   bar.append(barRow);
   host.append(bar);
@@ -902,7 +963,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
               saveTeachProgress(done);
             }
             const next = el("button", { text: "下一关 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
-            next.addEventListener("click", () => void renderTeaching(host));
+            next.addEventListener("click", () => void renderKnowledgeCorner(host));
             result.append(next);
             toast(`关 ${m.level}「${m.title}」通关`, "ok");
           } else {
@@ -921,7 +982,6 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
     c.append(btnRow, result);
     grid.append(c);
   }
-  await appendTeachAudit(host);
 }
 
 // ============================================================

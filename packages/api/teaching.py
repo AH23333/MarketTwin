@@ -10,6 +10,9 @@
 #   GET  /teaching/levels           关卡元数据列表（kind/title——无场景无选项）
 #   GET  /teaching/level/<n>        单关完整面（场景 + 选项——⛔ 答案/讲解）
 #   POST /teaching/level/<n>/attempt {answer} → 判定（passed/outcome/explanation/engine）
+# D190（B181）：主线易位为第一局任务链（QUESTS + quest_status——判定 = 真实
+# 状态谓词派生）；上方 15 关问答降为知识角选修（端点零动——客户端折叠降级）。
+#   GET  /teaching/quest/<sid>/<pid> → 任务链现读状态（完成 = 事实派生 ⛔ 打卡）
 from decimal import Decimal
 
 from levels.checks import run_level_check
@@ -230,3 +233,52 @@ def attempt(level_no: int, answer: str) -> "dict | None":
     explanation = lv["_explanation"] if passed else lv["_wrong"].get(answer, "再想想——提示就在场景数据里。")
     return {"level": level_no, "kind": lv["kind"], "passed": passed,
             "outcome": outcome, "explanation": explanation, "engine": engine}
+
+
+# ---------- D190（B181）：第一局任务链（真实流程引导——判定 = 真实状态谓词） ----------
+# 形态（用户拍板「真实流程引导」——D188 问答互动降为知识角选修，主线易位）：
+# 每任务 = 真实游戏动作（注册入季/成交/借贷），完成态 = 服务端现读真实库派生
+# （⛔ localStorage 打卡 ⛔ 预设文案假触发）：join ⇒ account_states 有行、
+# first_fill ⇒ achievements「赛季首笔交易」落账（成交口径——拒单也是课：拒单
+# 任务保持未完成，玩家看回执原因再试）、loan ⇒ loan_principal > 0、毕业关 =
+# 前三派生（纯指路阅读——诚实标注无独立谓词）。教学面无状态维持（B178 纪律：
+# 零库表零会话——完成 = 事实的函数，非打卡记录）。
+
+QUESTS: list[dict] = [
+    {"no": 1, "key": "join", "target": "p-console",
+     "title": "注册并入季",
+     "task": "到「主控台 → 玩家」段：注册你的玩家 id（幂等），再点「当前玩家入季」——初始资金 100 万到账。",
+     "hint": "判定 = account_states 有 (赛季, 玩家) 行——入季即事实。"},
+    {"no": 2, "key": "first_fill", "target": "p-trade",
+     "title": "第一笔成交",
+     "task": "到「交易台」：挑一只标的市价买入 100 股——信号日次日 open 成交；拒单也是课（看回执原因再试）。",
+     "hint": "判定 = 成就「赛季首笔交易」落账（achievements）——成交即事实。"},
+    {"no": 3, "key": "loan", "target": "p-loan",
+     "title": "借第一笔钱",
+     "task": "到「贷款」tab：借入 200,000 加杠杆——注意净值/负债比跌破 0.30 触发强平报警。",
+     "hint": "判定 = loan_principal > 0（account_states）——借款即事实。"},
+    {"no": 4, "key": "graduation", "target": "",
+     "title": "毕业 · 进阶指路",
+     "task": "第一局上手完成。进阶：「结算」tab（盲池分位/赛季结算——写面需 secret）、「ML 实验室」（浏览器训模型提交信号）、「T1 工作台」（积木回测）、知识角 15 关（市场与回测陷阱问答）。",
+     "hint": "毕业 = 前三任务派生全过（纯指路阅读——无独立谓词，诚实标注）。"},
+]
+
+
+def quest_status(*, joined: bool, first_trade: bool,
+                 loan_principal: Decimal) -> "list[dict]":
+    """第一局任务链状态（纯函数 ⛔ I/O——真实三事实入参 → 逐任务 passed/evidence
+    派生；server.py 接线现读：joined = account_states 行 / first_trade =
+    achievements first_trade 落账 / loan_principal = 账户贷款本金现读）。
+    毕业关 = 前三合取派生（⛔ 独立打卡态——无第二事实源）。"""
+    done3 = joined and first_trade and loan_principal > 0
+    passed = {"join": joined, "first_fill": first_trade,
+              "loan": loan_principal > 0, "graduation": done3}
+    evidence = {
+        "join": "account_states 有行" if joined else "account_states 无行（未入季）",
+        "first_fill": "achievements first_trade 落账" if first_trade
+                      else "first_trade 未落账（无成交）",
+        "loan": f"loan_principal = {loan_principal}",
+        "graduation": "前三任务全过（派生）" if done3 else "前三任务未全过（派生）",
+    }
+    return [dict(q, passed=passed[q["key"]], evidence=evidence[q["key"]])
+            for q in QUESTS]

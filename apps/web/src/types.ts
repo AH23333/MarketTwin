@@ -65,6 +65,25 @@ export interface TeachingAttempt {
   engine: { level: number; check_passed: boolean | null; evidence: Record<string, string> };
 }
 
+// D190（B181）第一局任务链：真实流程引导（完成态 = 服务端现读真实库派生
+// ⛔ localStorage 打卡——joined/first_fill/loan 三谓词 + 毕业关前三合取派生）
+export interface TutorialQuest {
+  no: number;
+  key: "join" | "first_fill" | "loan" | "graduation";
+  target: string;
+  title: string;
+  task: string;
+  hint: string;
+  passed: boolean;
+  evidence: string;
+}
+
+export interface TutorialQuestStatus {
+  season_id: string;
+  player_id: string;
+  quests: TutorialQuest[];
+}
+
 // 视图命名（G008/D30 防线：WIRE 契约类名 Bar/Fill/Reject/Position/AccountState 等 ⛔ 在此手写；
 // 下列 interface 是 HTTP 响应投影形——*View 后缀显式分道，⛔ 与契约语义混同）
 // ⚠ 盘上契约现读（B087 浏览器实测咬出）：GET /account positions 仅 symbol_id/qty/cost_basis
