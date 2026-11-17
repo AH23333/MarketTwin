@@ -1987,6 +1987,19 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
         card("入季赛季数", String(r.seasons.length)));
       profileOut.append(head);
       profileOut.append(medalWall(r.seasons));   // B158（D179 ②）：奖牌墙——跨季奖牌/段位计数
+      // B182：档案成就面接线——D183（B172）服务端 achievements 键前端漏渲染（走查实锤：
+      // 服务端有数据 first_trade、前端档案区只画奖牌墙+战绩表）；名称/排序（achieved_at
+      // DESC）服务端单源现读 ⛔ 前端第二套文案；达成时刻 title 悬停可见。
+      const achWall = el("div", { className: "medal-wall", style: "margin-top:10px" });
+      if (!r.achievements.length) {
+        achWall.append(el("span", { className: "hint", text: "暂无成就——里程碑达成后展示（首笔交易/净值越线/结算定版）" }));
+      } else {
+        for (const a of r.achievements) {
+          achWall.append(el("span", { className: "medal-chip",
+            attrs: { title: `达成 ${a.achieved_at}` }, text: `${a.name} · ${a.season_id}` }));
+        }
+      }
+      profileOut.append(achWall);
       const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
       const t = el("table");
       const thead = el("thead");

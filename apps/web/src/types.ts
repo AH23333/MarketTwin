@@ -347,11 +347,18 @@ export interface PlayerSeasonView {
   medal?: string;
   results_frozen: boolean;
 }
+export interface PlayerAchievementView {
+  achievement_id: string;
+  name: string;
+  season_id: string;
+  achieved_at: string;
+}
 export interface PlayerProfileView {
   player_id: string;
   display_name: string;
   created_at: string;
   seasons: PlayerSeasonView[];
+  achievements: PlayerAchievementView[];   // D183（B172）服务端已有键——B182 前端补接线
 }
 
 // POST /season/{sid}/open（D172——幂等 opened_at ⛔ 漂移）
