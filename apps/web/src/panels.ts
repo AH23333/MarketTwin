@@ -664,12 +664,12 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
 export async function renderLoan(host: HTMLElement): Promise<void> {
   host.textContent = "";
   loanHostRef = host;   // 自存 host——doLoan 成功后 renderLoanHost 回刷本面板（B111 修错接线）
-  host.append(panelShell("两融借款", "日息 0.05%（年化 ~18.25%）——利息优先偿还（两融惯例）——额度 ≤ 初始现金 2x"));
+  host.append(panelShell("两融借款", "借款利率 0.05%/日（年化 ~18.25%）——利息在赛季结算时按单日一次计提（持有期间「应计利息」不逐日累加，显示 0 属正常）；还款优先冲抵利息——额度 ≤ 初始现金 2x"));
   if (SRC !== "api") {   // file 模式显式引导卡（B111：原走「发请求→红错」路径）
     host.append(fileOnlyBadge());
     const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     g.append(el("div", { className: "card-k", text: "贷款为 api 交互面" }),
-      el("p", { className: "hint", text: "本地文件模式无贷款数据拷贝——从服务端打开（?src=api&port=NNNN）后可读（日息服务端计提）。" }));
+      el("p", { className: "hint", text: "本地文件模式无贷款数据拷贝——从服务端打开（?src=api&port=NNNN）后可读（利息在服务端结算时一次计提）。" }));
     host.append(g);
     return;
   }
@@ -685,8 +685,8 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   const cards = el("div", { className: "cards" });
   cards.append(
     numCard("未偿本金", principal),
-    numCard("应计利息", Number(loan.interest_accrued)),
-    card("日息率", loan.daily_rate, "按日单利计息"),
+    numCard("应计利息", Number(loan.interest_accrued), 2, "结算时一次计提——持有期间为 0 属正常"),
+    card("日息率", loan.daily_rate, "单利只对本金——结算时按单日一次计提"),
     card("额度进度", `${pct.toFixed(1)}%`, `上限 ${fmt.money(BORROW_LIMIT_FRONTEND)}`),
   );
   host.append(cards);
@@ -1035,10 +1035,10 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     return;
   }
   host.append(playerBadge());   // D178（B157）：玩家上下文徽章——单结算按钮随会话玩家显隐
-  if (!getSecret()) {
+  if (!getSecret() && !getAuthToken()) {
     const c = el("div", { className: "card", style: "border-color:var(--warn)" });
-    c.append(el("div", { className: "card-k", text: "先输入管理口令" }),
-      el("p", { className: "hint", text: "结算/排名为管理操作——请先到「交易台」顶部输入管理口令（与启动服务端时一致）。" }));
+    c.append(el("div", { className: "card-k", text: "先登录或输入管理口令" }),
+      el("p", { className: "hint", text: "查询盲池分位需注册账户登录（「账号」页）或管理口令其一；批量/单结算仍为管理操作——需管理口令。" }));
     host.append(c);
   }
   const row = el("div", { className: "row", style: "margin-top:12px" });
@@ -1106,7 +1106,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   }
 
   rankBtn.addEventListener("click", async () => {
-    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
     rankBtn.textContent = "…";
     try {
       const r = await api.rank();
@@ -1118,7 +1118,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       out.textContent = "";
       out.append(cards, el("div", { className: "hint", text: r.recompute }));
       toast("分位已刷新（服务端重算）", "ok");
-    } catch (e) { toast(`rank 失败（多为缺合成盘注册快照或管理口令未输入）：${String(e)}`, "err"); }
+    } catch (e) { toast(`查询分位失败（多为缺合成盘注册快照，或未登录且无管理口令）：${String(e)}`, "err"); }
     rankBtn.textContent = "查询盲池分位（服务端重算）";
   });
   settleBtn.addEventListener("click", async () => {
@@ -1287,14 +1287,14 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "本地文件模式不支持回测" }),
-      el("p", { className: "hint", text: "回测为管理操作（需口令 + 记账）——以 ?src=api&port=NNNN 打开后操作。" }));
+      el("p", { className: "hint", text: "回测需注册账户登录或管理口令（服务端记账）——以 ?src=api&port=NNNN 打开后操作。" }));
     host.append(c);
     return;
   }
-  if (!getSecret()) {
+  if (!getSecret() && !getAuthToken()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "先输入管理口令" }),
-      el("p", { className: "hint", text: "回测为管理操作——请先到「交易台」顶部输入管理口令（与启动服务端时一致）。" }));
+    c.append(el("div", { className: "card-k", text: "先登录或输入管理口令" }),
+      el("p", { className: "hint", text: "运行回测需注册账户登录（「账号」页）或管理口令其一。" }));
     host.append(c);
   }
 
@@ -1320,7 +1320,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（E111/E112 探针同款）", "ok"); });
 
   runBtn.addEventListener("click", async () => {
-    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
     let dsl: unknown;
     try { dsl = JSON.parse(ta.value); } catch { toast("编辑器内容不是合法 JSON——请先修正", "err"); return; }
     if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
@@ -1356,7 +1356,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
       let diag = "";
-      if (code === 401) diag = "口令校验失败——检查「交易台」顶部输入的口令与启动服务端时是否一致";
+      if (code === 401) diag = "未登录且口令不符——先到「账号」页注册/登录，或检查「交易台」顶部口令与启动服务端时是否一致";
       else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k）——按报文修树";
       else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位）";
       else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——数据面归一）——检查快照完整性";

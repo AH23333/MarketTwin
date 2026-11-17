@@ -1004,6 +1004,24 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                " WHERE player_id=?", (pid,)).fetchone()
             return prow is not None and prow[0] == user
 
+        def _auth_progression(self) -> bool:
+            """D193（B188 D13 落地）：进阶动作（rank/backtest）免管理口令——
+            用户拍板「都免口令（按用户注册后的开户市场账户为准，而不是口令）」。
+            鉴权 = ① X-Server-Secret（管理员/本地全权——既有证人零破坏向后兼容）
+            或 ② X-Auth-Token 有效会话（注册账户登录态——开户账户口径）。
+            游客（无账户无口令）⇒ False（D191「注册才算数」同族——进阶动作 =
+            注册后内容）；管理面（open/settle/archive/bots）走 _check_secret
+            独立闸 ⛔ 受影响——token ⛔ 沾光管理权；ml/experiment 端点 ⛔ 在
+            D13 范围（secret 闸维持——同类残留 B188 账本已提请）。"""
+            if self._check_secret():
+                return True
+            con = sqlite3.connect(str(db_path))
+            try:
+                _ensure_schema(con)   # 分支惯例同构（auth_sessions 首触可存在）
+                return self._session_user(con) is not None
+            finally:
+                con.close()
+
         def do_GET(self):
             parts = [p for p in self.path.split("/") if p]
             try:
@@ -2364,8 +2382,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # N 服务端记账 ⛔ 重置/⛔ 客户端传）；metrics = experiment.metrics
                 # 物理单源（D164）。输入校验拒（validate_dsl）⇒ 400；
                 # 数据面坏（缺格/非正价）⇒ 503（D71 同族归一）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # D193（B188）：鉴权 = secret 或注册账户 token（D13 免口令——
+                # 「按开户账户而非口令」）；游客仍 401。
+                if not self._auth_progression():
+                    return self._json(401, {"error": "⛔ 回测需注册账户登录或管理口令"})
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -2646,10 +2666,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                         "players": players_out,   # D174：per-账户分组（additive）
                                         "recompute": "server-side（D71——快照等权组合）"})
             if len(parts) == 3 and parts[0] == "season" and parts[2] == "rank":
-                # B165（差距②重构）：前置闸自持（同 settle 段——rank ⛔ 读 body 但
-                #      解析即校验：坏 body 400 现语义保持——闸序同构零漂移）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})   # ⛔回显 secret 值
+                # B165（差距②重构）：前置闸自持（rank ⛔ 读 body 但解析即校验：
+                #      坏 body 400 现语义保持——闸序同构零漂移）。
+                # D193（B188）：鉴权 = secret 或注册账户 token（D13 免口令——
+                # 「按开户账户而非口令」）；游客仍 401（⛔回显 secret 值）。
+                if not self._auth_progression():
+                    return self._json(401, {"error": "⛔ 查询分位需注册账户登录或管理口令"})
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
