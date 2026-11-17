@@ -2392,8 +2392,9 @@ export function helpHTML(): string {
 // 形态：一账号多档案（拍板①）+ 登录后玩家操作免 secret（拍板②——token 走
 // X-Auth-Token，服务端 _auth_write 归属判定）+ 旧本地档案保留不迁移（拍板③
 // ⛔ 认领）；管理面（开赛/结算/归档/bots）仍需 secret（secret 体系并行 ⛔ 替代）。
-// token/当前玩家 = sessionStorage 本会话态（secret/玩家先例——刷新丢回登录面）。
-const USERNAME_RE_FRONTEND = /^[A-Za-z0-9_-]{3,32}$/;   // 服务端 USERNAME_RE 同源现读
+// 当前玩家 = sessionStorage 本会话态（secret/玩家先例——刷新丢回 MVP 面）；
+// token = localStorage 本机持久（D194/B189——开局页「继续游戏」配套；7 天 TTL 服务端权威，/auth/me 校验失效清态）。
+export const USERNAME_RE_FRONTEND = /^[A-Za-z0-9_-]{3,32}$/;   // 服务端 USERNAME_RE 同源现读（B189 起供 main.ts 开局页复用）
 
 export async function renderAuth(host: HTMLElement): Promise<void> {
   host.textContent = "";   // renderActive 先塞骨架屏——渲染函数自清场（B174 频闪教训）
@@ -2430,7 +2431,7 @@ function renderAuthForms(box: HTMLElement): void {
   // ---- 登录卡 ----
   const loginCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
   loginCard.append(el("div", { className: "card-k", text: "登录" }),
-    el("p", { className: "hint", text: "登录态仅存本页（刷新后重新登录；服务端 7 天有效期）。登录后本会话玩家操作免管理口令。" }));
+    el("p", { className: "hint", text: "登录态本机持久（7 天服务端有效期——刷新自动续用，开局页一键「继续游戏」）。登录后玩家操作免管理口令。" }));
   const loginU = el("input", { attrs: { placeholder: "用户名", style: "max-width:220px" } }) as HTMLInputElement;
   const loginP = el("input", { attrs: { placeholder: "密码", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
   const loginBtn = el("button", { text: "登录", className: "btn btn-accent" });

@@ -2,6 +2,8 @@
 // file 模式 = 运行时拷贝 ./snapshot.json + ./audit.json（⛔ 交互端点——「⛔ 假交互」纪律延续）；
 // api 模式 = http://127.0.0.1:{port} 直连 packages/api/server.py（⛔ 发明端点/参数）。
 // secret 纪律（D55/D100）：env 真值只在服务端；前端用户自输、sessionStorage 本会话态、⛔ 进 URL/localStorage。
+// 登录 token 例外（D194/B189 开局页配套）：localStorage 本机持久——「继续游戏」一键续玩；
+// 7 天 TTL 服务端权威裁决，/auth/me 校验失败即清态回开局面；secret 仍 sessionStorage 不动。
 
 import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
@@ -133,19 +135,19 @@ export function setPlayerId(v: string): void {
   } catch { /* 存不上不阻塞演示——操作时需现输 */ }
 }
 
-// ---------------- 账号登录态（D186/B175 拍板②：sessionStorage 本会话态——secret 同款先例） ----------------
+// ---------------- 账号登录态（D194/B189 翻 D186 拍板②：localStorage 本机持久——开局页「继续游戏」配套） ----------------
 export function getAuthToken(): string {
   try {
-    return sessionStorage.getItem("markettwin.token") ?? "";
+    return localStorage.getItem("markettwin.token") ?? "";
   } catch {
-    return "";   // 沙箱拒绝 sessionStorage ⇒ 空（未登录态——auth 端点自然 401 显式暴露）
+    return "";   // 沙箱拒绝 localStorage ⇒ 空（未登录态——auth 端点自然 401 显式暴露）
   }
 }
 export function setAuthToken(v: string): void {
   try {
-    if (v) sessionStorage.setItem("markettwin.token", v);
-    else sessionStorage.removeItem("markettwin.token");
-  } catch { /* 存不上不阻塞演示——登录态每次会话现登 */ }
+    if (v) localStorage.setItem("markettwin.token", v);
+    else localStorage.removeItem("markettwin.token");
+  } catch { /* 存不上不阻塞——开局页/账号页每次现登 */ }
 }
 
 // ---------------- 端点词汇表（唯一出处 = server.py 现读） ----------------

@@ -438,7 +438,7 @@ export interface AuthRegisterResultView {
   idempotent?: boolean;
 }
 
-// POST /auth/login（token 32 字节 urlsafe——本会话态 sessionStorage；⛔ 进 URL/日志）
+// POST /auth/login（token 32 字节 urlsafe——本机持久 localStorage（D194/B189 开局页「继续游戏」）；⛔ 进 URL/日志）
 export interface AuthLoginResultView {
   token: string;
   username: string;

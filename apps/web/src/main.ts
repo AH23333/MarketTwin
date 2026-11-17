@@ -7,13 +7,13 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api } from "./api.js";
+import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken } from "./api.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
   renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
-  resetPanelsCache,
+  resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
 
 // ============================================================
@@ -23,10 +23,11 @@ async function boot(): Promise<void> {
   chipWire();
   themeWire();
   panelWire();
+  entryGate();                 // B189 开局页（外壳批一）：标题页先行——不阻塞后台预检/首屏渲染
   await preflight();
   await renderActive();        // 缺省 = market
   syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
-  maybeCoach();                // B177 新手引导：首访 coach mark（先玩后注册——无弹墙）
+  maybeCoach();                // B177 新手引导：情境化 coach（api 欢迎语已让位 B189 开局页——⛔ 双弹）
 }
 
 // ---------- 新手引导（B177 整个重做：先玩后注册 + 情境化一次性 coach mark） ----------
@@ -46,12 +47,9 @@ function coachMark(key: string, msg: string, ms = 5600): void {
 }
 
 function maybeCoach(): void {
-  // 首访欢迎（一次）：api = 直接玩（D191/B183 恢复先玩后注册——欢迎语承诺 = 真路：
-  // 演示账户写面服务端免鉴权，「去交易台买第一单」实测真能成交）；file = 只读说明
-  if (SRC === "api") {
-    coachMark("welcome",
-      "欢迎——真实/合成/盲盘三盘对照，量的是盘间落差。无需注册：去「交易台」用演示账户直接买第一单；想保留战绩，成交后再到「账号」注册");
-  } else {
+  // 首访欢迎（一次）：file = 只读说明（api 模式欢迎语由 B189 开局页承载——移除此处 ⛔ 双弹，
+  // B183 路人走查教训：两 toast 叠加互抢注意力）
+  if (SRC !== "api") {
     coachMark("welcome",
       "当前为本地文件模式（只读快照——行情可看、交互禁用）——本地起服后以 ?src=api&port=NNNN 打开即可实盘");
   }
@@ -80,6 +78,111 @@ function tabCoach(panelId: string): void {
     coachMark("ml",
       "在浏览器里写 Python 训模型：模型只交信号（目标仓位），正式成绩只认服务端重跑；数据集里埋了中性名陷阱列——误用即未来信息、成绩作废", 7000);
   }
+}
+
+// ---------- B189 开局页（外壳批一）：全屏标题页——游客直进 / 注册登录 / 继续游戏 ----------
+// 用户痛点拍板①：游戏第一屏应是标题页而非 14 tab 平铺；先玩后注册（D191）不翻案——
+// 「游客直接玩」保持大按钮。登录态本机持久（D194 翻 D186 sessionStorage 面）：
+// token 进 localStorage，7 天 TTL 服务端权威，/auth/me 校验失败即清态回标准开局面。
+function entryGate(): void {
+  if (SRC !== "api") return;   // file 模式无开局页（只读快照——welcome coach 照旧）
+  const root = document.getElementById("entry-root");
+  if (!root) return;
+  root.textContent = "";
+  root.hidden = false;
+  const closeEntry = (): void => { root.hidden = true; root.textContent = ""; };
+
+  const box = el("div", { className: "entry-box" });
+  box.append(
+    el("div", { className: "entry-brand mono", text: "◤ MarketTwin" }),
+    el("h1", { className: "entry-title", text: "双盘对照投资游戏" }),
+    el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照，量的是盘间落差——先玩后注册，战绩随时保留" }),
+  );
+
+  // ---- 已登录续玩卡（localStorage token → /auth/me 校验——服务端 401 权威裁决） ----
+  const contCard = el("div", { className: "entry-cont" });
+  contCard.hidden = true;
+  const contBtn = el("button", { className: "btn btn-accent entry-cta", text: "继续游戏" });
+  const switchBtn = el("button", { className: "btn entry-alt", text: "换个账号（登出）" });
+  contBtn.addEventListener("click", () => closeEntry());
+  switchBtn.addEventListener("click", () => {
+    setAuthToken("");
+    contCard.hidden = true;
+    toast("已登出——可用下方表单登录其他账号，或游客直接玩", "info");
+  });
+  contCard.append(contBtn, switchBtn);
+  box.append(contCard);
+  const tok = getAuthToken();
+  if (tok) {
+    void api.authMe().then((me) => {
+      contBtn.textContent = `继续游戏（${me.username}）`;
+      contCard.hidden = false;
+    }).catch(() => { setAuthToken(""); });   // 过期/无效——清态回标准开局面（服务端权威）
+  }
+
+  // ---- 游客直进（演示账户——D191 免注册可玩不翻案） ----
+  const guestBtn = el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（演示账户）" });
+  guestBtn.addEventListener("click", () => {
+    closeEntry();
+    toast("已进入——去「交易台」用演示账户买第一单", "info");
+  });
+  box.append(guestBtn);
+
+  // ---- 注册 / 登录卡（注册成功自动登录并进入；服务端幂等/冲突权威裁决） ----
+  const formCard = el("div", { className: "card entry-card" });
+  formCard.append(
+    el("div", { className: "card-k", text: "注册 / 登录（保留战绩）" }),
+    el("p", { className: "hint", text: "用户名 3-32 位字母数字_-；密码 6-128 位。登录态本机持久（7 天有效期），下次开局页一键继续。" }),
+  );
+  const uIn = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", autocomplete: "username" } }) as HTMLInputElement;
+  const pIn = el("input", { attrs: { placeholder: "密码（6-128 位）", type: "password", autocomplete: "current-password" } }) as HTMLInputElement;
+  const loginBtn = el("button", { text: "登录", className: "btn" });
+  const regBtn = el("button", { text: "注册并进入", className: "btn btn-accent" });
+  const formRow = el("div", { className: "row" });
+  formRow.append(uIn, pIn, loginBtn, regBtn);
+  const errP = el("p", { className: "hint entry-err", text: "" });
+  formCard.append(formRow, errP);
+  box.append(formCard);
+
+  async function doEntryLogin(username: string, password: string): Promise<void> {
+    loginBtn.textContent = "…";
+    regBtn.textContent = "…";
+    try {
+      const r = await api.authLogin(username, password);
+      setAuthToken(r.token);
+      closeEntry();
+      toast(`欢迎回来：${r.username}——去「交易台」继续你的对局`, "ok");
+      return;
+    } catch (e) {
+      errP.textContent = `登录被拒：${String(e)}`;
+    }
+    loginBtn.textContent = "登录";
+    regBtn.textContent = "注册并进入";
+  }
+  loginBtn.addEventListener("click", () => {
+    const u = uIn.value.trim(), p = pIn.value;
+    if (!u || !p) { errP.textContent = "用户名/密码不能为空"; return; }
+    void doEntryLogin(u, p);
+  });
+  regBtn.addEventListener("click", () => {
+    const u = uIn.value.trim(), p = pIn.value;
+    if (!USERNAME_RE_FRONTEND.test(u)) { errP.textContent = "用户名格式不对（3-32 位字母数字_-）"; return; }
+    if (p.length < 6 || p.length > 128) { errP.textContent = "密码长度须为 6-128 位"; return; }
+    regBtn.textContent = "…";
+    void api.authRegister(u, p).then(async (r) => {
+      toast(`注册完成：${u}（${r.idempotent ? "幂等——已注册" : "新注册"}）`, "ok");
+      await doEntryLogin(u, p);
+    }).catch((e: unknown) => {
+      errP.textContent = `注册被拒：${String(e)}`;
+      regBtn.textContent = "注册并进入";
+    });
+  });
+
+  // Enter 提交（登录优先——注册走显式按钮）
+  pIn.addEventListener("keydown", (e) => { if (e.key === "Enter") loginBtn.click(); });
+  uIn.addEventListener("keydown", (e) => { if (e.key === "Enter") loginBtn.click(); });
+
+  root.append(box);
 }
 
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
