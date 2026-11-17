@@ -430,6 +430,23 @@ export interface DataHealthView {
   sources: SourceHealthRow[];
 }
 
+// GET /data/quotes（B190/D195——游戏外壳批二·交易台标的点选：LIVE 可交易标的
+// 最新行情公开读面——点选列表「代码/最新价/涨跌」实底；⛔ secret 公开语义）
+export interface LiveQuote {
+  symbol_id: string;
+  ts: string;                    // 最新 bar 日期（字符串日期面 ⛔ 时区运算）
+  close: string;                 // 最新收盘（字符串 Decimal——服务端 CAST 现读）
+  prev_close: string | null;     // 前收（仅一根 bar ⇒ null——涨跌 web 派生，诚实缺省）
+  volume: number;
+}
+
+export interface QuotesView {
+  ok: boolean;
+  service: string;
+  generated_at: string;          // I4 服务端权威
+  quotes: LiveQuote[];           // symbol_id 字典序（服务端现读）
+}
+
 // ---------------- D186（B175 登录体系序一）：账号鉴权面 ----------------
 // POST /auth/register（开放注册——⛔ secret；幂等 = 同用户名同密码 200/异密码 400）
 export interface AuthRegisterResultView {

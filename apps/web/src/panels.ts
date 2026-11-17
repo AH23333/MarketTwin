@@ -9,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView } from "./types.js";
+import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -348,6 +348,15 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     }
   } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
 
+  // B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的最新行情——
+  // 「股票代码还要自己找，来回切换麻烦」痛点收口（点选 ⛔ 手填黑箱）。
+  // 不可得 ⇒ 如实降级（列表空 + 原因显式——手填仍可，服务端 D103 权威校验兜底）。
+  let quotes: LiveQuote[] = [];
+  let quotesErr = "";
+  try {
+    quotes = (await api.dataQuotes()).quotes;
+  } catch (e) { quotesErr = String(e); }
+
   const secCard = el("div", { className: "card" });
   // B184（用户拍板②界面路人化）：X-Server-Secret 卡标签路人化——玩家语言
   // 「管理口令」；原「X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）」
@@ -383,7 +392,76 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     f.append(node);
     return f;
   };
-  const sym = el("input", { attrs: { placeholder: "股票代码，例 600165" } }) as HTMLInputElement;
+  // B190/D195（游戏外壳批二）：股票代码点选器——输入框 + 下拉列表
+  // （代码/最新价/涨跌——涨跌 web 派生：prev_close null ⇒ 不显（诚实缺省 ⛔ 假 0）；
+  // 行选中 pointerdown preventDefault ⛔ blur 竞态——市场页表格行点选先例）。
+  const symPick = el("div", { className: "sym-pick" }) as HTMLDivElement;
+  const sym = el("input", { attrs: { placeholder: "输入或点选股票代码，例 600165", autocomplete: "off" } }) as HTMLInputElement;
+  const symDrop = el("div", { className: "sym-drop" }) as HTMLDivElement;
+  symDrop.hidden = true;
+  const symHint = el("div", { className: "sym-hint" });
+  symPick.append(sym, symDrop, symHint);
+  function dayPct(q: LiveQuote): number | null {
+    if (q.prev_close === null) return null;
+    const prev = parseFloat(q.prev_close);
+    if (!(prev > 0)) return null;
+    return ((parseFloat(q.close) - prev) / prev) * 100;
+  }
+  function renderDrop(): void {
+    symDrop.textContent = "";
+    if (!quotes.length) return;
+    const kw = sym.value.trim().toLowerCase();
+    const rows = quotes.filter((q) => !kw || q.symbol_id.toLowerCase().includes(kw)).slice(0, 60);
+    if (!rows.length) return;
+    for (const q of rows) {
+      const row = el("button", { className: "sym-row" }) as HTMLButtonElement;
+      row.type = "button";
+      row.append(el("span", { className: "mono sym-code", text: q.symbol_id }));
+      row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+      const d1 = dayPct(q);
+      row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
+        text: d1 === null ? "—" : fmt.pct(d1) }));
+      row.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();              // ⛔ 先 blur 后 click 竞态
+        sym.value = q.symbol_id;
+        symDrop.hidden = true;
+        renderSymHint();
+      });
+      symDrop.append(row);
+    }
+    symDrop.hidden = false;
+  }
+  function renderSymHint(): void {
+    symHint.textContent = "";
+    if (quotesErr) {
+      symHint.append(el("span", { className: "hint", text: `行情列表不可得（${quotesErr}）——仍可手填代码，下单以服务端校验为准` }));
+      return;
+    }
+    if (!quotes.length) {
+      symHint.append(el("span", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码，下单以服务端校验为准" }));
+      return;
+    }
+    const v = sym.value.trim();
+    if (!v) {
+      symHint.append(el("span", { className: "hint", text: `可交易标的 ${quotes.length} 只——点击代码框选择` }));
+      return;
+    }
+    const q = quotes.find((x) => x.symbol_id === v);
+    if (!q) {
+      symHint.append(el("span", { className: "hint", text: "该代码不在可交易列表——下单以服务端校验为准" }));
+      return;
+    }
+    symHint.append(el("span", { text: "最新" }),
+      el("b", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+    const d1 = dayPct(q);
+    if (d1 !== null) symHint.append(el("span", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: fmt.pct(d1) }));
+    symHint.append(el("span", { className: "hint", text: `${q.ts} · 量 ${fmt.big(q.volume)}` }));
+  }
+  sym.addEventListener("focus", renderDrop);
+  sym.addEventListener("input", () => { renderDrop(); renderSymHint(); });
+  sym.addEventListener("blur", () => { symDrop.hidden = true; });
+  sym.addEventListener("keydown", (ev) => { if (ev.key === "Escape") symDrop.hidden = true; });
+  renderSymHint();
   const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric" } }) as HTMLInputElement;
   const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
   const otype = el("select") as HTMLSelectElement;
@@ -398,7 +476,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   }
   const limitIn = el("input", { attrs: { placeholder: "限价（元）", inputmode: "decimal" } }) as HTMLInputElement;
   const stopIn = el("input", { attrs: { placeholder: "触发价（元）", inputmode: "decimal" } }) as HTMLInputElement;
-  fg.append(mkField("股票代码", sym), mkField("数量（股）", qty),
+  fg.append(mkField("股票代码（点选）", symPick), mkField("数量（股）", qty),
     mkField("信号日（次日成交）", day), mkField("订单类型", otype),
     mkField("有效期", tif), mkField("限价", limitIn), mkField("触发价", stopIn));
 

@@ -1081,6 +1081,19 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                             "generated_at": _dt.datetime.now(
                                                 _dt.timezone.utc).isoformat(),
                                             "sources": live_store.source_health()})
+                if parts == ["data", "quotes"]:
+                    # B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的
+                    # 最新行情读面（每标的最新一根 + 前收——点选列表「代码/最新价/
+                    # 涨跌」实底；「股票代码还要自己找」痛点收口）。⛔ secret——
+                    # data/health 同款公开只读语义；live_store None ⇒ 503（同族）。
+                    if live_store is None:
+                        return self._json(503, {"error": "live_store ⛔ 未注入"
+                                                 "（行情点选需要）"})
+                    import datetime as _qdt
+                    return self._json(200, {"ok": True, "service": "markettwin-api",
+                                            "generated_at": _qdt.datetime.now(
+                                                _qdt.timezone.utc).isoformat(),
+                                            "quotes": live_store.latest_quotes("LIVE")})
                 if parts == ["probes", "teaching-demo"]:
                     # B041/D68：教学关演示审计只读端点（摘要口径——⛔ 真数据；先跑 pipelines/teaching_demo.py）
                     audit_p = Path(probes_root) / "b037-teaching-demo" / "audit.json"

@@ -13,7 +13,7 @@ import type {
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
-  MlDatasetView, MlWeight, MlExperimentResultView,
+  MlDatasetView, MlWeight, MlExperimentResultView, QuotesView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -159,6 +159,12 @@ export const api = {
   // 两键分组聚合（条数/标的数/min-max ts + freshness 三值分布）——⛔ secret 公开读面
   dataHealth(): Promise<DataHealthView> {
     return getJSON("/data/health");
+  },
+  // GET /data/quotes——LIVE 可交易标的最新行情（B190/D195 游戏外壳批二·交易台
+  // 标的点选：点选列表实底；⛔ secret 公开读面。file 模式 ⛔ JSON 映射——
+  // renderTrade api-only 交互面，file 假交互纪律延续）。
+  dataQuotes(): Promise<QuotesView> {
+    return getJSON("/data/quotes");
   },
   snapshot(): Promise<Snapshot> {
     return getJSON(`/season/${SEASON}/snapshot`);

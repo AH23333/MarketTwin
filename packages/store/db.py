@@ -89,6 +89,29 @@ class Store:
             "ORDER BY symbol_id", [board]).fetchall()
         return [str(r[0]) for r in rows]
 
+    def latest_quotes(self, board: str) -> list[dict]:
+        """B190/D195（游戏外壳批二）：每标的最新一根 bar + 前收（rn<=2 窗口）——
+        可交易标的点选列表实底（只读 ⛔ 写）。仅一根 bar ⇒ prev_close=None
+        （诚实缺省——涨跌由 web 派生 ⛔ 服务端代算）；board 隔离（LIVE 面）。"""
+        assert board in BOARD_VALUES
+        rows = self.con.execute(
+            "SELECT symbol_id, CAST(ts AS VARCHAR), CAST(close AS VARCHAR),"
+            " CAST(volume AS BIGINT) FROM ("
+            "  SELECT symbol_id, ts, close, volume,"
+            "         ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY ts DESC) AS rn"
+            "  FROM bars WHERE board=?) WHERE rn <= 2"
+            " ORDER BY symbol_id, ts DESC", [board]).fetchall()
+        out: dict[str, dict] = {}
+        for sym, ts, close, volume in rows:
+            q = out.get(str(sym))
+            if q is None:   # 每标的首行 = 最新（ORDER BY ts DESC）
+                out[str(sym)] = {"symbol_id": str(sym), "ts": str(ts),
+                                 "close": str(close), "prev_close": None,
+                                 "volume": int(volume)}
+            else:           # 次行 = 前收
+                q["prev_close"] = str(close)
+        return [out[s] for s in sorted(out)]
+
     # ---------- 公司行动 ----------
     def upsert_actions(self, rows) -> int:
         batch = [(r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),
