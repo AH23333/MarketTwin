@@ -7,7 +7,7 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api, getSecret, getAuthToken } from "./api.js";
+import { SRC, PORT, SEASON, api } from "./api.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
@@ -46,10 +46,11 @@ function coachMark(key: string, msg: string, ms = 5600): void {
 }
 
 function maybeCoach(): void {
-  // 首访欢迎（一次）：api = 直接玩；file = 只读说明
+  // 首访欢迎（一次）：api = 直接玩（D191/B183 恢复先玩后注册——欢迎语承诺 = 真路：
+  // 演示账户写面服务端免鉴权，「去交易台买第一单」实测真能成交）；file = 只读说明
   if (SRC === "api") {
     coachMark("welcome",
-      "欢迎——真实/合成/盲盘三盘对照，量的是盘间落差。你现在就能玩：公共演示账户已就绪，去「交易台」买第一单");
+      "欢迎——真实/合成/盲盘三盘对照，量的是盘间落差。无需注册：去「交易台」用演示账户直接买第一单；想保留战绩，成交后再到「账号」注册");
   } else {
     coachMark("welcome",
       "当前 file 模式为只读快照（行情可看 ⛔ 交互禁用）——本地起服后以 ?src=api&port=NNNN 打开即可实盘");
@@ -57,7 +58,7 @@ function maybeCoach(): void {
   // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
   window.addEventListener("mt:first-fill", () => {
     coachMark("reg-nudge",
-      "第一单成交！到「账号」注册可保留战绩、多档案同赛（游客身份的现有操作不丢）", 7000);
+      "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
   });
 }
 
@@ -66,6 +67,12 @@ function tabCoach(panelId: string): void {
   if (panelId === "p-trade" && SRC === "api") {
     coachMark("trade",
       "选个 LIVE 代码 → 买入：信号日默认昨日、次日开盘成交（T+1 锁定）；GTC/STOP 挂单用下方「推进」逐日撮合");
+  } else if (panelId === "p-console") {
+    // B183（D191 序五）：原 2.2s 全局定时 toast 撤销改此处情境化（路人走查实锤：
+    // 落地 3 秒内欢迎 + secret 提示两 toast 叠加——路人不知该信哪条）；主控台
+    // 首访才提：管理面 secret / 玩家面 token 双轨。
+    coachMark("console",
+      "本面板含管理面（开赛/结算/归档——需 secret，「交易台」顶部输入）；玩家注册/入季可凭「账号」登录态操作", 6400);
   } else if (panelId === "p-settle") {
     coachMark("settle",
       "赛季结算与排行榜在这里——申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
@@ -107,10 +114,9 @@ function chipWire(): void {
   // B177 引导重做：「指南」按钮改跳「玩法与模式」面板（原四步弹墙已废——帮助面板即常驻指南）
   document.getElementById("btn-guide")?.addEventListener("click", () => selectTab("p-help"));
 
-  // account 区 secret 同步提示（B176 自查随动：登录后玩家操作免 secret——提示分岔）
-  if (SRC === "api" && !getSecret() && !getAuthToken()) {
-    setTimeout(() => toast("提示：玩家操作可到「账号」tab 注册/登录免 secret；管理面（开赛/结算等）需 secret——「交易台」顶部输入", "info", 5000), 2200);
-  }
+  // B183（D191 序五）：原此处 2.2s 全局 secret 提示 toast 撤销——改主控台首访
+  // 情境化（tabCoach "p-console" 分支；路人走查实锤：落地 3 秒内双 toast 叠加
+  // 互抢注意力，且游客免注册即可玩——全局 secret 提示非首访必读）。
 }
 
 async function preflight(force = false): Promise<void> {

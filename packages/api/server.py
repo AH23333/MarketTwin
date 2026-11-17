@@ -985,7 +985,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             """D186 玩家写面鉴权（拍板②「玩家操作免 secret」）：① X-Server-Secret
             （管理员/本地全权——既有证人零破坏向后兼容）或 ② X-Auth-Token 会话
             拥有该玩家（players.owner_username == 会话用户——token 自建档案）。
-            MVP 缺省玩家/旧本地档案（owner NULL）仅 ① 路可达（拍板③ ⛔ 认领）。"""
+            MVP 缺省玩家/旧本地档案（owner NULL）仅 ① 路可达（拍板③ ⛔ 认领）。
+            D191（B183 恢复先玩后注册）：游客臂置顶——pid = MVP_ACCOUNT_ID
+            （公共演示账户）写面免鉴权直过（本地单机绑定 127.0.0.1 + 共享演示
+            语义；三路人走查实锤 B175 后「欢迎语承诺能玩、实测 401」漏斗断裂）；
+            管理面（open/settle/archive/bots）走 _check_secret 独立闸 ⛔ 受影响；
+            注册保留字防线（server.py register 路由）⛔ 劫持缺省玩家面依旧 400；
+            成就授予（_grant_achievement players 无行 ⇒ False）⇒ 游客成交 ⛔ 领
+            成就——「注册才算数」语义自洽。"""
+            if pid == MVP_ACCOUNT_ID:
+                return True
             if self._check_secret():
                 return True
             user = self._session_user(con)
@@ -1079,10 +1088,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if len(parts) == 4 and parts[0] == "teaching" and parts[1] == "quest":
                     # D190（B181 第一局任务链）：真实流程引导状态现读（公开面 ⛔
                     # secret——teaching 同族；完成态 = 真实库派生 ⛔ 打卡制：
-                    # joined = account_states 行 / first_trade = achievements
-                    # 落账 / loan_principal = 账户贷款本金——三事实现读入纯
-                    # 函数 teaching.quest_status；未注册/未入季 = 全未完成事实
-                    # 如实（⛔ 400——引导面要的就是「先去做」状态））。
+                    # joined = 注册 ∧ 入季（players + account_states 双行）/
+                    # first_trade = achievements 落账 / loan_principal = 账户
+                    # 贷款本金——三事实现读入纯函数 teaching.quest_status；
+                    # 未注册/未入季 = 全未完成事实如实（⛔ 400——引导面要的就是
+                    # 「先去做」状态）。D191（B183）：joined 补注册闸——游客
+                    # （mvp-player）写面开放后 account_states 可有行但 players
+                    # 永无行（保留字 ⛔ 注册）⇒ 单 account_states 谓词会把游客
+                    # 成交误判 Q1 完成——注册 ∧ 入季双事实才算。
                     sid, pid = parts[2], parts[3]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1095,11 +1108,13 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     _row = con.execute(
                         "SELECT loan_principal FROM account_states"
                         " WHERE season_id=? AND player_id=?", (sid, pid)).fetchone()
+                    _reg = con.execute("SELECT 1 FROM players WHERE player_id=?",
+                                       (pid,)).fetchone() is not None
                     ft = con.execute(
                         "SELECT 1 FROM achievements WHERE player_id=?"
                         " AND achievement_id='first_trade' AND season_id=?",
                         (pid, sid)).fetchone() is not None
-                    qs = quest_status(joined=_row is not None,
+                    qs = quest_status(joined=_reg and _row is not None,
                                       first_trade=ft,
                                       loan_principal=_D(_row[0]) if _row is not None
                                       else _D(0))

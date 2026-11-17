@@ -1,6 +1,7 @@
 # tests/api/test_g093_tutorial_quests.py —— G093 第一局任务链端到端（B181/D190 真实流程引导）
 # 判据：GET /teaching/quest/<sid>/<pid> 公开面（⛔ secret）——完成态 = 真实库派生
-#   ⛔ localStorage 打卡 ⛔ 预设文案假触发：Q1 join = account_states 行；Q2
+#   ⛔ localStorage 打卡 ⛔ 预设文案假触发：Q1 join = 注册 ∧ 入季（players +
+#   account_states 双行——D191/B183 游客成交 ⛔ 冒充完成）；Q2
 #   first_fill = achievements first_trade 落账（成交口径——拒单也是课：LIMIT
 #   不可成交拒单臂 Q2 保持未完成）；Q3 loan = loan_principal > 0（严格 > ⇒ noop
 #   玩家 0 ⛔ 过）；Q4 毕业关 = 前三合取派生（⛔ 独立事实源——单过两关 ⛔ 毕业）；
@@ -110,21 +111,21 @@ def test_g093_quest_chain_happy_path(srv):
     code, st = _quest(url, "alice")                          # 未注册——事实如实
     assert code == 200                                        # 公开面 ⛔ secret
     assert _flags(st) == [False, False, False, False]
-    assert _evidence(st) == ["account_states 无行（未入季）",
+    assert _evidence(st) == ["未注册或未入季（players/account_states 行缺其一）",
                              "first_trade 未落账（无成交）",
                              "loan_principal = 0",
                              "前三任务未全过（派生）"]
     assert [q["no"] for q in st["quests"]] == [1, 2, 3, 4]
     assert [q["key"] for q in st["quests"]] == ["join", "first_fill",
                                                 "loan", "graduation"]
-    assert [q["target"] for q in st["quests"]] == ["p-console", "p-trade",
+    assert [q["target"] for q in st["quests"]] == ["p-auth", "p-trade",
                                                    "p-loan", ""]
     for q in st["quests"]:                                    # 载荷完备（引导文案面）
         assert all(q[k] for k in ("title", "task", "hint"))
     _register_join(url, "alice", "Alice")
     code, st = _quest(url, "alice")
     assert code == 200 and _flags(st) == [True, False, False, False]
-    assert _evidence(st)[0] == "account_states 有行"
+    assert _evidence(st)[0] == "已注册并入季（players + account_states 有行）"
     code, obj = _post(url + "/season/S2026Q1/trade/buy",      # 市价 100 股——次日 open 11.0 成交
                       {"symbol_id": "3000001", "qty": 100,
                        "trade_date": "2026-01-05", "player_id": "alice"})

@@ -330,6 +330,23 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   try {
     acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
   } catch (e) { toast(`账户读取失败：${String(e)}`, "err"); return; }
+  // B183（D191 序三）：缺省信号日 = LIVE 库内最大交易日 − 1 天（dataHealth 现读——
+  // 公开面 ⛔ secret）；不可达 ⇒ recentTradeDate() 日历昨日兜底（原缺省全量降级路径）。
+  let sigDefault = recentTradeDate().toISOString().slice(0, 10);
+  try {
+    const dh = await api.dataHealth();
+    const liveMax = dh.sources
+      .filter((s) => s.board === "LIVE" && /^\d{4}-\d{2}-\d{2}/.test(s.max_ts))
+      .map((s) => s.max_ts.slice(0, 10))
+      .sort();
+    if (liveMax.length) {
+      // UTC 锚（Z 后缀）：本地时区锚 + toISOString 会在 UTC+8 回退一天（B183 走查
+      // 实锤：max 11-13 算出 11-11——本地 00:00 = UTC 前日 16:00）。日期纯串面 ⛔ 时区。
+      const d = new Date(liveMax[liveMax.length - 1] + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - 1);
+      sigDefault = d.toISOString().slice(0, 10);
+    }
+  } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
 
   const secCard = el("div", { className: "card" });
   secCard.append(el("div", { className: "card-k", text: "X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）" }));
@@ -364,7 +381,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   };
   const sym = el("input", { attrs: { placeholder: "LIVE 代码（600165 / 920001 / 0000001）" } }) as HTMLInputElement;
   const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric" } }) as HTMLInputElement;
-  const day = el("input", { attrs: { type: "date", value: recentTradeDate().toISOString().slice(0, 10) } }) as HTMLInputElement;
+  const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
   const otype = el("select") as HTMLSelectElement;
   for (const t of ["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]) {
     const o = document.createElement("option"); o.value = t; o.textContent = t; otype.append(o);
@@ -556,10 +573,15 @@ function playerBadge(): HTMLElement {
 }
 
 function recentTradeDate(): Date {
-  // 缺省信号日 = 今天 - 1 天（次日有 bar 概率最高；用户可改——⛔ 服务端语义前端猜测）
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d;
+  // 兜底缺省信号日 = UTC 今天 − 1 天（dataHealth 不可达时用；用户可改——⛔ 服务端
+  // 语义前端猜测）。B183（D191 序三）：主缺省改 = LIVE 库内最大交易日 − 1 天
+  // （renderTrade 内 dataHealth 现读）——路人走查实锤：日历昨天可能 > 库内数据
+  // max ⇒ 缺省参数首单永远「无次日 bar」400（欢迎语承诺能玩实测不可玩）；
+  // max − 1 天保证 start = max 当日 bar 必在库（跨周末同成立——sig+1 日历进位后
+  // 首 bar 即 max）。UTC 锚（Date.UTC）：本地时区 toISOString 在 UTC+8 会回退
+  // 一天（同主路径 Z 锚先例——B183 走查实锤）。
+  const n = new Date();
+  return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() - 1));
 }
 
 // ============================================================
@@ -830,7 +852,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   // ---- 主线：第一局任务链（真实动作 + 服务端现读完成态） ----
   const ctx = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
   ctx.append(el("div", { className: "card-k", text: "玩家上下文" }));
-  const ctxText = el("p", { className: "hint", text: `赛季 ${SEASON} · 玩家 ${getPlayerId() || "mvp-player"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。` });
+  const ctxText = el("p", { className: "hint", text: `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。` });
   ctx.append(ctxText);
   const refreshBtn = el("button", { text: "刷新完成状态", className: "btn", attrs: { style: "margin-top:8px" } });
   ctx.append(refreshBtn);
@@ -839,7 +861,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   host.append(questBox);
   const loadQuests = async (): Promise<void> => {
     const pid = getPlayerId() || "mvp-player";   // 点击时现读 ⛔ 渲染时快照（B181 走查实锤：注册后回本页刷新必须查新 pid——懒加载面板不重渲染）
-    ctxText.textContent = `赛季 ${SEASON} · 玩家 ${pid}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。`;
+    ctxText.textContent = `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。`;
     questBox.textContent = "";
     refreshBtn.textContent = "查询中…";
     try {
@@ -854,7 +876,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
         c.append(el("div", { className: "mono", attrs: { style: "font-size:12px;margin-top:6px;color:var(--ink-2)" }, text: `服务端事实：${q.evidence}` }));
         c.append(el("div", { className: "hint", attrs: { style: "font-size:11px;margin-top:6px" }, text: q.hint }));
         if (q.target) {
-          const goLabel: Record<string, string> = { "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-loan": "去贷款 →" };
+          const goLabel: Record<string, string> = { "p-auth": "去账号 →", "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-loan": "去贷款 →" };
           const go = el("button", { text: goLabel[q.target] ?? "去做 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
           go.addEventListener("click", () => {
             (document.querySelector(`#tabs button[data-panel="${q.target}"]`) as HTMLButtonElement | null)?.click();
@@ -1811,6 +1833,15 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return false; }
     return true;
   };
+  // B183（D191 序四）：玩家写面守卫 = secret/token 其一即放行——服务端
+  // _auth_write 同构（B175 拍板②）；原 needSecret 误拦 token 用户（路人走查
+  // 实锤：教学 Q1 指路注册、token 已备仍被「未配 secret」toast 拦死）。
+  // 管理面（开赛/结算/归档）仍 needSecret——token ⛔ 管理权（服务端同构）。
+  const needAuth = (): boolean => {
+    if (getSecret() || getAuthToken()) return true;
+    toast("需先到「账号」tab 注册/登录，或在「交易台」顶部填 secret", "err", 4200);
+    return false;
+  };
 
   async function refreshStatus(): Promise<void> {
     if (!needSid()) return;
@@ -1931,7 +1962,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   host.append(row2, row3, row4, rosterLine);
 
   regBtn.addEventListener("click", async () => {
-    if (!needSecret()) return;
+    if (!needAuth()) return;
     const pid = regPidIn.value.trim();
     const name = regNameIn.value.trim();
     if (!PLAYER_RE_FRONTEND.test(pid)) { toast("player_id ⛔ 格式（1-32 位字母数字_-）", "err"); return; }
@@ -1956,7 +1987,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   });
 
   joinBtn.addEventListener("click", async () => {
-    if (!needSecret() || !needSid()) return;
+    if (!needAuth() || !needSid()) return;
     const pid = getPlayerId();
     if (!pid) { toast("未设当前玩家——先注册/切换", "err", 4200); return; }
     joinBtn.textContent = "…";
@@ -2281,7 +2312,7 @@ export function helpHTML(): string {
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
-    <li><b>先玩</b>：直接到「交易台」用公共演示账户买一单（信号日默认昨日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
+    <li><b>先玩</b>：直接到「交易台」用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
     <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免 secret）；管理面（开赛/结算/归档）才需在「交易台」顶部输入服务端 secret（与后端一致——仅存本会话内存）。</li>
     <li><b>看落差</b>：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>

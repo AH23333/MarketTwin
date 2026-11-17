@@ -238,17 +238,17 @@ def attempt(level_no: int, answer: str) -> "dict | None":
 # ---------- D190（B181）：第一局任务链（真实流程引导——判定 = 真实状态谓词） ----------
 # 形态（用户拍板「真实流程引导」——D188 问答互动降为知识角选修，主线易位）：
 # 每任务 = 真实游戏动作（注册入季/成交/借贷），完成态 = 服务端现读真实库派生
-# （⛔ localStorage 打卡 ⛔ 预设文案假触发）：join ⇒ account_states 有行、
-# first_fill ⇒ achievements「赛季首笔交易」落账（成交口径——拒单也是课：拒单
+# （⛔ localStorage 打卡 ⛔ 预设文案假触发）：join ⇒ 注册 ∧ 入季（players +
+# account_states 双行——D191 游客成交 ⛔ 冒充完成）、first_fill ⇒ achievements「赛季首笔交易」落账（成交口径——拒单也是课：拒单
 # 任务保持未完成，玩家看回执原因再试）、loan ⇒ loan_principal > 0、毕业关 =
 # 前三派生（纯指路阅读——诚实标注无独立谓词）。教学面无状态维持（B178 纪律：
 # 零库表零会话——完成 = 事实的函数，非打卡记录）。
 
 QUESTS: list[dict] = [
-    {"no": 1, "key": "join", "target": "p-console",
+    {"no": 1, "key": "join", "target": "p-auth",
      "title": "注册并入季",
-     "task": "到「主控台 → 玩家」段：注册你的玩家 id（幂等），再点「当前玩家入季」——初始资金 100 万到账。",
-     "hint": "判定 = account_states 有 (赛季, 玩家) 行——入季即事实。"},
+     "task": "到「账号」tab 注册账号（自动登录），再回「游戏主控台 → 玩家」段注册你的玩家 id、点「当前玩家入季」——初始资金 100 万到账。",
+     "hint": "判定 = 已注册（players 有行）且入季（account_states 有行）——两事实都真才完成（游客演示账户成交不算）。"},
     {"no": 2, "key": "first_fill", "target": "p-trade",
      "title": "第一笔成交",
      "task": "到「交易台」：挑一只标的市价买入 100 股——信号日次日 open 成交；拒单也是课（看回执原因再试）。",
@@ -267,14 +267,16 @@ QUESTS: list[dict] = [
 def quest_status(*, joined: bool, first_trade: bool,
                  loan_principal: Decimal) -> "list[dict]":
     """第一局任务链状态（纯函数 ⛔ I/O——真实三事实入参 → 逐任务 passed/evidence
-    派生；server.py 接线现读：joined = account_states 行 / first_trade =
-    achievements first_trade 落账 / loan_principal = 账户贷款本金现读）。
-    毕业关 = 前三合取派生（⛔ 独立打卡态——无第二事实源）。"""
+    派生；server.py 接线现读：joined = 注册 ∧ 入季（players + account_states
+    双行——D191 游客成交 ⛔ 冒充完成）/ first_trade = achievements first_trade
+    落账 / loan_principal = 账户贷款本金现读）。毕业关 = 前三合取派生
+    （⛔ 独立打卡态——无第二事实源）。"""
     done3 = joined and first_trade and loan_principal > 0
     passed = {"join": joined, "first_fill": first_trade,
               "loan": loan_principal > 0, "graduation": done3}
     evidence = {
-        "join": "account_states 有行" if joined else "account_states 无行（未入季）",
+        "join": "已注册并入季（players + account_states 有行）" if joined
+               else "未注册或未入季（players/account_states 行缺其一）",
         "first_fill": "achievements first_trade 落账" if first_trade
                       else "first_trade 未落账（无成交）",
         "loan": f"loan_principal = {loan_principal}",

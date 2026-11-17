@@ -423,7 +423,13 @@ def test_loan_amount_missing_400(srv_url):
 
 
 def test_loan_borrow_401(srv_url):
-    code, _ = _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1"}, secret="")
+    # D191（B183 恢复先玩后注册）：游客臂——pid 缺省 = mvp 演示账户免鉴权 200；
+    # 显式玩家零凭证仍 401（后注册鉴权面 ⛔ 全局裸奔）。
+    code, _ = _post(srv_url + "/season/S2026Q1/loan/borrow",
+                    {"amount": "1"}, secret="")
+    assert code == 200                                     # 游客臂（D191）：先玩
+    code, _ = _post(srv_url + "/season/S2026Q1/loan/borrow",
+                    {"amount": "1", "player_id": "alice"}, secret="")
     assert code == 401
 
 
@@ -629,10 +635,16 @@ def test_trade_lot_size_reject(srv_url):
 
 
 def test_trade_secret_401(srv_url):
+    # D191（B183 恢复先玩后注册）：游客臂——pid 缺省 = mvp 演示账户免鉴权 200；
+    # 显式玩家零凭证仍 401（写端点鉴权防线——loan 分支同款）。
     code, _ = _post(srv_url + "/season/S2026Q1/trade/buy",
                     {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05"},
                     secret="")
-    assert code == 401                                    # 写端点 secret 防线（loan 分支同款）
+    assert code == 200                                     # 游客臂（D191）：先玩
+    code, _ = _post(srv_url + "/season/S2026Q1/trade/buy",
+                    {"symbol_id": "3000001", "qty": 100, "trade_date": "2026-01-05",
+                     "player_id": "alice"}, secret="")
+    assert code == 401                                     # 显式玩家写面鉴权防线
 
 # ---------- D104：交易端点二期（B076——限价/挂单 pending_orders + 完整强平自动变现） ----------
 
