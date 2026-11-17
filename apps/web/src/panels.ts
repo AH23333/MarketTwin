@@ -349,15 +349,19 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
 
   const secCard = el("div", { className: "card" });
-  secCard.append(el("div", { className: "card-k", text: "X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）" }));
-  const secIn = el("input", { attrs: { type: "password", placeholder: "服务端 secret——用户自输" } }) as HTMLInputElement;
+  // B184（用户拍板②界面路人化）：X-Server-Secret 卡标签路人化——玩家语言
+  // 「管理口令」；原「X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）」
+  // 收开发者附录（helpHTML 尾段——技术名与请求头对照保留）。
+  secCard.append(el("div", { className: "card-k", text: "管理口令（本地单机口径——仅存本页内存，刷新即清）" }));
+  const secIn = el("input", { attrs: { type: "password", placeholder: "管理口令——与启动服务端时一致" } }) as HTMLInputElement;
   secIn.value = getSecret();
   const secSave = el("button", { text: "保存到本会话", className: "btn" });
   secSave.addEventListener("click", () => {
     setSecret(secIn.value.trim());
-    toast(secIn.value ? "secret 已就绪（本会话内存态）" : "secret 已清空", "ok");
+    toast(secIn.value ? "管理口令已就绪（仅本会话内存）" : "管理口令已清空", "ok");
     void renderTrade(host);
   });
+  secCard.append(el("p", { className: "hint", style: "margin-top:6px", text: "开赛/结算/归档等管理操作需要；日常游玩（下单/注册/入季/借贷）不需要——登录「账号」后自动带登录态。" }));
   const secRow = el("div", { className: "row", style: "margin-top:8px" });
   secRow.append(secIn, secSave);
   secCard.append(secRow);
@@ -369,7 +373,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   grid.append(formCard, sideCard);
   host.append(grid);
 
-  formCard.append(el("div", { className: "card-k", text: "下单（POST /trade/buy|sell——四订单类型 × 四 TIF 全通）" }));
+  formCard.append(el("div", { className: "card-k", text: "下单（买入/卖出——市价/限价/止损/止损限价 × 四种有效期）" }));
   const fg = el("div", { className: "form-grid", attrs: { style: "margin-top:10px" } });
   formCard.append(fg);
 
@@ -565,7 +569,7 @@ function playerBadge(): HTMLElement {
   b.append(el("div", { className: "card-k", text: "玩家上下文（本会话）" }));
   if (pid) {
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
-    b.append(el("p", { className: "hint", text: "本面板读写按此玩家（读面未入季 = 默认初始态 ⛔ 闸；写面未入季 = 400 引导先入季——主控台段二）。切换/清除 = 游戏主控台（P11）。" }));
+    b.append(el("p", { className: "hint", text: "本面板数据按此玩家（未入季 = 默认初始态；操作未入季玩家会提示先入季——主控台段二）。切换/清除 = 游戏主控台（P11）。" }));
   } else {
     b.append(el("p", { className: "hint", text: "未选玩家——本面板维持 MVP 缺省账户既有语义。注册/切换玩家 = 游戏主控台（P11 段二）。" }));
   }
@@ -594,7 +598,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     host.append(fileOnlyBadge());
     const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     g.append(el("div", { className: "card-k", text: "账户为 api 交互面" }),
-      el("p", { className: "hint", text: "file 模式无账户数据拷贝（/season/{s}/account）——以 ?src=api&port=NNNN 打开后可读（服务端权威）。" }));
+      el("p", { className: "hint", text: "本地文件模式无账户数据拷贝——从服务端打开（?src=api&port=NNNN）后可读（服务端权威）。" }));
     host.append(g);
     return;
   }
@@ -653,7 +657,7 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
     host.append(fileOnlyBadge());
     const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     g.append(el("div", { className: "card-k", text: "贷款为 api 交互面" }),
-      el("p", { className: "hint", text: "file 模式无贷款数据拷贝（/season/{s}/loan）——以 ?src=api&port=NNNN 打开后可读（日息服务端计提）。" }));
+      el("p", { className: "hint", text: "本地文件模式无贷款数据拷贝——从服务端打开（?src=api&port=NNNN）后可读（日息服务端计提）。" }));
     host.append(g);
     return;
   }
@@ -1014,20 +1018,20 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   host.append(panelShell("赛季结算与盲池分位", "⚠ settle 终态语义：服务端重算 + 负债计息 + 强平自动变现——操作后挂单/负债按服务端规则演化——请确认后执行"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("p", { className: "hint", text: "file 模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。" }));
+    c.append(el("p", { className: "hint", text: "本地文件模式 ⛔ 结算交互——以 ?src=api&port=NNNN 打开。" }));
     host.append(c);
     return;
   }
   host.append(playerBadge());   // D178（B157）：玩家上下文徽章——单结算按钮随会话玩家显隐
   if (!getSecret()) {
     const c = el("div", { className: "card", style: "border-color:var(--warn)" });
-    c.append(el("div", { className: "card-k", text: "先配 secret" }),
-      el("p", { className: "hint", text: "结算/排名为写面端点——请先到「交易台」顶部填入服务端 secret（env 口径，本地演示）。" }));
+    c.append(el("div", { className: "card-k", text: "先输入管理口令" }),
+      el("p", { className: "hint", text: "结算/排名为管理操作——请先到「交易台」顶部输入管理口令（与启动服务端时一致）。" }));
     host.append(c);
   }
   const row = el("div", { className: "row", style: "margin-top:12px" });
-  const rankBtn = el("button", { text: "查询盲池分位（POST /rank——服务端重算）", className: "btn" });
-  const settleBtn = el("button", { text: "赛季结算（POST /settle——终态 + 强平自动变现）", className: "btn btn-danger" });
+  const rankBtn = el("button", { text: "查询盲池分位（服务端重算）", className: "btn" });
+  const settleBtn = el("button", { text: "赛季结算（终态定版 + 强平自动变现）", className: "btn btn-danger" });
   const claimIn = el("input", { attrs: { value: "{}", placeholder: 'client_claim JSON，例 {"cum_ret":"0.05"}——服务端与重算对拍', style: "max-width:280px" } }) as HTMLInputElement;
   row.append(el("span", { className: "hint", text: "client_claim JSON：" }), claimIn, rankBtn, settleBtn);
   host.append(row);
@@ -1037,7 +1041,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     const soloRow = el("div", { className: "row", style: "margin-top:12px" });
     const soloBtn = el("button", { text: `单结算当前玩家 ${curPid}（⛔ 状态转移）`, className: "btn" });
     soloBtn.addEventListener("click", async () => {
-      if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+      if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
       if (!await confirmModal(`确认单结算玩家 ${curPid}？`,
         `单结算 = 仅结算该玩家：⛔ 赛季状态转移（RUNNING 维持——其余玩家续结算）；重复结算利息双计如实暴露。是否继续？`, false)) return;
       soloBtn.textContent = "单结算中…";
@@ -1090,7 +1094,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   }
 
   rankBtn.addEventListener("click", async () => {
-    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
     rankBtn.textContent = "…";
     try {
       const r = await api.rank();
@@ -1102,11 +1106,11 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       out.textContent = "";
       out.append(cards, el("div", { className: "hint", text: r.recompute }));
       toast("分位已刷新（服务端重算）", "ok");
-    } catch (e) { toast(`rank 失败（多为缺 synth/live_scan 注册快照或 secret 未配）：${String(e)}`, "err"); }
-    rankBtn.textContent = "查询盲池分位（POST /rank——服务端重算）";
+    } catch (e) { toast(`rank 失败（多为缺合成盘注册快照或管理口令未输入）：${String(e)}`, "err"); }
+    rankBtn.textContent = "查询盲池分位（服务端重算）";
   });
   settleBtn.addEventListener("click", async () => {
-    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
     let claim: Record<string, unknown> = {};
     const raw = claimIn.value.trim();
     if (raw && raw !== "{}") {
@@ -1122,7 +1126,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       // 回刷相关面板缓存
       try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }
     } catch (e) { toast(`settle 失败：${String(e)}`, "err"); }
-    settleBtn.textContent = "赛季结算（POST /settle——终态 + 强平自动变现）";
+    settleBtn.textContent = "赛季结算（终态定版 + 强平自动变现）";
   });
 }
 
@@ -1271,14 +1275,14 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 回测交互" }),
-      el("p", { className: "hint", text: "回测为写面端点（secret 校验 + 记账）——以 ?src=api&port=NNNN 打开后操作（⛔ 假交互）。" }));
+      el("p", { className: "hint", text: "回测为管理操作（需口令 + 记账）——以 ?src=api&port=NNNN 打开后操作（⛔ 假交互）。" }));
     host.append(c);
     return;
   }
   if (!getSecret()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "先配 secret" }),
-      el("p", { className: "hint", text: "回测为写面端点——请先到「交易台」顶部填入服务端 secret（env 口径，本地演示）。" }));
+    c.append(el("div", { className: "card-k", text: "先输入管理口令" }),
+      el("p", { className: "hint", text: "回测为管理操作——请先到「交易台」顶部输入管理口令（与启动服务端时一致）。" }));
     host.append(c);
   }
 
@@ -1294,7 +1298,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   }) as HTMLTextAreaElement;
   ta.value = SAMPLE_DSL;
   const sampleBtn = el("button", { text: "填入示例树（动量 top_k）", className: "btn" });
-  const runBtn = el("button", { text: "运行回测（POST /backtest——记账 N 递增）", className: "btn btn-accent" });
+  const runBtn = el("button", { text: "运行回测", className: "btn btn-accent" });
   const row = el("div", { className: "row", style: "margin-top:10px;gap:10px" });
   row.append(sampleBtn, runBtn);
   host.append(ta, row);
@@ -1304,7 +1308,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（E111/E112 探针同款）", "ok"); });
 
   runBtn.addEventListener("click", async () => {
-    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
     let dsl: unknown;
     try { dsl = JSON.parse(ta.value); } catch { toast("树 ⛔ JSON——先修编辑器内容", "err"); return; }
     if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
@@ -1340,7 +1344,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
       let diag = "";
-      if (code === 401) diag = "secret 校验失败——检查「交易台」顶部 secret 与服务端 MARKETTWIN_SERVER_SECRET 一致";
+      if (code === 401) diag = "口令校验失败——检查「交易台」顶部输入的口令与启动服务端时是否一致";
       else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k）——按报文修树";
       else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位）";
       else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——数据面归一）——检查快照完整性";
@@ -1351,7 +1355,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       out.append(c);
       toast(`回测被拒：${msg}`, "err", 5200);
     }
-    runBtn.textContent = "运行回测（POST /backtest——记账 N 递增）";
+    runBtn.textContent = "运行回测";
   });
 
   // ---- 算子注册表参考（15 算子——与服务端 dsl.py _OPS 双写，D100 注记义务）----
@@ -1527,7 +1531,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "file 模式 ⛔ ML 实验" }),
-      el("p", { className: "hint", text: "训练数据集与实验提交均为 api 模式端点——本地起服后以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
+      el("p", { className: "hint", text: "训练数据集与实验提交需连服务端——本地起服后以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
     host.append(c);
     return;
   }
@@ -1681,7 +1685,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
   submitBtn.addEventListener("click", async () => {
     if (!dataset || !weights || !canaryClean) return;
     if (!getSecret() && !getAuthToken()) {
-      toast("实验提交为写面端点——请先到「交易台」顶部填服务端 secret，或到「账号」登录", "err", 5200);
+      toast("实验提交需登录——请先到「账号」tab 登录，或在「交易台」顶部输入管理口令", "err", 5200);
       return;
     }
     // 验证窗派生：首个信号 ts .. 末信号 ts 的下一段端点（metrics 只取窗内段收益）
@@ -1794,14 +1798,14 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 主控台交互" }),
-      el("p", { className: "hint", text: "主控台 11 端点均为 api 模式面（读面公开端点 + 写面 secret 校验）——file 模式无数据拷贝，以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
+      el("p", { className: "hint", text: "主控台各功能需连服务端——本地文件模式无数据拷贝，以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
     host.append(c);
     return;
   }
   if (!getSecret()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "管理面需 secret（玩家面可登录免）" }),
-      el("p", { className: "hint", text: "自查随动（双鉴权）：开赛/结算/归档为管理面——需 secret（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（token 归属——玩家操作免 secret）。" }));
+    c.append(el("div", { className: "card-k", text: "管理操作需口令（玩家操作可登录免）" }),
+      el("p", { className: "hint", text: "开赛/结算/归档为管理操作——需管理口令（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）。" }));
     host.append(c);
   }
 
@@ -1811,10 +1815,10 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     host.append(h); }
   const sidIn = el("input", { attrs: { value: SEASON, placeholder: "SYYYYQN", style: "max-width:130px" } }) as HTMLInputElement;
   const stRefreshBtn = el("button", { text: "刷新状态", className: "btn" });
-  const openBtn = el("button", { text: "开赛（POST /open）", className: "btn" });
-  const settleAllBtn = el("button", { text: "批量结算·赛季收口（POST /settle）", className: "btn btn-danger" });
+  const openBtn = el("button", { text: "开赛", className: "btn" });
+  const settleAllBtn = el("button", { text: "批量结算·赛季收口", className: "btn btn-danger" });
   const settleOneBtn = el("button", { text: "单结算当前玩家", className: "btn" });
-  const archiveBtn = el("button", { text: "归档（POST /archive）", className: "btn" });
+  const archiveBtn = el("button", { text: "归档", className: "btn" });
   const row1 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
   row1.append(el("span", { className: "hint", text: "赛季 sid：" }), sidIn, stRefreshBtn);
   const rowOps = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
@@ -1830,7 +1834,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     return true;
   };
   const needSecret = (): boolean => {
-    if (!getSecret()) { toast("未配 secret——写面端点需 X-Server-Secret，请先到「交易台」顶部输入", "err", 4200); return false; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return false; }
     return true;
   };
   // B183（D191 序四）：玩家写面守卫 = secret/token 其一即放行——服务端
@@ -1839,7 +1843,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   // 管理面（开赛/结算/归档）仍 needSecret——token ⛔ 管理权（服务端同构）。
   const needAuth = (): boolean => {
     if (getSecret() || getAuthToken()) return true;
-    toast("需先到「账号」tab 注册/登录，或在「交易台」顶部填 secret", "err", 4200);
+    toast("需先到「账号」tab 注册/登录，或在「交易台」顶部输入管理口令", "err", 4200);
     return false;
   };
 
@@ -1888,7 +1892,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`开赛被拒：${String(e)}`, "err", 4200); }
-    openBtn.textContent = "开赛（POST /open）";
+    openBtn.textContent = "开赛";
   });
 
   settleAllBtn.addEventListener("click", async () => {
@@ -1903,7 +1907,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`结算失败：${String(e)}`, "err", 5200); }
-    settleAllBtn.textContent = "批量结算·赛季收口（POST /settle）";
+    settleAllBtn.textContent = "批量结算·赛季收口";
   });
 
   settleOneBtn.addEventListener("click", async () => {
@@ -1933,7 +1937,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`归档被拒：${String(e)}`, "err", 4200); }
-    archiveBtn.textContent = "归档（POST /archive）";
+    archiveBtn.textContent = "归档";
   });
 
   // ---- 段二：玩家（注册/切换/入季——当前玩家 sessionStorage 本会话态，D177 拍板②） ----
@@ -1950,12 +1954,12 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   row2.append(playerChip);
   const regPidIn = el("input", { attrs: { placeholder: "player_id（1-32 位字母数字_-）", style: "max-width:210px" } }) as HTMLInputElement;
   const regNameIn = el("input", { attrs: { placeholder: "显示名（≤32 字）", style: "max-width:150px" } }) as HTMLInputElement;
-  const regBtn = el("button", { text: "注册（POST /player/register）", className: "btn btn-accent" });
+  const regBtn = el("button", { text: "注册玩家", className: "btn btn-accent" });
   const row3 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
   row3.append(regPidIn, regNameIn, regBtn);
   const switchPidIn = el("input", { attrs: { placeholder: "player_id 切换（空 = 清空回缺省）", style: "max-width:210px" } }) as HTMLInputElement;
   const switchBtn = el("button", { text: "切换", className: "btn" });
-  const joinBtn = el("button", { text: "当前玩家入季（POST /join）", className: "btn" });
+  const joinBtn = el("button", { text: "当前玩家入季", className: "btn" });
   const row4 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
   row4.append(switchPidIn, switchBtn, joinBtn);
   const rosterLine = el("div", { className: "hint", style: "margin-top:6px", text: "入季名单：—" });
@@ -1974,7 +1978,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       syncPlayerChip();
       toast(`注册完成：${r.display_name}（${r.idempotent ? "幂等——已注册" : "新注册"}）——已设为当前玩家`, "ok");
     } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
-    regBtn.textContent = "注册（POST /player/register）";
+    regBtn.textContent = "注册玩家";
   });
 
   switchBtn.addEventListener("click", () => {
@@ -1996,12 +2000,12 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "幂等——已入季，资金不双发" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
       await refreshStatus();
     } catch (e) { toast(`入季被拒：${String(e)}`, "err", 4200); }
-    joinBtn.textContent = "当前玩家入季（POST /join）";
+    joinBtn.textContent = "当前玩家入季";
   });
 
   // ---- 段三：玩家档案（跨季战绩——段位/奖牌展示，D175/D176） ----
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
-    h.append(el("h2", { text: "玩家档案" }), el("span", { className: "hint", text: "GET /player/{pid}：跨季战绩累积——定版条目 rank/equity/tier/medal（未定版 results_frozen=false ⛔ 假名次）" }));
+    h.append(el("h2", { text: "玩家档案" }), el("span", { className: "hint", text: "跨季战绩累积——定版条目 rank/equity/tier/medal（未定版 ⛔ 假名次）" }));
     host.append(h); }
   const profileBtn = el("button", { text: "查询当前玩家档案", className: "btn" });
   const profileOut = el("div", { className: "col", style: "margin-top:10px" });
@@ -2061,7 +2065,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
 
   // ---- 段四：历史赛季列表（D175） ----
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
-    h.append(el("h2", { text: "历史赛季" }), el("span", { className: "hint", text: "GET /seasons：仅显式落行季（season_id 字典序）——隐式无行季 ⛔ 列 ⛔ 虚构" }));
+    h.append(el("h2", { text: "历史赛季" }), el("span", { className: "hint", text: "仅显式开过的季（字典序）——隐式无行季 ⛔ 列 ⛔ 虚构" }));
     host.append(h); }
   const seasonsOut = el("div", { className: "col", style: "margin-top:10px" });
   host.append(seasonsOut);
@@ -2104,8 +2108,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
     h.append(el("h2", { text: "排行榜与成绩单" }), el("span", { className: "hint", text: "leaderboard（运行时现算——live_store 定价 + 空池如实）+ report（成绩单定版面——仅定版后可读；段位四档绝对收益 + 金银铜）" }));
     host.append(h); }
-  const lbBtn = el("button", { text: "刷新排行榜（GET /leaderboard）", className: "btn" });
-  const repBtn = el("button", { text: "刷新成绩单（GET /report）", className: "btn" });
+  const lbBtn = el("button", { text: "刷新排行榜", className: "btn" });
+  const repBtn = el("button", { text: "刷新成绩单", className: "btn" });
   const row5 = el("div", { className: "row", style: "margin-top:10px;gap:10px" });
   row5.append(lbBtn, repBtn);
   const lbOut = el("div", { className: "col", style: "margin-top:10px" });
@@ -2147,7 +2151,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       lbOut.textContent = "";
       lbOut.append(el("div", { className: "empty", text: `排行榜不可得：${String(e)}` }));
     }
-    lbBtn.textContent = "刷新排行榜（GET /leaderboard）";
+    lbBtn.textContent = "刷新排行榜";
   });
 
   repBtn.addEventListener("click", async () => {
@@ -2219,7 +2223,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       repOut.append(el("div", { className: "empty", text: `成绩单不可得：${msg}${msg.includes("成绩单闸门") ? "——赛季未定版（单结算 ⛔ 定版——批量结算收口后可读）" : ""}` }));
     }
-    repBtn.textContent = "刷新成绩单（GET /report）";
+    repBtn.textContent = "刷新成绩单";
   });
 
   // ---- 初次加载：状态卡 + 入季名单 + 历史赛季（轻量读面） ----
@@ -2247,7 +2251,7 @@ function healthLight(maxTs: string, nowIso: string): { cls: string; label: strin
 
 export async function renderHealth(host: HTMLElement): Promise<void> {
   host.textContent = "";   // B174 频闪修复：renderActive 先塞 120px 骨架屏（shimmer 无限动画）再调本函数——其余十渲染函数均清场，唯此函数漏（用户实测「顶部一大片频闪」= 骨架屏永留）
-  host.append(panelShell("数据健康", "GET /data/health——免费源必然过期/挂掉：透明展示比藏起来更诚实"));
+  host.append(panelShell("数据健康", "免费数据源必然过期/挂掉：透明展示比藏起来更诚实"));
   const h = await api.dataHealth();
   const cards = el("div", { className: "cards" });
   cards.append(
@@ -2307,13 +2311,13 @@ export function helpHTML(): string {
   <h3 style="font-size:15px;margin-top:8px">三种模式 × 三种主题</h3>
   <p class="hint" style="font-size:13px;line-height:1.8">
   • <b>file（本页缺省）</b>：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。<br>
-  • <b>api</b>：<code>?src=api&amp;port=NNNN</code> 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（⛔ 持久化/入 URL）。<br>
+  • <b>api</b>：<code>?src=api&amp;port=NNNN</code> 连本地服务端，解锁交易/结算全交互——管理口令仅本会话内存态（⛔ 持久化/入 URL）。<br>
   • <b>season</b>：<code>?season=SYYYYQN</code> 切换赛季盲窗。<br>
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
     <li><b>先玩</b>：直接到「交易台」用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
-    <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免 secret）；管理面（开赛/结算/归档）才需在「交易台」顶部输入服务端 secret（与后端一致——仅存本会话内存）。</li>
+    <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「交易台」顶部输入管理口令（与后端一致——仅存本会话内存）。</li>
     <li><b>看落差</b>：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>
   <h3 style="font-size:15px">想上模型？两档工作台</h3>
@@ -2322,6 +2326,15 @@ export function helpHTML(): string {
   • <b>ML 实验室</b>：在浏览器里写 Python（numpy/sklearn 可用）训模型——模型只输出信号（目标仓位），<b>正式成绩只认服务端权威重跑</b>；数据集里埋了中性名陷阱列，误用即未来信息、成绩作废。配套关卡见「教学关」14/15。</p>
   <h3 style="font-size:15px">设计出处</h3>
   <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p>
+  <details style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">开发者附录（面板 ↔ 服务端端点对照——B184 按钮文案已去路径，技术细节在此）</summary>
+  <div class="hint" style="font-size:12px;line-height:2">
+  交易台：下单/推进 = <code>POST /season/{sid}/trade/(buy|sell)/advance</code> · 账户 = <code>GET /season/{sid}/account</code> · 借贷 = <code>POST /season/{sid}/loan/(borrow|repay)</code><br>
+  赛季结算面板：盲池分位 = <code>POST /season/{sid}/rank</code> · 结算 = <code>POST /season/{sid}/settle</code>（单结算带 player_id）<br>
+  主控台：注册玩家 = <code>POST /player/register</code> · 入季 = <code>POST /season/{sid}/join</code> · 开赛/结算/归档 = <code>POST /season/{sid}/(open|settle|archive)</code> · 状态/名单 = <code>GET /season/{sid}/(status|players)</code> · 排行榜/成绩单 = <code>GET /season/{sid}/(leaderboard|report)</code> · 历史赛季 = <code>GET /seasons</code> · 玩家档案 = <code>GET /player/{pid}</code><br>
+  工作台：T1 回测 = <code>POST /season/{sid}/backtest</code> · ML 数据集/实验 = <code>GET|POST /season/{sid}/ml/(dataset|experiment)</code><br>
+  账号 = <code>POST /auth/(register|login|logout)</code> + <code>GET /auth/me</code> · 教学任务链 = <code>GET /teaching/quest/{sid}/{pid}</code> · 数据健康 = <code>GET /data/health</code><br>
+  「管理口令」即请求头 <code>X-Server-Secret</code>；玩家登录态 = <code>X-Auth-Token</code>。完整路由表见服务端根路由 <code>GET /</code> 与 docs/01 §5。
+  </div></details>
   `;
 }
 
@@ -2335,11 +2348,11 @@ const USERNAME_RE_FRONTEND = /^[A-Za-z0-9_-]{3,32}$/;   // 服务端 USERNAME_RE
 export async function renderAuth(host: HTMLElement): Promise<void> {
   host.textContent = "";   // renderActive 先塞骨架屏——渲染函数自清场（B174 频闪教训）
   host.append(panelShell("账号",
-    "注册/登录：一账号多档案 + 登录后玩家操作免 secret（交易/推进/入季/借贷走 token）+ 旧本地档案保留不迁移；管理面（开赛/结算/归档/机器人）仍需 secret"));
+    "注册/登录：一账号多档案 + 登录后玩家操作免管理口令（交易/推进/入季/借贷自动带登录态）+ 旧本地档案保留不迁移；管理面（开赛/结算/归档/机器人）仍需管理口令"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "file 模式 ⛔ 账号面" }),
-      el("p", { className: "hint", text: "auth 端点为 api 模式面——以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
+    c.append(el("div", { className: "card-k", text: "本地文件模式 ⛔ 账号功能" }),
+      el("p", { className: "hint", text: "账号功能需连服务端——以 ?src=api&port=NNNN 打开（⛔ 假交互）。" }));
     host.append(c);
     return;
   }
@@ -2356,7 +2369,7 @@ function renderAuthForms(box: HTMLElement): void {
   box.textContent = "";
   // ---- 注册卡（注册并登录一步走——注册幂等/冲突服务端裁决） ----
   const regCard = el("div", { className: "card", attrs: { style: "margin-top:4px" } });
-  regCard.append(el("div", { className: "card-k", text: "注册账号（POST /auth/register）" }),
+  regCard.append(el("div", { className: "card-k", text: "注册账号" }),
     el("p", { className: "hint", text: "用户名 3-32 位字母数字_-；密码 6-128 位（PBKDF2 落库 ⛔ 明文）。注册成功自动登录。" }));
   const regU = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", style: "max-width:220px" } }) as HTMLInputElement;
   const regP = el("input", { attrs: { placeholder: "密码（6-128 位）", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
@@ -2366,8 +2379,8 @@ function renderAuthForms(box: HTMLElement): void {
   regCard.append(regRow);
   // ---- 登录卡 ----
   const loginCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
-  loginCard.append(el("div", { className: "card-k", text: "登录（POST /auth/login）" }),
-    el("p", { className: "hint", text: "token = 本会话态（sessionStorage——刷新丢回登录面；7 天服务端 TTL）。登录后本会话玩家操作免 secret。" }));
+  loginCard.append(el("div", { className: "card-k", text: "登录" }),
+    el("p", { className: "hint", text: "登录态仅存本页（刷新后重新登录；服务端 7 天有效期）。登录后本会话玩家操作免管理口令。" }));
   const loginU = el("input", { attrs: { placeholder: "用户名", style: "max-width:220px" } }) as HTMLInputElement;
   const loginP = el("input", { attrs: { placeholder: "密码", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
   const loginBtn = el("button", { text: "登录", className: "btn btn-accent" });
@@ -2428,9 +2441,9 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
   box.append(who);
   // ---- 档案列表 ----
   const profCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
-  profCard.append(el("div", { className: "card-k", text: "我的玩家档案（/auth/me）" }));
+  profCard.append(el("div", { className: "card-k", text: "我的玩家档案" }));
   if (!me.profiles.length) {
-    profCard.append(el("p", { className: "hint", text: "暂无档案——用下方表单创建（token 归属注册，免 secret）。" }));
+    profCard.append(    el("p", { className: "hint", text: "暂无档案——用下方表单创建（归本账号，免管理口令）。" }));
   }
   for (const p of me.profiles) {
     const row = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap;align-items:center" });
@@ -2438,7 +2451,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     const pid = p.player_id;
     useBtn.addEventListener("click", () => {
       setPlayerId(pid);
-      toast(`当前玩家：${pid}（${p.display_name}）——交易/推进/借贷本会话免 secret`, "ok");
+      toast(`当前玩家：${pid}（${p.display_name}）——交易/推进/借贷本会话免管理口令`, "ok");
       void renderLoggedIn(box);   // 当前玩家卡回刷
     });
     row.append(el("span", { className: "badge", text: pid }),
@@ -2450,10 +2463,10 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
   // ---- 新建档案（token 归属注册——拍板②免 secret） ----
   const newPid = el("input", { attrs: { placeholder: "player_id（1-32 位字母数字_-）", style: "max-width:220px" } }) as HTMLInputElement;
   const newName = el("input", { attrs: { placeholder: "显示名（≤32 字）", style: "max-width:150px" } }) as HTMLInputElement;
-  const newBtn = el("button", { text: "注册档案（token 归属）", className: "btn btn-accent" });
+  const newBtn = el("button", { text: "注册档案（归本账号）", className: "btn btn-accent" });
   const newRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
   newRow.append(newPid, newName, newBtn);
-  profCard.append(el("p", { className: "hint", style: "margin-top:12px", text: "新建档案：注册后归本账号（owner 落库）；之后入季/交易/推进/借贷均可凭登录态操作（免 secret）。" }), newRow);
+    profCard.append(el("p", { className: "hint", style: "margin-top:12px", text: "新建档案：注册后归本账号；之后入季/交易/推进/借贷均可凭登录态操作（免管理口令）。" }), newRow);
   box.append(profCard);
   // ---- 入季快捷（当前玩家） ----
   const joinRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
@@ -2462,7 +2475,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
   box.append(joinRow);
   // ---- 登出 ----
   const outRow = el("div", { className: "row", style: "margin-top:16px" });
-  const logoutBtn = el("button", { text: "登出（POST /auth/logout）", className: "btn" });
+  const logoutBtn = el("button", { text: "登出", className: "btn" });
   outRow.append(logoutBtn);
   box.append(outRow);
 
@@ -2494,7 +2507,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
       await api.authLogout();
     } catch { /* 网络失败也照常清本地态——服务端 TTL 兜底 */ }
     setAuthToken("");
-    toast("已登出（token 已撤销/清除）", "ok");
+      toast("已登出（登录态已清除）", "ok");
     renderAuthForms(box);
   });
 }

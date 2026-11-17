@@ -72,7 +72,7 @@ function tabCoach(panelId: string): void {
     // 落地 3 秒内欢迎 + secret 提示两 toast 叠加——路人不知该信哪条）；主控台
     // 首访才提：管理面 secret / 玩家面 token 双轨。
     coachMark("console",
-      "本面板含管理面（开赛/结算/归档——需 secret，「交易台」顶部输入）；玩家注册/入季可凭「账号」登录态操作", 6400);
+      "本面板含管理操作（开赛/结算/归档——需管理口令，「交易台」顶部输入）；玩家注册/入季可凭「账号」登录态操作", 6400);
   } else if (panelId === "p-settle") {
     coachMark("settle",
       "赛季结算与排行榜在这里——申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
@@ -97,7 +97,7 @@ function chipWire(): void {
     badge.textContent = SRC === "api" ? `api · 127.0.0.1:${PORT}` : "file · 运行时拷贝";
     badge.classList.add(SRC === "api" ? "badge-src-api" : "badge-src-file");
     badge.title = SRC === "api"
-      ? "API 端点直连（server.py 起服 + env MARKETTWIN_SERVER_SECRET 注入端口）"
+      ? "API 端点直连（本地服务端）"
       : "运行时拷贝（snapshot.json/audit.json）——交互端点禁用（⛔ 假交互）";
   }
   const rf = document.getElementById("btn-refresh");
