@@ -449,7 +449,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   // 挂单推进
   const advRow = el("div", { className: "row", style: "margin-top:12px;padding-top:12px;border-top:1px solid var(--line-1)" });
   const advDay = el("input", { attrs: { type: "date", value: day.value, "aria-label": "推进目标日" } }) as HTMLInputElement;
-  const advBtn = el("button", { text: "推进挂单（/trade/advance）", className: "btn" });
+  const advBtn = el("button", { text: "推进挂单", className: "btn" });
   advRow.append(el("span", { className: "hint", text: "推进目标日：" }), advDay, advBtn);
   formCard.append(advRow);
 
@@ -462,7 +462,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       acct = await api.account();
       renderSide();
     } catch (e) { status.textContent = `⛔ advance：${String(e)}`; }
-    advBtn.textContent = "推进挂单（/trade/advance）";
+    advBtn.textContent = "推进挂单";
   }
   advBtn.addEventListener("click", () => void adv());
 
@@ -1805,7 +1805,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   if (!getSecret()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "管理操作需口令（玩家操作可登录免）" }),
-      el("p", { className: "hint", text: "开赛/结算/归档为管理操作——需管理口令（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）。" }));
+      el("p", { className: "hint", text: "开赛/结算/归档/种 AI 对手为管理操作——需管理口令（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）。" }));
     host.append(c);
   }
 
@@ -1938,6 +1938,36 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshSeasons();
     } catch (e) { toast(`归档被拒：${String(e)}`, "err", 4200); }
     archiveBtn.textContent = "归档";
+  });
+
+  // ---- 段 1.5（B185）：AI 对手（机器人玩家）——单玩家也有对手 ----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "AI 对手" }), el("span", { className: "hint", text: "机器人玩家入季同池竞争（排行榜/结算同池）——回合随全场推进自动行动；三策略：动量/买入持有/随机" }));
+    host.append(h); }
+  const botStrategyIn = el("select", { attrs: { style: "max-width:150px" } }) as HTMLSelectElement;
+  for (const [v, t] of [["momentum", "动量"], ["buyhold", "买入持有"], ["random", "随机"]]) {
+    const o = document.createElement("option"); o.value = v; o.textContent = t; botStrategyIn.append(o);
+  }
+  const botCountIn = el("input", { attrs: { type: "number", min: "1", max: "8", value: "1", style: "max-width:70px" } }) as HTMLInputElement;
+  const spawnBotsBtn = el("button", { text: "种 AI 对手", className: "btn btn-accent" });
+  const botRow = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
+  botRow.append(el("span", { className: "hint", text: "策略/数量（1-8）：" }), botStrategyIn, botCountIn, spawnBotsBtn);
+  const botsOut = el("div", { className: "cards", style: "margin-top:10px" });
+  host.append(botRow, botsOut);
+  spawnBotsBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    const strategy = botStrategyIn.value;
+    const n = Number(botCountIn.value);
+    if (!Number.isInteger(n) || n < 1 || n > 8) { toast("数量 ⛔ 1-8 的整数", "err"); return; }
+    spawnBotsBtn.textContent = "…";
+    try {
+      const r = await api.spawnBots(curSid(), strategy, n);
+      botsOut.textContent = "";
+      for (const b of r.bots) botsOut.append(card(b.display_name, b.bot_id, `策略 ${b.strategy} · ${b.account_id}`, true));
+      toast(`种 AI 对手完成：${r.bots.length} 个（${r.idempotent ? "幂等——已在池不双发；" : ""}标的池 ${r.universe.join("/")}）`, "ok", 4600);
+      await refreshStatus();
+    } catch (e) { toast(`种 AI 对手被拒：${String(e)}`, "err", 4600); }
+    spawnBotsBtn.textContent = "种 AI 对手";
   });
 
   // ---- 段二：玩家（注册/切换/入季——当前玩家 sessionStorage 本会话态，D177 拍板②） ----
@@ -2330,7 +2360,7 @@ export function helpHTML(): string {
   <div class="hint" style="font-size:12px;line-height:2">
   交易台：下单/推进 = <code>POST /season/{sid}/trade/(buy|sell)/advance</code> · 账户 = <code>GET /season/{sid}/account</code> · 借贷 = <code>POST /season/{sid}/loan/(borrow|repay)</code><br>
   赛季结算面板：盲池分位 = <code>POST /season/{sid}/rank</code> · 结算 = <code>POST /season/{sid}/settle</code>（单结算带 player_id）<br>
-  主控台：注册玩家 = <code>POST /player/register</code> · 入季 = <code>POST /season/{sid}/join</code> · 开赛/结算/归档 = <code>POST /season/{sid}/(open|settle|archive)</code> · 状态/名单 = <code>GET /season/{sid}/(status|players)</code> · 排行榜/成绩单 = <code>GET /season/{sid}/(leaderboard|report)</code> · 历史赛季 = <code>GET /seasons</code> · 玩家档案 = <code>GET /player/{pid}</code><br>
+  主控台：注册玩家 = <code>POST /player/register</code> · 入季 = <code>POST /season/{sid}/join</code> · 开赛/结算/归档 = <code>POST /season/{sid}/(open|settle|archive)</code> · 种 AI 对手 = <code>POST /season/{sid}/bots</code> · 状态/名单 = <code>GET /season/{sid}/(status|players)</code> · 排行榜/成绩单 = <code>GET /season/{sid}/(leaderboard|report)</code> · 历史赛季 = <code>GET /seasons</code> · 玩家档案 = <code>GET /player/{pid}</code><br>
   工作台：T1 回测 = <code>POST /season/{sid}/backtest</code> · ML 数据集/实验 = <code>GET|POST /season/{sid}/ml/(dataset|experiment)</code><br>
   账号 = <code>POST /auth/(register|login|logout)</code> + <code>GET /auth/me</code> · 教学任务链 = <code>GET /teaching/quest/{sid}/{pid}</code> · 数据健康 = <code>GET /data/health</code><br>
   「管理口令」即请求头 <code>X-Server-Secret</code>；玩家登录态 = <code>X-Auth-Token</code>。完整路由表见服务端根路由 <code>GET /</code> 与 docs/01 §5。

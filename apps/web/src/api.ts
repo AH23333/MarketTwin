@@ -8,6 +8,7 @@ import type {
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
+  BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
   MlDatasetView, MlWeight, MlExperimentResultView,
@@ -288,6 +289,14 @@ export const api = {
   },
   join(sid: string, playerId: string): Promise<JoinResultView> {
     return postJSON(`/season/${sid}/join`, { player_id: playerId });
+  },
+  // B185：AI 对手 spawn——POST /season/{sid}/bots（D181/B170 服务面已就绪）；
+  // 管理口令门（服务端 _check_secret 独立闸——token ⛔ 管理权）；universe 缺省
+  // LIVE 盘字典序前 8（服务端 list_symbols）；同策略重发幂等（初始资金不双发）。
+  spawnBots(sid: string, strategy: string, count: number, symbols?: string[]): Promise<BotsSpawnResultView> {
+    const body: Record<string, unknown> = { strategy, count };
+    if (symbols !== undefined) body.symbols = symbols;
+    return postJSON(`/season/${sid}/bots`, body);
   },
   // ---------------- D186（B175 登录体系序一）：账号鉴权四端点（唯一出处 = server.py 现读） ----------------
   authRegister(username: string, password: string): Promise<AuthRegisterResultView> {

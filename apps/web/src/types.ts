@@ -394,6 +394,24 @@ export interface JoinResultView {
   idempotent: boolean;
 }
 
+// POST /season/{sid}/bots（D181/B170 服务面已就绪——B185 前端接线）：AI 对手
+// spawn（管理口令门——服务端 _check_secret 独立闸；universe 缺省 LIVE 盘前 8）
+export interface BotSpawnedView {
+  bot_id: string;
+  display_name: string;
+  account_id: string;
+  strategy: string;
+}
+
+export interface BotsSpawnResultView {
+  season_id: string;
+  strategy: string;
+  count: number;
+  universe: string[];
+  bots: BotSpawnedView[];
+  idempotent: boolean;
+}
+
 // GET /data/health（B166——差距③序二刀一：数据健康读端点；⛔ secret 公开读面；G083）
 export interface SourceHealthRow {
   source_id: string;
