@@ -1305,7 +1305,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   ot.append(othead, otbody);
   oWrap.append(ot);
   host.append(oWrap);
-  host.append(el("div", { className: "hint", style: "margin-top:12px", text: "教学注记：任何白名单外的 op（eval/exec/__import__/open…）一律拒——T1 面结构性根除任意代码执行（D167）；未声明参数拒（center=True 走私防线——G039 的 DSL 前置）；I6 禁区键（seed/secret/hmac）树内拒；节点 64/深度 8 上限。" }));
+  host.append(el("div", { className: "hint", style: "margin-top:12px", text: "教学注记：任何白名单外的 op（eval/exec/__import__/open…）一律拒——T1 面结构性根除任意代码执行；未声明参数拒（center=True 走私防线——居中窗口即未来信息）；I6 禁区键（seed/secret/hmac）树内拒；节点 64/深度 8 上限。" }));
 }
 
 // ============================================================
@@ -2198,12 +2198,12 @@ export function helpHTML(): string {
     <div class="card"><div class="card-k">盘 1 · 真实盘 LIVE</div><div class="card-x">真实 A 股/美股历史行情（DuckDB 全量 bars——数量以库为准，⛔ 前端硬编码漂移）</div></div>
     <div class="card"><div class="card-k">盘 2 · 合成盘 SYNTH</div><div class="card-x">生成器造出的「未来平行市场」（bootstrap + GARCH）</div></div>
     <div class="card"><div class="card-k">盘 3 · 盲盘 BLIND</div><div class="card-x">真实历史换马甲（rand_id 混淆）——对照组</div></div>
-    <div class="card"><div class="card-k">计分模型</div><div class="card-x">NAV = 现金 + min(负债, 现金)（D97 语义）</div></div>
+    <div class="card"><div class="card-k">计分模型</div><div class="card-x">NAV = 现金 + min(负债, 现金)（负债市值封顶于现金——冻结风险口径）</div></div>
   </div>
   <h3 style="font-size:15px;margin-top:8px">三种模式 × 三种主题</h3>
   <p class="hint" style="font-size:13px;line-height:1.8">
   • <b>file（本页缺省）</b>：直接看快照拷贝（snapshot.json）——行情与教学只读；交互端点灰显 + 原因（⛔ 假交互）。<br>
-  • <b>api</b>：<code>?src=api&amp;port=NNNN</code> 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（D55/D100）。<br>
+  • <b>api</b>：<code>?src=api&amp;port=NNNN</code> 连本地 server.py（env 起服），解锁交易/结算全交互——secret 仅本会话内存态（⛔ 持久化/入 URL）。<br>
   • <b>season</b>：<code>?season=SYYYYQN</code> 切换赛季盲窗。<br>
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage，⛔ 业务数据进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
