@@ -92,7 +92,9 @@ class Store:
     def latest_quotes(self, board: str) -> list[dict]:
         """B190/D195（游戏外壳批二）：每标的最新一根 bar + 前收（rn<=2 窗口）——
         可交易标的点选列表实底（只读 ⛔ 写）。仅一根 bar ⇒ prev_close=None
-        （诚实缺省——涨跌由 web 派生 ⛔ 服务端代算）；board 隔离（LIVE 面）。"""
+        （诚实缺省——涨跌由 web 派生 ⛔ 服务端代算）；board 隔离（LIVE 面）。
+        B191/LF3-04 随动：prev_ts = 次新 bar 日期（次新 ≠ 上一交易日——长停牌
+        标的间隔可达数月，涨跌失真的判定原料交 web 层 dayPct 间隔降级）。"""
         assert board in BOARD_VALUES
         rows = self.con.execute(
             "SELECT symbol_id, CAST(ts AS VARCHAR), CAST(close AS VARCHAR),"
@@ -107,9 +109,11 @@ class Store:
             if q is None:   # 每标的首行 = 最新（ORDER BY ts DESC）
                 out[str(sym)] = {"symbol_id": str(sym), "ts": str(ts),
                                  "close": str(close), "prev_close": None,
+                                 "prev_ts": None,
                                  "volume": int(volume)}
-            else:           # 次行 = 前收
+            else:           # 次行 = 前收（含其日期——LF3-04 间隔原料）
                 q["prev_close"] = str(close)
+                q["prev_ts"] = str(ts)
         return [out[s] for s in sorted(out)]
 
     # ---------- 公司行动 ----------

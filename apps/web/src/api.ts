@@ -120,18 +120,21 @@ export function setSecret(v: string): void {
   } catch { /* 存不上不阻塞演示——每次操作需在请求头现给 */ }
 }
 
-// ---------------- 当前玩家（D177 拍板②：sessionStorage 本会话态——secret 同款先例；刷新丢回 MVP 面） ----------------
+// ---------------- 当前玩家（D196/B191 翻 D177 拍板②：localStorage 本机持久——LF3-01 身份断链修复配套） ----------------
+// 翻案理由：player_id 是身份指针非凭据（secret/token 才受持久化红线约束——D100/D55 面不动）；
+// 「注册→刷新→还是我」是游戏基本体验（loomy-found 卷 04 LF-UX-05/卷 10 LF3-01 实证：
+// sessionStorage 玩家态使开局页登录闭环名存实亡——token 持久而玩家丢回演示账户）。
 export function getPlayerId(): string {
   try {
-    return sessionStorage.getItem("markettwin.player") ?? "";
+    return localStorage.getItem("markettwin.player") ?? "";
   } catch {
-    return "";   // 沙箱拒绝 sessionStorage ⇒ 空（未设玩家态——各操作按需现输）
+    return "";   // 沙箱拒绝 localStorage ⇒ 空（未设玩家态——各操作按需现输）
   }
 }
 export function setPlayerId(v: string): void {
   try {
-    if (v) sessionStorage.setItem("markettwin.player", v);
-    else sessionStorage.removeItem("markettwin.player");
+    if (v) localStorage.setItem("markettwin.player", v);
+    else localStorage.removeItem("markettwin.player");
   } catch { /* 存不上不阻塞演示——操作时需现输 */ }
 }
 
@@ -326,3 +329,24 @@ export const api = {
     });
   },
 };
+
+// ---------------- D196（B191）：登录后的玩家上下文解析单点（LF3-01 身份断链修复） ----------------
+// 登录/注册/继续游戏三路径共用——此前 doEntryLogin 只存 token 不激活玩家，
+// 注册账号在游戏世界零效果（loomy-found 卷 10 实测实锤）。解析序：
+//   1) localStorage 记忆的玩家 ∈ 本账号 profiles ⇒ 沿用（跨账号残留自动被 2/3 覆盖）；
+//   2) 本账号已有档案 ⇒ 取首个激活（字典序服务端现读）；
+//   3) 无档案 ⇒ 以用户名自动建默认档案（token 归属注册——renderLoggedIn 同路径先例，
+//      USERNAME_RE 3-32 ⊂ PLAYER_RE 1-32 字符面兼容）并激活。
+// 幂等轻调用（authMe 一次往返）；失败上抛由调用方降级（⛔ 假成功——登录本身已成才到这里）。
+export async function ensurePlayerContext(): Promise<string> {
+  const me = await api.authMe();
+  const last = getPlayerId();
+  if (last && me.profiles.some((p) => p.player_id === last)) return last;
+  if (me.profiles.length > 0) {
+    setPlayerId(me.profiles[0].player_id);
+    return me.profiles[0].player_id;
+  }
+  await api.register(me.username, me.username);   // 默认档案 = 用户名（display_name 同值——服务端幂等权威）
+  setPlayerId(me.username);
+  return me.username;
+}

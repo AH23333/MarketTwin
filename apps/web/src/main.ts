@@ -7,7 +7,7 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken } from "./api.js";
+import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId } from "./api.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
@@ -104,9 +104,16 @@ function entryGate(): void {
   contCard.hidden = true;
   const contBtn = el("button", { className: "btn btn-accent entry-cta", text: "继续游戏" });
   const switchBtn = el("button", { className: "btn entry-alt", text: "换个账号（登出）" });
-  contBtn.addEventListener("click", () => closeEntry());
+  contBtn.addEventListener("click", () => {
+    closeEntry();
+    // D196（LF3-01）：「继续游戏」= 关遮罩 + 恢复玩家上下文——此前只关遮罩，
+    // 续玩后面板仍显演示账户（token 持久而玩家态丢——loomy-found 卷 10 实锤）。
+    // contCard 可见已意味 /auth/me 校验通过——ensurePlayerContext 幂等轻调用。
+    void ensurePlayerContext().catch(() => undefined);
+  });
   switchBtn.addEventListener("click", () => {
     setAuthToken("");
+    setPlayerId("");    // D196：登出清玩家上下文（⛔ 上一账号档案残留进游客面）
     contCard.hidden = true;
     toast("已登出——可用下方表单登录其他账号，或游客直接玩", "info");
   });
@@ -144,14 +151,20 @@ function entryGate(): void {
   formCard.append(formRow, errP);
   box.append(formCard);
 
-  async function doEntryLogin(username: string, password: string): Promise<void> {
+  async function doEntryLogin(username: string, password: string, isNew = false): Promise<void> {
     loginBtn.textContent = "…";
     regBtn.textContent = "…";
     try {
       const r = await api.authLogin(username, password);
       setAuthToken(r.token);
+      // D196（LF3-01 身份链修复）：登录成功 = 账号 + 玩家上下文一并激活——
+      // 无档案自动建默认档案（ensurePlayerContext 单点——⛔ 注册后游戏里还是没有你）。
+      let pid = "";
+      try { pid = await ensurePlayerContext(); } catch { /* 档案解析失败不挡进入——账号页有手动路径 */ }
       closeEntry();
-      toast(`欢迎回来：${r.username}——去「交易台」继续你的对局`, "ok");
+      toast(isNew
+        ? `账号已创建：${r.username}${pid ? `——档案「${pid}」已就绪，去「交易台」买第一只股票` : ""}`
+        : `欢迎回来：${r.username}${pid ? `（以档案「${pid}」对局）` : ""}`, "ok");
       return;
     } catch (e) {
       errP.textContent = `登录被拒：${String(e)}`;
@@ -169,9 +182,8 @@ function entryGate(): void {
     if (!USERNAME_RE_FRONTEND.test(u)) { errP.textContent = "用户名格式不对（3-32 位字母数字_-）"; return; }
     if (p.length < 6 || p.length > 128) { errP.textContent = "密码长度须为 6-128 位"; return; }
     regBtn.textContent = "…";
-    void api.authRegister(u, p).then(async (r) => {
-      toast(`注册完成：${u}（${r.idempotent ? "幂等——已注册" : "新注册"}）`, "ok");
-      await doEntryLogin(u, p);
+    void api.authRegister(u, p).then(async () => {
+      await doEntryLogin(u, p, true);   // LF3-03：独立「注册完成」toast 撤——登录路径合一枚（B183 双弹教训）
     }).catch((e: unknown) => {
       errP.textContent = `注册被拒：${String(e)}`;
       regBtn.textContent = "注册并进入";

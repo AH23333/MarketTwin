@@ -437,6 +437,8 @@ export interface LiveQuote {
   ts: string;                    // 最新 bar 日期（字符串日期面 ⛔ 时区运算）
   close: string;                 // 最新收盘（字符串 Decimal——服务端 CAST 现读）
   prev_close: string | null;     // 前收（仅一根 bar ⇒ null——涨跌 web 派生，诚实缺省）
+  prev_ts: string | null;        // 前收 bar 日期（B191/LF3-04：长停牌间隔检测——次新 bar
+                                 // ≠ 上一交易日，间隔 >10 日 ⇒ web 层不显涨跌 ⛔ 失真 ±80%）
   volume: number;
 }
 

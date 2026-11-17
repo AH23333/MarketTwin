@@ -3,7 +3,7 @@
 // ⛔ 前端第二套净值/收益口径（KPI 一律读服务端字段；展示派生线在图表层显式标注）；
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
@@ -403,6 +403,12 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   symPick.append(sym, symDrop, symHint);
   function dayPct(q: LiveQuote): number | null {
     if (q.prev_close === null) return null;
+    // LF3-04（B191）：prev_close = 次新 bar 非"上一交易日"——长停牌标的（如 920305
+    // 隔 71 天复牌）会显示 ±80% 失真"日涨跌"。间隔 > 10 自然日 ⇒ 不显涨跌（"—"）。
+    if (q.prev_ts !== null) {
+      const gap = Date.parse(q.ts + "T00:00:00Z") - Date.parse(q.prev_ts + "T00:00:00Z");
+      if (Number.isFinite(gap) && gap > 10 * 86400000) return null;
+    }
     const prev = parseFloat(q.prev_close);
     if (!(prev > 0)) return null;
     return ((parseFloat(q.close) - prev) / prev) * 100;
@@ -2524,7 +2530,10 @@ function renderAuthForms(box: HTMLElement): void {
     try {
       const r = await api.authLogin(username, password);
       setAuthToken(r.token);
-      toast(`登录成功：${r.username}（有效期至 ${r.expires_at.slice(0, 10)}）`, "ok");
+      // D196（LF3-01）：登录即激活玩家上下文（无档案自动建默认——与开局页同一单点）
+      let pid = "";
+      try { pid = await ensurePlayerContext(); } catch { /* 解析失败不挡——下方档案列表手动路径仍在 */ }
+      toast(`登录成功：${r.username}（有效期至 ${r.expires_at.slice(0, 10)}）${pid ? `——当前档案「${pid}」` : ""}`, "ok");
       await renderLoggedIn(box);
     } catch (e) { toast(`登录被拒：${String(e)}`, "err", 4200); }
     loginBtn.textContent = "登录";
@@ -2537,10 +2546,9 @@ function renderAuthForms(box: HTMLElement): void {
     if (p.length < 6 || p.length > 128) { toast("密码长度须为 6-128 位", "err"); return; }
     regBtn.textContent = "…";
     try {
-      const r = await api.authRegister(u, p);
-      toast(`注册完成：${u}（${r.idempotent ? "幂等——已注册" : "新注册"}）`, "ok");
+      await api.authRegister(u, p);
       await doLogin(u, p);
-      return;   // doLogin 已复位按钮文案
+      return;   // doLogin 已复位按钮文案（LF3-03：独立「注册完成/幂等」toast 撤——登录合一枚）
     } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
     regBtn.textContent = "注册并登录";
   });

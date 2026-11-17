@@ -247,7 +247,7 @@ def attempt(level_no: int, answer: str) -> "dict | None":
 QUESTS: list[dict] = [
     {"no": 1, "key": "join", "target": "p-auth",
      "title": "注册并入季",
-     "task": "到「账号」tab 注册账号（自动登录），再回「游戏主控台 → 玩家」段注册你的玩家 id、点「当前玩家入季」——初始资金 100 万到账。",
+     "task": "到「账号」tab（或开局页）注册账号——默认玩家档案自动创建并激活，再点「当前玩家入季」——初始资金 100 万到账。",
      "hint": "完成条件：已注册玩家 + 已入季，两步都要完成（游客演示账户的操作不算——想保留战绩就注册）。"},
     {"no": 2, "key": "first_fill", "target": "p-trade",
      "title": "第一笔成交",

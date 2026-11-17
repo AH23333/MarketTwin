@@ -6,7 +6,8 @@
 #     字典序排序；
 #   ② 公开语义：无任何凭证头 GET ⇒ 200（⛔ secret——data/health 同款只读观测面）；
 #   ③ 诚实缺省 + board 隔离：仅一根 bar 标的 prev_close=None（涨跌 web 派生
-#     ⛔ 服务端代算）；SYNTH/BLIND 板行 ⛔ 混入（LIVE 面单点）；
+#     ⛔ 服务端代算）；SYNTH/BLIND 板行 ⛔ 混入（LIVE 面单点）；prev_ts（B191/LF3-04）
+#     = 次新 bar 日期（次新 ≠ 上一交易日——长停牌间隔失真判定原料，web dayPct 降级）；
 #   ④ live_store None ⇒ 503（rank D83 同族——⛔ 裸 500）。
 # 变异候选：latest_quotes 删 ORDER BY ts DESC ⇒ latest/prev 倒置①红；
 #   WHERE board= 删 ⇒ ③隔离臂红；503 分支删 ⇒ ④裸 500 红；路由误加
@@ -105,8 +106,10 @@ def test_g096_quotes_latest_prev_shape(srv):
     a, b = q[0], q[1]
     assert a["ts"] == "2026-01-07" and float(a["close"]) == 12.0
     assert float(a["prev_close"]) == 11.0 and a["volume"] == 10000
+    assert a["prev_ts"] == "2026-01-06"    # B191/LF3-04：次新 bar 日期随发（间隔降级原料）
     assert b["ts"] == "2026-01-07" and float(b["close"]) == 25.0
     assert float(b["prev_close"]) == 22.0 and b["volume"] == 10000
+    assert b["prev_ts"] == "2026-01-06"
 
 
 def test_g096_public_read_no_credentials(srv):
@@ -121,6 +124,7 @@ def test_g096_single_bar_prev_null_and_board_isolation(srv):
     assert code == 200
     q = {x["symbol_id"]: x for x in obj["quotes"]}
     assert q["3000003"]["prev_close"] is None          # 诚实缺省——涨跌 web 派生
+    assert q["3000003"]["prev_ts"] is None              # B191/LF3-04：单根 ⇒ 无次新日期
     assert float(q["3000003"]["close"]) == 5.0 and q["3000003"]["volume"] == 700
     assert q["3000001"]["ts"] == "2026-01-07"          # 2026-01-08 污染行未抬最新（board 隔离）
     assert float(q["3000001"]["close"]) == 12.0        # 99 污染价未入
