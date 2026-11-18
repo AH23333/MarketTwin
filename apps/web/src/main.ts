@@ -62,10 +62,17 @@ function maybeCoach(): void {
   // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
   window.addEventListener("mt:first-fill", () => {
     guestFilled = true;   // B196/D201：本会话服务端成交回执（游客步①点亮——服务端事实）
-    coachMark("reg-nudge",
-      "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
+    // B197/F2：reg-nudge 受众 = 游客（先玩后注册）——已登录玩家本就保有档案战绩，
+    // 再弹「去注册」即受众错（B197 注册玩家走查实锤）；其毕业指路由 refreshGuide 毕业分支承接。
+    if (!getAuthToken()) {
+      coachMark("reg-nudge",
+        "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
+    }
     void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
   });
+  // B197/F1（B194 开放项③入季臂）：入季成功（panels.ts 两 join 点派 mt:joined）——
+  // 即时重查引导轨（「注册并入季」点亮 ⛔ 等切页 1.2s 去抖才换任务——B197 走查实锤）
+  window.addEventListener("mt:joined", () => { void refreshGuide(); });
 }
 
 function tabCoach(panelId: string): void {

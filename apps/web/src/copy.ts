@@ -41,7 +41,8 @@ export function errText(e: unknown): string {
 // + 编号剥除后的悬空尾划线——治理面留代码注释 ⛔ 上屏）
 function stripLedger(s: string): string {
   return s
-    .replace(/[（(]?\b[DBGKQE]\d{2,4}\b[）)]?/g, "")
+    .replace(/[（(]\s*[DBGKQE]\d{2,4}\s*[）)]/g, "")   // 整组仅含编号的括号组 → 整组剥
+    .replace(/\b[DBGKQE]\d{2,4}\b/g, "")               // 裸编号剥（⛔ 连尾随括号一起吞——「（…——编号）」剥成残括号，B197 走查实锤）
     .replace(/⛔/g, "")
     .replace(/——\s*[）)]/g, "）")
     .replace(/[—-]\s*(?=[—-]|$)/g, "")

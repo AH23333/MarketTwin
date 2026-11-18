@@ -2212,8 +2212,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 _con0.close()
                 rows = es.read_bars("LIVE", symbol_id, start, "2999-12-31")
                 if not rows:
-                    return self._json(400, {"error": f"⛔ 信号日 {sig_day} 无次日 bar"
-                                             f"（{symbol_id} 无行情或已至最新——D103）"})
+                    # B197/F3（D103 前视禁区拒单分臂）：玩家面文案人话——全无行情 =
+                    # 代码错（查无此标的）；仅缺次日 bar = 停牌/数据未更新
+                    # （B197 走查实锤：「无次日 bar」黑话对填错代码玩家不可解）。
+                    if not es.read_bars("LIVE", symbol_id, "1900-01-01", "2999-12-31"):
+                        return self._json(400, {"error": f"⛔ {symbol_id} 查无行情数据"
+                                                 "（检查代码是否输入正确——本盘无此标的或未导入行情）"})
+                    return self._json(400, {"error": f"⛔ 信号日 {sig_day} 次日无行情"
+                                             f"（{symbol_id} 停牌或数据未更新——换个信号日或标的试试）"})
                 from kernel.matching import step as kernel_step
                 from kernel.types import Bar, OrderIntent, OrderType, Side, Tif
                 prof = _profile_for(symbol_id)   # D153 多市场画像路由

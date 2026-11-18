@@ -2235,6 +2235,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     try {
       const r = await api.join(curSid(), pid);
       toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
+      window.dispatchEvent(new CustomEvent("mt:joined"));   // B197/F1：入季即重查引导轨（⛔ 等切页 1.2s 去抖——B194 开放项③入季臂）
       await refreshStatus();
     } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }
     joinBtn.textContent = "当前玩家入季";
@@ -2749,6 +2750,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
       const r = await api.join(SEASON, pid);   // token 免 secret（拍板②）
       toast(`入季完成：${pid}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "1000000"} 到账`}）`, "ok");
       markJoined();   // B195/E2：入季成功 = 按钮换徽标（服务端 200 权威）
+      window.dispatchEvent(new CustomEvent("mt:joined"));   // B197/F1：入季即重查引导轨（同主控台 join 点——两径同事件）
     } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }
     joinBtn.textContent = `当前玩家入季（${SEASON}）`;
   });

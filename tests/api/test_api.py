@@ -604,6 +604,13 @@ def test_trade_no_next_bar_400(srv_url):
     assert code == 400 and "次日" in obj["error"]
 
 
+def test_trade_unknown_symbol_400(srv_url):
+    """B197/F3：查无此标的 → 400 人话分臂（「查无行情数据」——⛔ 「无次日 bar」黑话糊脸）。"""
+    code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "FAKE999", "qty": 100, "trade_date": "2026-01-05"})
+    assert code == 400 and "查无行情" in obj["error"]
+
+
 def test_trade_bad_date_400(srv_url):
     code, obj = _post(srv_url + "/season/S2026Q1/trade/buy",
                       {"symbol_id": "3000001", "qty": 100, "trade_date": "20260105"})
