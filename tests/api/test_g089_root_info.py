@@ -39,9 +39,11 @@ def test_g089_root_info_public_200(srv):
     # 提示臂：hint 必须给 web 客户端入口（用户直访 API 端口的困惑点）
     assert "src=api" in body["hint"]
     assert "apps/web" in body["hint"]
-    # 样例路由非空且均为真实存在路由（/health /data/health /seasons /season/<sid>）
+    # 样例路由非空且均为真实存在路由（/health /data/health /seasons
+    # /season/default /season/<sid>——B195/D200 缺省赛季端点随入样例）
     assert body["routes_sample"] == ["GET /health", "GET /data/health",
-                                     "GET /seasons", "GET /season/<sid>"]
+                                     "GET /seasons", "GET /season/default",
+                                     "GET /season/<sid>"]
 
 
 def test_g089_root_health_service_consistent(srv):

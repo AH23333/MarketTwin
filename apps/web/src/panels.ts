@@ -165,6 +165,10 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
     const search = el("input", { attrs: { type: "search", placeholder: "搜索 rand_id…", style: "max-width:240px", "aria-label": "搜索标的" } });
     tblHead.append(el("h2", { text: "标的列表" }), search);
     host.append(tblHead);
+    // B195/E1：rand_id 交互提示——标的表四能力原隐身（混淆代号语义/行点击上主图/
+    // 表头排序/搜索），首次玩家无从得知「这些代码是什么、能点什么」
+    host.append(el("p", { className: "hint", attrs: { style: "margin:4px 0 10px" },
+      text: "代号 rand_id 是混淆代码（真实身份在赛季结算揭示前不可知）；点击任意行 = 上方主图查看该标的 K 线；表头可点排序；支持搜索。" }));
     const tableWrap = el("div", { className: "tbl-wrap" });
     host.append(tableWrap);
 
@@ -1063,6 +1067,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
         const c = el("div", { className: "card", attrs: { style: q.passed ? "border-color:var(--ok);" : "" } });
         const head = el("div", { className: "card-k" });
         head.append(el("span", { text: `${q.passed ? "✓" : "○"} 任务 ${q.no} · ${q.title}` }));
+        if (q.optional) head.append(el("span", { className: "badge", text: "选修" }));   // B195/E3：借钱关转选修——服务端 QUESTS optional 键
         head.append(el("span", { className: `badge ${q.passed ? "badge-ok" : "badge-src-api"}`, text: q.passed ? "已完成" : "待完成" }));
         c.append(head);
         c.append(el("p", { className: "hint", style: "margin-top:8px", text: q.task }));
@@ -2698,11 +2703,21 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
   newRow.append(newPid, newName, newBtn);
     profCard.append(el("p", { className: "hint", style: "margin-top:12px", text: "新建档案：注册后归本账号；之后入季/交易/推进/借贷均可凭登录态操作（免管理口令）。" }), newRow);
   box.append(profCard);
-  // ---- 入季快捷（当前玩家） ----
+  // ---- 入季快捷（当前玩家）+ 已入季徽标（B195/E2） ----
   const joinRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
   const joinBtn = el("button", { text: `当前玩家入季（${SEASON}）`, className: "btn" });
+  const joinedBadge = el("span", { className: "badge badge-ok", text: `已入季（${SEASON}）` });
+  const markJoined = (): void => { joinRow.textContent = ""; joinRow.append(joinedBadge); };   // 已入季 = 徽标替代按钮（⛔ 死按钮）
   joinRow.append(joinBtn);
   box.append(joinRow);
+  // B195/E2：已入季态现读——api.player(pid).seasons 含 SEASON ⇒ 徽标先行；
+  // 读失败保持按钮（点按走服务端权威裁决 ⛔ 预判假态）
+  const curPid = getPlayerId();
+  if (curPid) {
+    void api.player(curPid).then((prof) => {
+      if (prof.seasons.some((sn) => sn.season_id === SEASON)) markJoined();
+    }).catch(() => undefined);
+  }
   // ---- 登出 ----
   const outRow = el("div", { className: "row", style: "margin-top:16px" });
   const logoutBtn = el("button", { text: "登出", className: "btn" });
@@ -2728,6 +2743,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     try {
       const r = await api.join(SEASON, pid);   // token 免 secret（拍板②）
       toast(`入季完成：${pid}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "1000000"} 到账`}）`, "ok");
+      markJoined();   // B195/E2：入季成功 = 按钮换徽标（服务端 200 权威）
     } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }
     joinBtn.textContent = `当前玩家入季（${SEASON}）`;
   });

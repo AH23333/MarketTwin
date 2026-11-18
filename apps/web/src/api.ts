@@ -9,6 +9,7 @@ import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
+  SeasonDefaultView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
@@ -20,7 +21,11 @@ const params = new URLSearchParams(location.search);
 
 export const SRC: "api" | "file" = params.get("src") === "api" ? "api" : "file";
 export const PORT: string = params.get("port") ?? "8765";
-export const SEASON: string = params.get("season") ?? "S2026Q1";
+// D200（B195/D14 选项 c）：SEASON 可变——api 模式无 ?season= 显式参数时初值空串，
+// boot 首步 resolveSeason() 以 GET /season/default 服务端权威解析填充；file 模式
+// 维持 S2026Q1 缺省（FILE_MAP 键模块加载期求值依赖——⛔ 空串键）。
+export let SEASON: string = params.get("season")
+  ?? (SRC === "api" ? "" : "S2026Q1");
 export const API_BASE: string = SRC === "api" ? `http://127.0.0.1:${PORT}` : ".";
 
 // file 模式拷贝映射（D68 同构消费——两源同一组路径键）
@@ -292,6 +297,11 @@ export const api = {
   seasons(): Promise<SeasonsView> {
     return getJSON("/seasons");
   },
+  // GET /season/default——缺省赛季服务端权威推导（D200/B195/D14 选项 c）：
+  // RUNNING 最新（opened_at DESC）→ 任意态最新 → 空表 404；⛔ secret 公开读面
+  seasonDefault(): Promise<SeasonDefaultView> {
+    return getJSON("/season/default");
+  },
   player(pid: string): Promise<PlayerProfileView> {
     return getJSON(`/player/${encodeURIComponent(pid)}`);
   },
@@ -355,4 +365,26 @@ export async function ensurePlayerContext(): Promise<string> {
   await api.register(me.username, me.username);   // 默认档案 = 用户名（display_name 同值——服务端幂等权威）
   setPlayerId(me.username);
   return me.username;
+}
+
+// ---------------- D200（B195）：缺省赛季服务端权威解析（D14 选项 c 拍板） ----------------
+// api 模式无 ?season= 显式参数时由 boot 首步调用：GET /season/default（服务端
+// 推导——RUNNING 最新 → 任意态最新 → 空表 404 诚实）；失败回退 S2026Q1（连接
+// 拒绝即时失败——127.0.0.1 无超时悬挂面；快照读不通自然 404 显式暴露 ⛔ 假成功）。
+// file 模式 / 显式 ?season= 直通零动（FILE_MAP 键模块加载期已求值——file 缺省
+// S2026Q1 ⛔ 漂移）。
+export const SEASON_EXPLICIT: boolean = params.get("season") !== null;
+
+export function setSeason(sid: string): void {
+  SEASON = sid;
+}
+
+export async function resolveSeason(): Promise<void> {
+  if (SEASON_EXPLICIT || SRC !== "api") return;
+  try {
+    const d = await api.seasonDefault();
+    SEASON = d.season_id;
+  } catch {
+    SEASON = "S2026Q1";   // 服务端不可达/赛季表空——诚实缺省回退（后续读面自然暴露真实状态）
+  }
 }

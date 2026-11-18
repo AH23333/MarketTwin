@@ -6,8 +6,8 @@
 #   ② 游客仍 401（无 token 无 secret——D191「注册才算数」同族）：rank/backtest 双面；
 #   ③ 伪凭证拒：错 secret 401 + 伪 token（auth_sessions 无行）401——零沾光；
 #   ④ token ⛔ 管理权（D193 扩容 ⛔ 外溢）：token-only open/settle/archive 全 401
-#     （_check_secret 独立闸零漂移）；ml/experiment token-only 401（D13 字面范围外
-#     ——口令墙维持，B188 账本「同类残留」提请项的边界证人）；
+#     （_check_secret 独立闸零漂移）；B195/D200：ml/experiment 移出 ④（D13 延伸
+#     拍板「同免口令：登录 token 也可用」——token 臂 200 对拍移交 G100）；
 #   ⑤ secret 臂零破坏：X-Server-Secret 在手 rank/backtest 照 200（既有证人
 #     G077/test_api 的 secret 语义 ⛔ 漂移——本臂只证并存，⛔ 重复其深度断言）。
 # fixture：rank 三件（BLIND 快照 + SYNTH 快照 + live_scan）+ live_store（3000001
@@ -176,14 +176,14 @@ def test_g095_guest_and_bogus_credentials_401(srv):
 
 
 def test_g095_token_not_admin_zero_spillover(srv):
-    """④token ⛔ 管理权：token-only open/settle/archive/ml-experiment 全 401
-    （_check_secret 独立闸 ⛔ _auth_progression 沾光；ml/experiment = D13 范围外
-    口令墙维持——同类残留边界证人）。"""
+    """④token ⛔ 管理权：token-only open/settle/archive 全 401（_check_secret
+    独立闸 ⛔ _auth_progression 沾光）。B195/D200：ml/experiment 移出本臂——
+    D13 延伸拍板「同免口令：登录 token 也可用」（token 臂 200 由 G100 接棒
+    对拍）；管理面三臂维持 ⛔ 漂移。"""
     url = srv
     token = _register_and_login(url)
     for path, body in [("/season/S2026Q1/open", {}),
                        ("/season/S2026Q1/settle", {}),
-                       ("/season/S2026Q1/archive", {}),
-                       ("/season/S2026Q1/ml/experiment", {})]:
+                       ("/season/S2026Q1/archive", {})]:
         code, obj = _req(url + path, body, token=token)
         assert code == 401, (path, code, obj)

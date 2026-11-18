@@ -4,7 +4,8 @@
 #   account_states 双行——D191/B183 游客成交 ⛔ 冒充完成）；Q2
 #   first_fill = achievements first_trade 落账（成交口径——拒单也是课：LIMIT
 #   不可成交拒单臂 Q2 保持未完成）；Q3 loan = loan_principal > 0（严格 > ⇒ noop
-#   玩家 0 ⛔ 过）；Q4 毕业关 = 前三合取派生（⛔ 独立事实源——单过两关 ⛔ 毕业）；
+#   玩家 0 ⛔ 过；B195/E3 转选修——optional 键 ⛔ 拦毕业）；Q4 毕业关 = 前两必做
+#   合取派生（join ∧ first_fill——⛔ 独立事实源：单过 Q1 ⛔ 毕业 / 零借款也毕业）；
 #   未注册玩家 200 全未完成事实如实（⛔ 400——引导面要的就是「先去做」状态）；
 #   跨季隔离（S2026Q1 完成 ⛔ S2026Q2 泄漏——三谓词全 season 域）；坏 sid/pid
 #   400 格式闸；知识角端点零动（/teaching/levels 同源不漂移——D188 降级选修 ⛔ 破坏）。
@@ -104,9 +105,10 @@ def _register_join(url, pid, name, sid="S2026Q1"):
 
 
 def test_g093_quest_chain_happy_path(srv):
-    """主线四关真完成链：未注册全 F（证据如实）→ 入季 Q1 → 市价成交 Q2 →
-    借款 Q3 → 毕业 Q4 派生；载荷形状（no 1-4 / key / target 跳转面 / 服务端
-    事实 evidence）；知识角 levels 端点零动（同源对拍）。"""
+    """主线四关真完成链：未注册全 F（证据如实）→ 入季 Q1 → 市价成交 Q2
+    （毕业即亮——B195/E3 前两必做合取）→ 借款 Q3（选修补完）→ Q4 全程已派生；
+    载荷形状（no 1-4 / key / target 跳转面 / optional 键 / 服务端事实
+    evidence）；知识角 levels 端点零动（同源对拍）。"""
     url = srv
     code, st = _quest(url, "alice")                          # 未注册——事实如实
     assert code == 200                                        # 公开面 ⛔ secret
@@ -114,12 +116,14 @@ def test_g093_quest_chain_happy_path(srv):
     assert _evidence(st) == ["尚未注册或尚未入季（注册、入季两步都要完成）",
                              "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
                              "当前借款本金 0",
-                             "前三任务尚未全部完成"]
+                             "必做任务（注册并入季、第一笔成交）尚未全部完成"]
     assert [q["no"] for q in st["quests"]] == [1, 2, 3, 4]
     assert [q["key"] for q in st["quests"]] == ["join", "first_fill",
                                                 "loan", "graduation"]
     assert [q["target"] for q in st["quests"]] == ["p-auth", "p-trade",
                                                    "p-loan", ""]
+    assert [q.get("optional", False) for q in st["quests"]] == [False, False,
+                                                                True, False]   # B195/E3：Q3 选修键
     for q in st["quests"]:                                    # 载荷完备（引导文案面）
         assert all(q[k] for k in ("title", "task", "hint"))
     _register_join(url, "alice", "Alice")
@@ -131,14 +135,15 @@ def test_g093_quest_chain_happy_path(srv):
                        "trade_date": "2026-01-05", "player_id": "alice"})
     assert code == 200 and obj["fills"]
     code, st = _quest(url, "alice")
-    assert _flags(st) == [True, True, False, False]
+    assert _flags(st) == [True, True, False, True]            # 毕业关 = 前两必做合取派生（B195/E3：成交即毕业）
     assert _evidence(st)[1] == "成就「赛季首笔交易」已落账"
+    assert _evidence(st)[3] == "必做任务（注册并入季、第一笔成交）已完成"
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": 200000, "player_id": "alice"})[0] == 200
     code, st = _quest(url, "alice")
-    assert _flags(st) == [True, True, True, True]             # 毕业关 = 前三合取派生
+    assert _flags(st) == [True, True, True, True]             # 选修补完——毕业态维持（loan ⛔ 拦毕业）
     assert _evidence(st)[2] == "当前借款本金 200000"
-    assert _evidence(st)[3] == "前三任务全部完成"
+    assert _evidence(st)[3] == "必做任务（注册并入季、第一笔成交）已完成"
     assert st["season_id"] == "S2026Q1" and st["player_id"] == "alice"
     code, lv = _get(url + "/teaching/levels")                 # 知识角端点零动
     assert code == 200
@@ -165,19 +170,27 @@ def test_g093_quest_reject_is_a_lesson(srv):
                        "trade_date": "2026-01-05", "player_id": "bob"})
     assert code == 200 and obj["fills"]
     code, st = _quest(url, "bob")
-    assert _flags(st) == [True, True, False, False]
+    assert _flags(st) == [True, True, False, True]           # B195/E3：前两必做即毕业（loan 选修 ⛔ 拦）
 
 
 def test_g093_quest_graduation_is_conjunction(srv):
-    """毕业关 = 前三合取派生：只过 Q1+Q3（入季+借款、零成交）⇒ Q4 仍 F
-    （⛔ 单过即毕业 ⛔ 独立打卡）。"""
+    """毕业关 = 前两必做合取派生（B195/E3）：①只过 Q1+Q3（入季+借款、零成交）
+    ⇒ Q4 仍 F（⛔ 单过即毕业 ⛔ 独立打卡）；②过 Q1+Q2 零借款 ⇒ Q4 已 T
+    （借钱关转选修 ⛔ 拦毕业——零借款毕业臂，E3 核心判据）。"""
     url = srv
     _register_join(url, "carol", "Carol")
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": 2000, "player_id": "carol"})[0] == 200
     code, st = _quest(url, "carol")
     assert code == 200 and _flags(st) == [True, False, True, False]
-    assert _evidence(st)[3] == "前三任务尚未全部完成"
+    assert _evidence(st)[3] == "必做任务（注册并入季、第一笔成交）尚未全部完成"
+    _register_join(url, "fred", "Fred")
+    assert _post(url + "/season/S2026Q1/trade/buy",
+                 {"symbol_id": "3000001", "qty": 100,
+                  "trade_date": "2026-01-05", "player_id": "fred"})[0] == 200
+    code, st = _quest(url, "fred")
+    assert code == 200 and _flags(st) == [True, True, False, True]
+    assert _evidence(st)[3] == "必做任务（注册并入季、第一笔成交）已完成"
 
 
 def test_g093_quest_noop_player_zero_loan(srv):

@@ -240,8 +240,9 @@ def attempt(level_no: int, answer: str) -> "dict | None":
 # 每任务 = 真实游戏动作（注册入季/成交/借贷），完成态 = 服务端现读真实库派生
 # （⛔ localStorage 打卡 ⛔ 预设文案假触发）：join ⇒ 注册 ∧ 入季（players +
 # account_states 双行——D191 游客成交 ⛔ 冒充完成）、first_fill ⇒ achievements「赛季首笔交易」落账（成交口径——拒单也是课：拒单
-# 任务保持未完成，玩家看回执原因再试）、loan ⇒ loan_principal > 0、毕业关 =
-# 前三派生（纯指路阅读——诚实标注无独立谓词）。教学面无状态维持（B178 纪律：
+# 任务保持未完成，玩家看回执原因再试）、loan ⇒ loan_principal > 0（B195/E3：
+# 转选修——optional 键，⛔ 拦毕业）、毕业关 = 前两必做合取派生（纯指路
+# 阅读——诚实标注无独立谓词）。教学面无状态维持（B178 纪律：
 # 零库表零会话——完成 = 事实的函数，非打卡记录）。
 
 QUESTS: list[dict] = [
@@ -253,14 +254,14 @@ QUESTS: list[dict] = [
      "title": "第一笔成交",
      "task": "到「交易台」：挑一只标的市价买入 100 股——信号日次日开盘价成交；拒单也是课（看回执原因再试）。",
      "hint": "完成条件：名下产生第一笔计入的成交（拒单不算——看回执原因再试）。"},
-    {"no": 3, "key": "loan", "target": "p-loan",
+    {"no": 3, "key": "loan", "target": "p-loan", "optional": True,
      "title": "借第一笔钱",
      "task": "到「两融借款」tab：借入 200,000 加杠杆——注意维持担保比例（净值/负债）跌破 0.30 会触发强平报警。",
-     "hint": "完成条件：当前有未偿还借款。"},
+     "hint": "选修任务：完成条件 = 当前有未偿还借款（不做也能毕业——想体验杠杆再回来）。"},
     {"no": 4, "key": "graduation", "target": "",
      "title": "毕业 · 进阶指路",
      "task": "第一局上手完成。进阶：「结算排名」（盲池分位/赛季结算——需管理口令）、「ML 实验室」（浏览器训模型提交信号）、「T1 工作台」（积木回测）、知识角 15 关（市场与回测陷阱问答）。",
-     "hint": "完成前三关即自动完成本关。"},
+     "hint": "完成前两个必做任务即自动完成本关（「借第一笔钱」为选修）。"},
 ]
 
 
@@ -269,18 +270,19 @@ def quest_status(*, joined: bool, first_trade: bool,
     """第一局任务链状态（纯函数 ⛔ I/O——真实三事实入参 → 逐任务 passed/evidence
     派生；server.py 接线现读：joined = 注册 ∧ 入季（players + account_states
     双行——D191 游客成交 ⛔ 冒充完成）/ first_trade = achievements first_trade
-    落账 / loan_principal = 账户贷款本金现读）。毕业关 = 前三合取派生
-    （⛔ 独立打卡态——无第二事实源）。"""
-    done3 = joined and first_trade and loan_principal > 0
+    落账 / loan_principal = 账户贷款本金现读）。毕业关 = 前两必做合取派生
+    （B195/E3：借钱关转选修 ⛔ 拦毕业——⛔ 独立打卡态，无第二事实源）。"""
+    done2 = joined and first_trade
     passed = {"join": joined, "first_fill": first_trade,
-              "loan": loan_principal > 0, "graduation": done3}
+              "loan": loan_principal > 0, "graduation": done2}
     evidence = {
         "join": "已注册并入季" if joined
                 else "尚未注册或尚未入季（注册、入季两步都要完成）",
         "first_fill": "成就「赛季首笔交易」已落账" if first_trade
                       else "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
         "loan": f"当前借款本金 {loan_principal}",
-        "graduation": "前三任务全部完成" if done3 else "前三任务尚未全部完成",
+        "graduation": "必做任务（注册并入季、第一笔成交）已完成" if done2
+                      else "必做任务（注册并入季、第一笔成交）尚未全部完成",
     }
     return [dict(q, passed=passed[q["key"]], evidence=evidence[q["key"]])
             for q in QUESTS]

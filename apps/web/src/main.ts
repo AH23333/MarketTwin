@@ -7,7 +7,7 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId, getPlayerId } from "./api.js";
+import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId, getPlayerId, resolveSeason } from "./api.js";
 import type { TutorialQuest } from "./types.js";
 import { errText } from "./copy.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
@@ -22,6 +22,10 @@ import {
 // boot：预检 + 装配
 // ============================================================
 async function boot(): Promise<void> {
+  // D200（B195/D14 选项 c）：api 模式缺省赛季服务端权威解析——先于一切数据读
+  // （chipWire 首屏/快照预检/引导轨全在解析后；显式 ?season= / file 模式直通）。
+  await resolveSeason();
+  window.MarketTwin = { SRC, PORT, SEASON };   // 解析后终态快照（模块尾加载期同名赋值 = api 模式空串初值）
   chipWire();
   themeWire();
   panelWire();
@@ -275,7 +279,7 @@ async function refreshGuide(): Promise<void> {
     } else {
       const st = await api.tutorialQuest(SEASON, pid);
       if (seq !== guideSeq) return;
-      const cur = st.quests.find((q) => !q.passed);
+      const cur = st.quests.find((q) => !q.passed && !q.optional);   // B195/E3：选修任务（借第一笔钱）不占引导位
       if (!cur) {
         rail.hidden = true;
         coachMark("grad", "第一局任务链毕业——去「结算排名」看排行榜，或回「交易台」继续冲段位", 7000);
@@ -439,7 +443,8 @@ boot().catch(async (e: unknown) => {
   }
 });
 
-// 兼容旧版全局名（防止文档外部锚点）——Window.MarketTwin 接口声明见文件头
+// 兼容旧版全局名（防止文档外部锚点）——Window.MarketTwin 接口声明见文件头；
+// 模块加载期初值（api 模式 SEASON 空串——boot 首步 resolveSeason 后重赋终态）
 window.MarketTwin = { SRC, PORT, SEASON };
 
 export { boot };

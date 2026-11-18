@@ -1011,8 +1011,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             或 ② X-Auth-Token 有效会话（注册账户登录态——开户账户口径）。
             游客（无账户无口令）⇒ False（D191「注册才算数」同族——进阶动作 =
             注册后内容）；管理面（open/settle/archive/bots）走 _check_secret
-            独立闸 ⛔ 受影响——token ⛔ 沾光管理权；ml/experiment 端点 ⛔ 在
-            D13 范围（secret 闸维持——同类残留 B188 账本已提请）。"""
+            独立闸 ⛔ 受影响——token ⛔ 沾光管理权；ml/experiment 端点已在
+            D13 延伸面（B195/D200 拍板「同免口令：登录 token 也可用」——
+            secret 闸改走本闸，游客/伪 token 仍 401）。"""
             if self._check_secret():
                 return True
             con = sqlite3.connect(str(db_path))
@@ -1036,7 +1037,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "hint": "纯 JSON API——本端口无界面；游戏界面请开 web 客户端"
                                 " apps/web/index.html?src=api&port=<本端口>",
                         "routes_sample": ["GET /health", "GET /data/health",
-                                          "GET /seasons", "GET /season/<sid>"],
+                                          "GET /seasons", "GET /season/default",
+                                          "GET /season/<sid>"],
                         "routes_doc": "work/01-产品技术文档.md §5（全路由现读口径）",
                     })
                 if parts == ["health"]:
@@ -1377,6 +1379,40 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "opened_at": srow[1], "settled_at": srow[2],
                         "archived_at": srow[3], "count": len(entries),
                         "tiers": tiers, "entries": entries})
+                if len(parts) == 2 and parts[0] == "season" \
+                        and parts[1] == "default":
+                    # D14 选项 c（B195/D200 拍板落地）：缺省赛季服务端权威推导——
+                    # web api 模式缺省 SEASON 的唯一权威源（api.ts resolveSeason
+                    # boot 首步调用；URL ?season= 显式优先——本端点只在无显式
+                    # 参数时被触达）。推导序：① seasons 表 status='RUNNING' 行 ⇒
+                    # opened_at DESC（平局 season_id DESC——I2 确定性）取最新 →
+                    # ② 无 RUNNING 行 ⇒ season_id DESC 取最新任意态（赛季表
+                    # 非空即有缺省——定版/归档季亦可续玩历史面）→ ③ 空表 ⇒
+                    # 404 诚实（⛔ 虚构 S2026Q1——旧硬编码缺省语义废止；客户端
+                    # 自会兜底回退）。⛔ secret——status/seasons 同款公开读语义；
+                    # 「default」非 SEASON_RE sid——纯字面分支 ⛔ 与
+                    # /season/{sid}/... 系列冲突（len==2 各归各）。
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    row = con.execute(
+                        "SELECT season_id, status FROM seasons"
+                        " WHERE status='RUNNING'"
+                        " ORDER BY opened_at DESC, season_id DESC"
+                        " LIMIT 1").fetchone()
+                    source = "running"
+                    if row is None:
+                        row = con.execute(
+                            "SELECT season_id, status FROM seasons"
+                            " ORDER BY season_id DESC LIMIT 1").fetchone()
+                        source = "latest"
+                    con.close()
+                    if row is None:
+                        return self._json(404, {"error": "赛季表为空——无缺省赛季"
+                                                 "可推导（先开赛或以 ?season= "
+                                                 "显式指定）"})
+                    return self._json(200, {"season_id": str(row[0]),
+                                            "status": str(row[1]),
+                                            "source": source})
                 if len(parts) == 1 and parts[0] == "seasons":
                     # D175（B154 二期刀一）：赛季列表读端点（⛔ secret——status/
                     # players 同款公开语义；四期 P11 历史赛季列表数据源预留）——
@@ -2487,14 +2523,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # B179（T2 Pyodide 档）：ML 实验提交端点（docs/07 §一 I4 + §六）。
                 # 玩家浏览器 Pyodide 训练（服务端 ⛔ 执行用户 Python）⇒ 提交
                 # {code, weights, eval_from?, eval_to?}——weights = 模型输出信号
-                # （目标仓位——I4 信号-only ⛔ 输出成交价）；闸序：secret(401) →
+                # （目标仓位——I4 信号-only ⛔ 输出成交价）；闸序：auth(401) →
                 # sid(400) → body(400) → AST 泄漏扫描(400——成绩作废 ⛔ 记账) →
                 # SYNTH 快照(404) → 数据面预检(503——D71 归一) → weights 校验+权威重跑
                 # (400/200) → ExperimentLedger 记账 N 递增（G036）；
                 # metrics = experiment.metrics 物理单源（D164）⛔ 第二套口径；
-                # W·R 语义 = runner G019 同款（t 收盘仓位吃 t→t+1 段收益）。
-                if not self._check_secret():
-                    return self._json(401, {"error": "⛔ secret 校验失败"})
+                # W·R 语义 = runner G019 同款（t 收盘仓位吃 t→t+1 段收益）；
+                # D200（B195）：鉴权 = secret 或注册账户 token（D13 免口令延伸
+                # 拍板「同免口令：登录 token 也可用」）——游客/伪 token 仍 401。
+                if not self._auth_progression():
+                    return self._json(401, {"error": "⛔ 实验提交需注册账户登录或管理口令"})
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})

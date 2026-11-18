@@ -66,11 +66,13 @@ export interface TeachingAttempt {
 }
 
 // D190（B181）第一局任务链：真实流程引导（完成态 = 服务端现读真实库派生
-// ⛔ localStorage 打卡——joined/first_fill/loan 三谓词 + 毕业关前三合取派生）
+// ⛔ localStorage 打卡——join/first_fill/loan 三谓词 + 毕业关前两必做合取派生
+// （B195/E3：loan 转选修 optional 键 ⛔ 拦毕业））
 export interface TutorialQuest {
   no: number;
   key: "join" | "first_fill" | "loan" | "graduation";
   target: string;
+  optional?: boolean;   // B195/E3：选修任务（不拦毕业——服务端 QUESTS 键）
   title: string;
   task: string;
   hint: string;
@@ -274,6 +276,14 @@ export interface SeasonStatusView {
   status: string;
   opened_at: string | null;
   settled_at: string | null;
+}
+
+// GET /season/default（D200/B195/D14 选项 c——缺省赛季服务端权威推导：
+// RUNNING 最新（opened_at DESC）→ 任意态最新 → 空表 404；⛔ secret 公开读面）
+export interface SeasonDefaultView {
+  season_id: string;
+  status: string;
+  source: "running" | "latest";
 }
 
 // GET /season/{sid}/players（D173——入季名单：account_states ⋈ players 内连）
