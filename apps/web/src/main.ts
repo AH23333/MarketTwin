@@ -151,7 +151,7 @@ function entryGate(): void {
   const guestBtn = el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（演示账户）" });
   guestBtn.addEventListener("click", () => {
     closeEntry();
-    toast("已进入——去「交易台」用演示账户买第一单", "info");
+    toast("已进入——用演示账户买第一单试试", "info");   // B201/C3：已在交易台——不再指路
   });
   box.append(guestBtn);
 
@@ -460,7 +460,7 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
 
 const tabWire = new Map<string, boolean>(); // 懒加载标志
 
-let curTab = "p-market";
+let curTab = SRC === "api" ? "p-trade" : "p-market";   // B201/C3：api 模式落地=交易台（核心循环一屏）——游客落地见可玩面 ⛔ 961 个不可交易盲盘表
 
 function panelWire(): void {
   const tabs = document.getElementById("tabs");

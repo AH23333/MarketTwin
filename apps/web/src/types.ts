@@ -119,6 +119,14 @@ export interface LoanState {
 }
 
 // POST /trade/{buy|sell} 与 /trade/advance 共用响应形
+export interface TradeEventView {
+  event_id: string;
+  name: string;
+  description: string;
+  factor: string;          // Decimal 字符串（服务端权威——前端仅展示）
+  symbols: string[] | null;   // null = 全场波及
+}
+
 export interface FillView {
   order_id: string; qty: number; price: string; costs_total: string;
   symbol_id?: string;
@@ -131,6 +139,7 @@ export interface TradeResult {
   symbol_id?: string;
   trade_date: string;
   fills: FillView[]; rejects: RejectView[]; pending: PendingOrderView[];
+  events?: TradeEventView[];   // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）
   cash: string; nav: string;
   positions?: PositionView[];
 }

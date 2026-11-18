@@ -120,3 +120,5 @@ export function repaintCharts(): void {
 // 双写常量（D100/D106 注记义务：与服务端 kernel.loan 同值——漂移 ⇒ 提示失真 ⛔ 静默）
 export const BORROW_LIMIT_FRONTEND = 1000000;
 export const MARGIN_CALL_RATIO_FRONTEND = 0.3;
+// B201/C1：入季初始资金（与服务端 join 发放同值——漂移 ⇒ 对照卡盈亏率失真 ⛔ 静默）
+export const INITIAL_CASH_FRONTEND = 1000000;

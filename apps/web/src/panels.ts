@@ -8,9 +8,9 @@ import { errText } from "./copy.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
-  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND,
+  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote } from "./types.js";
 
 // ---------------- 缓存 ----------------
 let snap: Snapshot | null = null;
@@ -361,6 +361,37 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   try {
     quotes = (await api.dataQuotes()).quotes;
   } catch (e) { quotesErr = errText(e); }
+
+  // B201/C1：对照一眼卡——产品灵魂上屏（落差归因第一步）：你的盈亏 | 盲盘等权同期 | 差值。
+  // 我方数字同步（acct 现读）；盲盘等权异步（snapshot 大载荷不挡面板——到了再填）；
+  // 不可得 ⇒ 如实降级（⛔ 假数据）；全部前端展示派生（⛔ 语义计算口径——标注在卡头）。
+  const twin = el("div", { className: "card twin-card" });
+  twin.append(el("div", { className: "card-k", text: "对照一眼——你的成绩 vs 盲盘市场平均（展示派生）" }));
+  const twinBody = el("div", { className: "twin-body" });
+  const twinMy = el("div", { className: "twin-block" });
+  const twinBlind = el("div", { className: "twin-block" });
+  const twinGap = el("div", { className: "twin-block twin-gap" });
+  twin.append(twinBody);
+  host.append(twin);
+  const navNum = parseFloat(acct.nav);
+  const myRet = Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
+  twinMy.append(
+    el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
+    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : fmt.pct(myRet) }),
+    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acct.nav)}` }),
+  );
+  twinBlind.append(
+    el("div", { className: "twin-k", text: "盲盘等权同期" }),
+    el("div", { className: "twin-num mono", text: "计算中…" }),
+    el("div", { className: "twin-sub hint", text: "盲盘 = 真实历史换马甲（排名只认它）" }),
+  );
+  twinGap.append(
+    el("div", { className: "twin-k", text: "差值" }),
+    el("div", { className: "twin-num mono", text: "—" }),
+    el("div", { className: "twin-sub hint", text: "正 = 你跑赢市场平均" }),
+  );
+  twinBody.append(twinMy, twinBlind, twinGap);
+  void fillTwinBlind(twinBlind, twinGap, myRet);
 
   // B193/D198（游戏外壳批三·核心循环一屏）：行情速览卡——涨跌榜 + 迷你 K 线
   // （「来回切换麻烦的要死」痛点收口：行情/下单/持仓/推进同屏闭环——B186-B5
@@ -740,9 +771,18 @@ function tradeReceipt(status: HTMLElement, r: TradeResult): void {
   }
   if (r.rejects.length) lines.push(`拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，"));
   if (r.pending.length) lines.push(`挂单中 ${r.pending.length} 单`);
+  // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）——「每次推进可能爆出
+  // 市场事件」留存钩子上屏；因子/波及面纯展示（定价已由服务端 EventStore 权威算毕）。
+  if (r.events?.length) {
+    for (const ev of r.events) {
+      const scope = ev.symbols ? `波及 ${ev.symbols.length} 标的` : "波及全场";
+      lines.push(`⚡ 市场事件：${ev.name}——${ev.description}（行情 ×${ev.factor}，${scope}）`);
+    }
+    toast(`⚡ 市场事件：${r.events.map((e) => e.name).join("、")}——见回执`, "info", 6200);
+  }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。
-  if (!r.fills.length && !r.rejects.length && !r.pending.length) lines.push("本回合无事发生：无挂单撮合、无拒单");
+  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length) lines.push("本回合无事发生：无挂单撮合、无拒单");
   lines.push(`现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}`);
   status.textContent = lines.join("\n");
 }
@@ -756,12 +796,70 @@ function emptyRow(text: string): HTMLElement {
   return tr;
 }
 
+// B201/C1：盲盘等权同期（展示派生）——快照盲盘 bars 按标的取首尾收盘，等权平均收益。
+// ⛔ 语义计算口径：仅展示对照，⛔ 参与任何成绩/排名判定（排名只认服务端重算）。
+function blindEqualWeight(bars: BlindBar[]): { ret: number | null; nSyms: number; days: number } {
+  if (!bars.length) return { ret: null, nSyms: 0, days: 0 };
+  const dayOf = (ts: string): number => {
+    const m = /(\d+)$/.exec(ts);
+    return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+  };
+  const sorted = [...bars].sort((a, b) => dayOf(a.ts) - dayOf(b.ts));
+  const first = new Map<string, number>();
+  const last = new Map<string, number>();
+  const days = new Set<string>();
+  for (const b of sorted) {
+    const c = parseFloat(b.close);
+    if (!Number.isFinite(c) || c <= 0) continue;
+    if (!first.has(b.symbol_id)) first.set(b.symbol_id, c);
+    last.set(b.symbol_id, c);
+    days.add(b.ts);
+  }
+  let sum = 0, n = 0;
+  for (const [sym, f] of first) {
+    const l = last.get(sym);
+    if (l === undefined || !(f > 0)) continue;
+    sum += (l - f) / f;
+    n += 1;
+  }
+  return { ret: n ? (sum / n) * 100 : null, nSyms: n, days: days.size };
+}
+
+async function fillTwinBlind(block: HTMLElement, gap: HTMLElement, myRet: number | null): Promise<void> {
+  try {
+    if (!snap) snap = await api.snapshot();   // 模块缓存复用——⟳/resetPanelsCache 复位语义一致
+    const { ret, nSyms, days } = blindEqualWeight(snap.blind_bars);
+    if (ret === null) throw new Error("空盲盘池");
+    const gapRet = myRet === null ? null : myRet - ret;
+    block.textContent = "";
+    block.append(
+      el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: fmt.pct(ret) }),
+      el("div", { className: "twin-sub hint", text: `${nSyms} 标的 × ${days} 个对照日` }),
+    );
+    gap.textContent = "";
+    gap.append(
+      el("div", { className: "twin-k", text: "差值" }),
+      el("div", { className: `twin-num mono${gapRet === null ? "" : gapRet >= 0 ? " up" : " down"}`,
+        text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
+      el("div", { className: "twin-sub hint", text: gapRet === null ? "你的盈亏不可得" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
+    );
+  } catch (e) {
+    block.textContent = "";
+    block.append(
+      el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: "twin-num mono hint", text: "不可得" }),
+      el("div", { className: "twin-sub hint", text: `快照未生成（${errText(e)}）——跑 season_e2e 后 ⟳ 刷新` }),
+    );
+  }
+}
+
 // D178（B157）：玩家上下文徽章——getPlayerId 本机持久（D196 localStorage 翻案——非 sessionStorage）；
 // 空 = MVP 缺省账户（additive 拍板：未选玩家维持既有语义 ⛔ 动）。注册/切换/清除 = 游戏主控台（P11 段二）。
 function playerBadge(): HTMLElement {
   const pid = getPlayerId();
   const b = el("div", { className: "card", style: "margin-top:12px" });
-  b.append(el("div", { className: "card-k", text: "当前玩家（本页会话）" }));
+  b.append(el("div", { className: "card-k", text: "当前玩家（本机记住）" }));
   if (pid) {
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
     b.append(el("p", { className: "hint", text: "本面板数据按此玩家显示；未入季的玩家会提示先入季。切换/清除玩家 = 「账号」或「游戏主控台」。" }));
