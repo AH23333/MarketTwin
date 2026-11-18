@@ -543,3 +543,35 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   font-size: 15px; line-height: 1; cursor: pointer;
 }
 .guide-close:hover, .guide-close:focus-visible { color: var(--ink-0); border-color: var(--line-2); }
+
+body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补偿——页面底部内容可滚出轨区 */
+
+/* ---------- B199/D206 新手引导 spotlight（挖孔遮罩 + 高亮环 + 指向气泡——B198 首要工作项） ---------- */
+/* 层次：guide-rail 90 < spotlight 95 < 开局页 100 < 确认弹窗 150 < toast 999 */
+#spotlight-root { position: fixed; inset: 0; z-index: 95; pointer-events: none; }
+#spotlight-root[hidden] { display: none; }   /* 同 .guide-rail[hidden]——显式防压 */
+#spotlight-root svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#spotlight-root path { pointer-events: auto; fill: rgba(6, 10, 18, .62); }   /* evenodd 挖孔——孔内不填充即点击穿透 */
+.spotlight-ring {
+  position: fixed; border-radius: 12px; border: 2px solid var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-dim), 0 0 24px var(--accent-dim);
+  pointer-events: none; animation: spot-pulse 1.6s ease-in-out infinite;
+}
+@keyframes spot-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px var(--accent-dim), 0 0 16px var(--accent-dim); }
+  50% { box-shadow: 0 0 0 7px var(--accent-dim), 0 0 30px var(--accent-dim); }
+}
+@media (prefers-reduced-motion: reduce) { .spotlight-ring { animation: none; } }
+.spotlight-bubble {
+  position: fixed; max-width: 340px; padding: 12px 14px;
+  background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow-2);
+  color: var(--ink-0); font-size: 13px; line-height: 1.7;
+  pointer-events: auto;
+}
+.spotlight-bubble .spotlight-bubble-k {
+  font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent); margin-bottom: 4px;
+}
+.spotlight-bubble .spotlight-bubble-t { color: var(--ink-1); }
+.spotlight-bubble .actions { display: flex; justify-content: flex-end; margin-top: 9px; }
+.spotlight-bubble .actions .btn { padding: 5px 14px; font-size: 12.5px; }

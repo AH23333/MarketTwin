@@ -400,7 +400,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   host.append(secCard);
 
   const grid = el("div", { className: "grid-32" });
-  const formCard = el("div", { className: "card" });
+  const formCard = el("div", { className: "card", attrs: { id: "trade-form-card" } });
   const sideCard = el("div", { className: "col" });
   grid.append(formCard, sideCard);
   host.append(grid);
@@ -419,7 +419,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   // （代码/最新价/涨跌——涨跌 web 派生：prev_close null ⇒ 不显（诚实缺省 ⛔ 假 0）；
   // 行选中 pointerdown preventDefault ⛔ blur 竞态——市场页表格行点选先例）。
   const symPick = el("div", { className: "sym-pick" }) as HTMLDivElement;
-  const sym = el("input", { attrs: { placeholder: "输入或点选股票代码，例 600165", autocomplete: "off" } }) as HTMLInputElement;
+  const sym = el("input", { attrs: { placeholder: "输入或点选股票代码，例 600165", autocomplete: "off", id: "trade-sym" } }) as HTMLInputElement;
   const symDrop = el("div", { className: "sym-drop" }) as HTMLDivElement;
   symDrop.hidden = true;
   const symHint = el("div", { className: "sym-hint" });
@@ -565,7 +565,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   const mkRanked = rankQuotes();
   buildMkList(mkRanked);
   if (mkRanked.length) void loadMkChart(mkRanked[0].symbol_id);   // 入场挂榜首图（仅展示 ⛔ 代选代码）
-  const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric" } }) as HTMLInputElement;
+  const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric", id: "trade-qty" } }) as HTMLInputElement;
   const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
   const otype = el("select") as HTMLSelectElement;
   const OTYPE_LABEL: Record<string, string> = { MARKET: "市价", LIMIT: "限价", STOP: "止损", STOP_LIMIT: "止损限价" };
@@ -881,8 +881,8 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   host.append(bar);
   host.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: `最近记账 ${loan.updated_at ?? "（实时）"}` }));
 
-  const row = el("div", { className: "row", attrs: { style: "margin-top:18px" } });
-  const amt = el("input", { attrs: { placeholder: "金额（1,000 起——服务端显式拒绝）", inputmode: "decimal", style: "max-width:240px" } }) as HTMLInputElement;
+  const row = el("div", { className: "row", attrs: { style: "margin-top:18px", id: "loan-row" } });
+  const amt = el("input", { attrs: { placeholder: "金额（1,000 起——服务端显式拒绝）", inputmode: "decimal", style: "max-width:240px", id: "loan-amt" } }) as HTMLInputElement;
   const bBtn = el("button", { text: "借入", className: "btn btn-buy" });
   const rBtn = el("button", { text: "还款（利息优先）", className: "btn btn-sell" });
   const st = el("div", { className: "status-line" });
@@ -2196,7 +2196,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   row3.append(regPidIn, regNameIn, regBtn);
   const switchPidIn = el("input", { attrs: { placeholder: "player_id 切换（空 = 清空回缺省）", style: "max-width:210px" } }) as HTMLInputElement;
   const switchBtn = el("button", { text: "切换", className: "btn" });
-  const joinBtn = el("button", { text: "当前玩家入季", className: "btn" });
+  const joinBtn = el("button", { text: "当前玩家入季", className: "btn", attrs: { id: "console-join" } });
   const row4 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
   row4.append(switchPidIn, switchBtn, joinBtn);
   const rosterLine = el("div", { className: "hint", style: "margin-top:6px", text: "入季名单：—" });
@@ -2607,10 +2607,10 @@ export async function renderAuth(host: HTMLElement): Promise<void> {
 function renderAuthForms(box: HTMLElement): void {
   box.textContent = "";
   // ---- 注册卡（注册并登录一步走——注册幂等/冲突服务端裁决） ----
-  const regCard = el("div", { className: "card", attrs: { style: "margin-top:4px" } });
+  const regCard = el("div", { className: "card", attrs: { style: "margin-top:4px", id: "auth-reg-card" } });
   regCard.append(el("div", { className: "card-k", text: "注册账号" }),
     el("p", { className: "hint", text: "用户名 3-32 位字母数字_-；密码 6-128 位（加密落库，不存明文）。注册成功自动登录。" }));
-  const regU = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", style: "max-width:220px" } }) as HTMLInputElement;
+  const regU = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", style: "max-width:220px", id: "auth-reg-u" } }) as HTMLInputElement;
   const regP = el("input", { attrs: { placeholder: "密码（6-128 位）", type: "password", style: "max-width:180px" } }) as HTMLInputElement;
   const regBtn = el("button", { text: "注册并登录", className: "btn btn-accent" });
   const regRow = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
@@ -2710,8 +2710,8 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     profCard.append(el("p", { className: "hint", style: "margin-top:12px", text: "新建档案：注册后归本账号；之后入季/交易/推进/借贷均可凭登录态操作（免管理口令）。" }), newRow);
   box.append(profCard);
   // ---- 入季快捷（当前玩家）+ 已入季徽标（B195/E2） ----
-  const joinRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap" });
-  const joinBtn = el("button", { text: `当前玩家入季（${SEASON}）`, className: "btn" });
+  const joinRow = el("div", { className: "row", style: "margin-top:12px;gap:10px;flex-wrap:wrap", attrs: { id: "auth-join-row" } });
+  const joinBtn = el("button", { text: `当前玩家入季（${SEASON}）`, className: "btn", attrs: { id: "auth-join" } });
   const joinedBadge = el("span", { className: "badge badge-ok", text: `已入季（${SEASON}）` });
   const markJoined = (): void => { joinRow.textContent = ""; joinRow.append(joinedBadge); };   // 已入季 = 徽标替代按钮（⛔ 死按钮）
   joinRow.append(joinBtn);

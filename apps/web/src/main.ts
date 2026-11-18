@@ -11,6 +11,7 @@ import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext
 import type { TutorialQuest } from "./types.js";
 import { errText } from "./copy.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
+import { spotlightShow, spotlightClear } from "./spotlight.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
@@ -239,9 +240,19 @@ function guideGoBtn(label: string, panelId: string): HTMLButtonElement {
   return b;
 }
 
+function railSetVisible(rail: HTMLElement, visible: boolean): void {
+  rail.hidden = !visible;
+  document.body.classList.toggle("guide-open", visible);   // B199/W11：轨悬底遮挡补偿——给页面底部留位
+}
+
 function appendGuideClose(rail: HTMLElement): void {
   const x = el("button", { className: "guide-close", text: "×", attrs: { "aria-label": "收起引导", title: "收起引导（本次会话——刷新后回来）" } });
-  x.addEventListener("click", () => { guideDismissed = true; rail.hidden = true; });
+  x.addEventListener("click", () => {
+    guideDismissed = true;
+    railSetVisible(rail, false);
+    spotDismissedKeys.add(spotKey);   // B199：收轨 = 连 spotlight 一并收（同会话不回弹）
+    spotlightClear();
+  });
   rail.append(x);
 }
 
@@ -255,7 +266,7 @@ function renderGuestGuide(rail: HTMLElement, traded: boolean): void {
   rail.append(el("span", { className: "guide-brand", text: "新手引导" }), steps);
   rail.append(traded ? guideGoBtn("去注册 →", "p-auth") : guideGoBtn("去交易台 →", "p-trade"));
   appendGuideClose(rail);
-  rail.hidden = false;
+  railSetVisible(rail, true);
 }
 
 function renderQuestGuide(rail: HTMLElement, q: TutorialQuest): void {
@@ -269,13 +280,13 @@ function renderQuestGuide(rail: HTMLElement, q: TutorialQuest): void {
   if (q.target) rail.append(guideGoBtn("去做 →", q.target));
   rail.append(guideGoBtn("全部任务", "p-teach"));
   appendGuideClose(rail);
-  rail.hidden = false;
+  railSetVisible(rail, true);
 }
 
 async function refreshGuide(): Promise<void> {
-  if (SRC !== "api" || guideDismissed) return;
+  if (SRC !== "api" || guideDismissed) { spotlightClear(); return; }
   const entry = document.getElementById("entry-root");
-  if (entry && !entry.hidden) return;   // 开局页开着——轨让位（closeEntry 同点再刷）
+  if (entry && !entry.hidden) { spotlightClear(); return; }   // 开局页开着——轨让位（closeEntry 同点再刷）
   const seq = ++guideSeq;
   const rail = guideRailEl();
   try {
@@ -284,26 +295,80 @@ async function refreshGuide(): Promise<void> {
       // 游客步①（B196/D201）：本会话成交回执（mt:first-fill 服务端回执口径 ⛔ localStorage 打卡）；
       // 原 D199 演示账户持仓/挂单现读在真实共享账户下恒真 ⇒ 新游客首单引导恒假阳（游客第一视角走查实锤）
       renderGuestGuide(rail, guestFilled);
+      if (!guestFilled) {
+        syncSpotlight("guest-first", "p-trade",
+          "买第一单（游客就能玩）——选代码、填数量、点买入，次日开盘自动成交");
+      } else {
+        syncSpotlight("guest-reg", "p-auth", "注册一个账号——战绩才保留得下来");
+      }
     } else {
       const st = await api.tutorialQuest(SEASON, pid);
       if (seq !== guideSeq) return;
       const cur = st.quests.find((q) => !q.passed && !q.optional);   // B195/E3：选修任务（借第一笔钱）不占引导位
       if (!cur) {
-        rail.hidden = true;
+        railSetVisible(rail, false);
+        spotlightClear();   // 全毕业——轨让位，spotlight 同撤
         coachMark("grad", "第一局任务链毕业——去「结算排名」看排行榜，或回「交易台」继续冲段位", 7000);
         return;
       }
       renderQuestGuide(rail, cur);
+      if (cur.target) syncSpotlight(`quest-${cur.no}`, cur.target, cur.task);
+      else spotlightClear();
     }
   } catch {
     if (seq !== guideSeq) return;
-    rail.hidden = true;   // 数据不可得——隐藏（⛔ 半真半假状态）
+    railSetVisible(rail, false);   // 数据不可得——隐藏（⛔ 半真半假状态）
+    spotlightClear();
   }
 }
 
 function scheduleGuide(): void {
   window.clearTimeout(guideTimer);
   guideTimer = window.setTimeout(() => { void refreshGuide(); }, 1200);   // 切页去抖重查（入季/借款/成交后自然点亮）
+}
+
+// ---------- B199/D206 引导 spotlight（B198 首要工作项：玩家不知道点哪里——把「哪里」亮出来） ----------
+// 每步只亮一个目标：不在目标面板 ⇒ 亮 tab 按钮（「点这里去」）；已在面板 ⇒ 亮该面板的关键控件。
+// 「我知道了」按步骤记忆（同步骤不重弹）；步骤切换（任务推进/成交/入季）⇒ 新步骤重新亮。
+const PANEL_LABEL: Record<string, string> = {
+  "p-market": "双盘行情", "p-trade": "交易台", "p-health": "数据健康", "p-account": "我的账户",
+  "p-loan": "两融借款", "p-reveal": "盲盘揭示", "p-teach": "教学关", "p-settle": "结算排名",
+  "p-manual": "生成器说明书", "p-backtest": "T1 工作台", "p-ml": "ML 实验室",
+  "p-console": "游戏主控台", "p-auth": "账号", "p-help": "玩法与模式",
+};
+// 各面板「该步骤的关键控件」——玩家落进面板后 spotlight 从 tab 收拢到控件；
+// 数组按序取第一个存在者（账号页登录态=入季钮 / 未登录态=注册框——两态各有其锚）
+const PANEL_KEY_CTRL: Record<string, string[]> = {
+  // 目标 = 一张卡/一行（⛔ 单控件——b199b 走查 S3 实锤：孔只亮代码框会把数量框与买入钮
+  // 挡在暗区，表单流自断）；卡内自由操作，卡外维持暗遮罩。
+  "p-trade": ["#trade-form-card"], "p-loan": ["#loan-row"],
+  "p-console": ["#console-join"], "p-auth": ["#auth-join-row", "#auth-reg-card"],
+};
+
+let spotKey = "";
+const spotDismissedKeys = new Set<string>();
+
+function syncSpotlight(key: string, panelId: string, tip: string): void {
+  if (spotKey !== key) { spotKey = key; spotDismissedKeys.delete(key); }   // 新步骤——重置收起记忆
+  if (spotDismissedKeys.has(key)) { spotlightClear(); return; }
+  let sel = `#tabs button[data-panel="${panelId}"]`;
+  const label = PANEL_LABEL[panelId] ?? panelId;
+  // 任务文案可能自带「到「X」」前缀（服务端 task）——不重复包装
+  let text = tip.includes(label) ? tip : `点「${label}」——${tip}`;
+  if (curTab === panelId) {
+    const ctrlSel = (PANEL_KEY_CTRL[panelId] ?? []).find((s) => document.querySelector(s));
+    if (ctrlSel) {
+      sel = ctrlSel;
+      text = tip;
+    }
+  }
+  const t = document.querySelector(sel);
+  if (!t) { spotlightClear(); return; }
+  spotlightShow(t, text, { onDismiss: () => spotDismissedKeys.add(key) });
+}
+
+function clearSpotlightStep(): void {
+  spotlightClear();
 }
 
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）

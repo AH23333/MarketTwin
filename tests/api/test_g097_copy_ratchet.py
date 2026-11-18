@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 
 WEB_SRC = Path(__file__).resolve().parents[2] / "apps" / "web" / "src"
-FILES = ["panels.ts", "main.ts", "api.ts", "copy.ts"]
+FILES = ["panels.ts", "main.ts", "api.ts", "copy.ts", "spotlight.ts"]   # B199：spotlight 上屏面入棘轮
 DISPLAY_FILES = ["panels.ts", "main.ts"]
 
 # 禁词表（字面量内容级——治理词 ⛔ 玩家面；卷 05 LF-文案-01/02/03 + 卷 11 回潮注记）
