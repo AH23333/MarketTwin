@@ -7,7 +7,8 @@ declare global {
   interface Window { MarketTwin?: Record<string, unknown>; }
 }
 
-import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId } from "./api.js";
+import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId, getPlayerId } from "./api.js";
+import type { TutorialQuest } from "./types.js";
 import { errText } from "./copy.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
@@ -58,6 +59,7 @@ function maybeCoach(): void {
   window.addEventListener("mt:first-fill", () => {
     coachMark("reg-nudge",
       "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
+    void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
   });
 }
 
@@ -91,7 +93,7 @@ function entryGate(): void {
   if (!root) return;
   root.textContent = "";
   root.hidden = false;
-  const closeEntry = (): void => { root.hidden = true; root.textContent = ""; };
+  const closeEntry = (): void => { root.hidden = true; root.textContent = ""; void refreshGuide(); };   // B194：开局页关 = 引导轨首刷（游客/登录/续玩三径同点）
 
   const box = el("div", { className: "entry-box" });
   box.append(
@@ -198,6 +200,100 @@ function entryGate(): void {
   root.append(box);
 }
 
+// ---------- B194 新手引导轨（外壳批四·新手引导串开局）：开局页 → 任务链第一步点亮 → 首单成交 → 注册提示 ----------
+// 一条常驻底轨（api 模式）：游客 = 两步（买第一单 → 注册保留战绩——点亮 = 服务端事实
+// 现读 ⛔ 客户端打卡）；注册后 = 任务链第一个未完成任务点亮（第一步亮 = 玩家永远知道
+// 从哪开始——痛点「新手指引做的太差了」）；全毕业 = 轨让位 + 一次性毕业指路。
+// 开局页开着 / 数据不可得 / 已手动收起 = 隐藏（⛔ 拿旧状态或半真半假装点亮）。
+let guideDismissed = false;
+let guideSeq = 0;   // 防过期响应竞态（慢回包覆盖新状态）
+let guideTimer = 0;
+
+function guideRailEl(): HTMLElement {
+  let rail = document.getElementById("guide-rail");
+  if (!rail) {
+    rail = el("div", { className: "guide-rail" });
+    rail.id = "guide-rail";
+    rail.hidden = true;
+    document.body.append(rail);
+  }
+  return rail;
+}
+
+function guideGoBtn(label: string, panelId: string): HTMLButtonElement {
+  const b = el("button", { text: label, className: "btn btn-accent guide-go" });
+  b.addEventListener("click", () => selectTab(panelId));
+  return b;
+}
+
+function appendGuideClose(rail: HTMLElement): void {
+  const x = el("button", { className: "guide-close", text: "×", attrs: { "aria-label": "收起引导", title: "收起引导（本次会话——刷新后回来）" } });
+  x.addEventListener("click", () => { guideDismissed = true; rail.hidden = true; });
+  rail.append(x);
+}
+
+function renderGuestGuide(rail: HTMLElement, traded: boolean): void {
+  rail.textContent = "";
+  const steps = el("div", { className: "guide-steps" });
+  steps.append(
+    el("span", { className: `guide-step ${traded ? "done" : "now"}`, text: traded ? "✓ 第一单已成交" : "① 买第一单（游客可玩）" }),
+    el("span", { className: `guide-step ${traded ? "now" : "todo"}`, text: "② 注册保留战绩" }),
+  );
+  rail.append(el("span", { className: "guide-brand", text: "新手引导" }), steps);
+  rail.append(traded ? guideGoBtn("去注册 →", "p-auth") : guideGoBtn("去交易台 →", "p-trade"));
+  appendGuideClose(rail);
+  rail.hidden = false;
+}
+
+function renderQuestGuide(rail: HTMLElement, q: TutorialQuest): void {
+  rail.textContent = "";
+  const steps = el("div", { className: "guide-steps" });
+  steps.append(
+    el("span", { className: "guide-step now", text: `任务 ${q.no} · ${q.title}` }),
+    el("span", { className: "guide-task", text: q.task }),
+  );
+  rail.append(el("span", { className: "guide-brand", text: "新手引导" }), steps);
+  if (q.target) rail.append(guideGoBtn("去做 →", q.target));
+  rail.append(guideGoBtn("全部任务", "p-teach"));
+  appendGuideClose(rail);
+  rail.hidden = false;
+}
+
+async function refreshGuide(): Promise<void> {
+  if (SRC !== "api" || guideDismissed) return;
+  const entry = document.getElementById("entry-root");
+  if (entry && !entry.hidden) return;   // 开局页开着——轨让位（closeEntry 同点再刷）
+  const seq = ++guideSeq;
+  const rail = guideRailEl();
+  try {
+    const pid = getPlayerId();
+    if (!pid) {
+      // 游客：第一单点亮 = 演示账户持仓/挂单服务端现读（成交事件即时 + 切页重查兜底）
+      const acct = await api.account("");
+      if (seq !== guideSeq) return;
+      renderGuestGuide(rail, acct.positions.length > 0 || acct.pending_orders.length > 0);
+    } else {
+      const st = await api.tutorialQuest(SEASON, pid);
+      if (seq !== guideSeq) return;
+      const cur = st.quests.find((q) => !q.passed);
+      if (!cur) {
+        rail.hidden = true;
+        coachMark("grad", "第一局任务链毕业——去「结算排名」看排行榜，或回「交易台」继续冲段位", 7000);
+        return;
+      }
+      renderQuestGuide(rail, cur);
+    }
+  } catch {
+    if (seq !== guideSeq) return;
+    rail.hidden = true;   // 数据不可得——隐藏（⛔ 半真半假状态）
+  }
+}
+
+function scheduleGuide(): void {
+  window.clearTimeout(guideTimer);
+  guideTimer = window.setTimeout(() => { void refreshGuide(); }, 1200);   // 切页去抖重查（入季/借款/成交后自然点亮）
+}
+
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
 function syncChip(): void {
   const chip = document.getElementById("season-chip");
@@ -224,6 +320,7 @@ function chipWire(): void {
     await preflight(true);
     await renderActive(true);
     syncChip();
+    void refreshGuide();   // B194 手动刷新同查引导轨（服务端事实重读）
     toast("已刷新", "ok");
   });
 
@@ -328,6 +425,7 @@ function selectTab(panelId: string): void {
     sec.hidden = sec.id !== panelId;
   }
   tabCoach(panelId);   // B177 情境化 coach mark（面板首访一次）
+  scheduleGuide();     // B194 引导轨随切页去抖重查（服务端事实——成交/入季/借款后自然点亮）
   void renderActive();
 }
 
