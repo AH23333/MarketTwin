@@ -546,6 +546,16 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补偿——页面底部内容可滚出轨区 */
 
+/* ---------- B202/C16 顶栏 HUD（现金·净值·行情日——资金锚常驻） ---------- */
+.hud-chip {
+  display: inline-flex; gap: 10px; align-items: baseline;
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--bg-2); border: 1px solid var(--line-2);
+  font-size: 12px; color: var(--ink-1); white-space: nowrap;
+}
+.hud-chip[hidden] { display: none; }   /* 显式防压（B194 同款坑防） */
+.hud-chip b { color: var(--ink-0); font-weight: 600; }
+
 /* ---------- B201/C1 对照一眼卡（产品灵魂上屏——你的盈亏 | 盲盘等权 | 差值） ---------- */
 .twin-body { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; margin-top: 8px; }
 .twin-block { flex: 1 1 180px; min-width: 170px; padding: 10px 14px; border-radius: var(--radius);

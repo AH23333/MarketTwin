@@ -10,7 +10,7 @@ declare global {
 import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId, getPlayerId, resolveSeason } from "./api.js";
 import type { TutorialQuest } from "./types.js";
 import { errText } from "./copy.js";
-import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
+import { el, fmt, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { spotlightShow, spotlightClear } from "./spotlight.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
@@ -34,6 +34,7 @@ async function boot(): Promise<void> {
   await preflight();
   await renderActive();        // 缺省 = market
   syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
+  void refreshHud();           // B202/C16：HUD 首刷（boot）
   maybeCoach();                // B177 新手引导：情境化 coach（api 欢迎语已让位 B189 开局页——⛔ 双弹）
 }
 
@@ -70,6 +71,7 @@ function maybeCoach(): void {
         "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
     }
     void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
+    void refreshHud();     // B202/C16：成交后现金/净值即变——HUD 随动
   });
   // B197/F1（B194 开放项③入季臂）：入季成功（panels.ts 两 join 点派 mt:joined）——
   // 即时重查引导轨（「注册并入季」点亮 ⛔ 等切页 1.2s 去抖才换任务——B197 走查实锤）
@@ -339,6 +341,47 @@ function refreshAfterIdentity(): void {
   tabWire.clear();       // 懒加载去重清——重访面板按新身份重渲染（⛔ 旧态残留）
   void renderActive(true);
   void refreshGuide();
+  void refreshHud();
+}
+
+// ---------- B202/C16 顶栏 HUD：现金 · 净值 · 行情日（资金锚常驻——切到任意页不失锚） ----------
+// 数据面 = account()（游客=演示账户）+ dataHealth LIVE max_ts；不可得 ⇒ 徽章隐藏（⛔ 假数据）。
+// 更新四面：boot / ⟳ 刷新 / 身份刷新（D207 单点）/ 首单成交（mt:first-fill）。
+let hudSeq = 0;
+async function refreshHud(): Promise<void> {
+  const chip = document.getElementById("hud-chip");
+  if (!chip) return;
+  const seq = ++hudSeq;
+  try {
+    const a = await api.account();
+    let liveMax = "";
+    try {
+      const dh = await api.dataHealth();
+      liveMax = dh.sources
+        .filter((s) => s.board === "LIVE" && /^\d{4}-\d{2}-\d{2}/.test(s.max_ts))
+        .map((s) => s.max_ts.slice(0, 10))
+        .sort().pop() ?? "";
+    } catch { /* 行情日缺省——只显现金/净值（⛔ 假数据） */ }
+    if (seq !== hudSeq) return;   // 慢回包竞态防（guideSeq 同族）
+    chip.innerHTML = "";
+    const row = document.createDocumentFragment();
+    const seg = (k: string, v: string): HTMLElement => {
+      const s = document.createElement("span");
+      const kb = document.createElement("span");
+      kb.textContent = k;
+      const vb = document.createElement("b");
+      vb.textContent = v;
+      s.append(kb, vb);
+      return s;
+    };
+    row.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.nav)));
+    if (liveMax) row.append(seg("行情至 ", liveMax));
+    chip.append(row);
+    chip.hidden = false;
+  } catch {
+    if (seq !== hudSeq) return;
+    chip.hidden = true;   // 账户不可得——藏（⛔ 半真半假）
+  }
 }
 
 // ---------- B199/D206 引导 spotlight（B198 首要工作项：玩家不知道点哪里——把「哪里」亮出来） ----------
@@ -412,6 +455,7 @@ function chipWire(): void {
     await renderActive(true);
     syncChip();
     void refreshGuide();   // B194 手动刷新同查引导轨（服务端事实重读）
+    void refreshHud();     // B202/C16：⟳ 同刷 HUD
     toast("已刷新", "ok");
   });
 
