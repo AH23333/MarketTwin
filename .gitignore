@@ -34,6 +34,8 @@ apps/web/panels.js
 apps/web/theme.js
 apps/web/types.js
 apps/web/ui.js
+# B192/D197 玩家文案层编译产物（源=apps/web/src/copy.ts——同 panels.js 口径）
+apps/web/copy.js
 apps/web/snapshot.json
 # apps/web 运行时产物（B041——audit.json=teaching demo 审计拷贝，源=probes/b037-teaching-demo/）
 apps/web/audit.json

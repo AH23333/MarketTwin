@@ -87,7 +87,7 @@ function getJSON<T>(path: string): Promise<T> {
 
 export function postJSON<T>(path: string, body: unknown): Promise<T> {
   if (SRC !== "api") {
-    return Promise.reject(new ApiError(0, "file 模式 ⛔ 假交互——以 ?src=api&port=NNNN 打开后操作"));
+    return Promise.reject(new ApiError(0, "file 模式不支持此操作——以 ?src=api&port=NNNN 打开后操作"));
   }
   // D186（B175 登录体系序一）：登录态 token 并行注入（X-Auth-Token——服务端
   // _auth_write 双鉴权：secret 或 token 拥有该玩家——玩家操作免 secret 拍板②；
@@ -322,7 +322,7 @@ export const api = {
   authMe(): Promise<AuthMeView> {
     // GET /auth/me——X-Auth-Token 闸（GET 默认无头——显式注入；401 = 未登录/过期）
     if (SRC !== "api") {
-      return Promise.reject(new ApiError(0, "file 模式 ⛔ 账号面——以 ?src=api&port=NNNN 打开后使用"));
+      return Promise.reject(new ApiError(0, "file 模式不支持账号功能——以 ?src=api&port=NNNN 打开后使用"));
     }
     return request<AuthMeView>("/auth/me", {
       headers: { "X-Auth-Token": getAuthToken() },

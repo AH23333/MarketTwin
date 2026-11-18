@@ -8,6 +8,7 @@ declare global {
 }
 
 import { SRC, PORT, SEASON, api, getAuthToken, setAuthToken, ensurePlayerContext, setPlayerId } from "./api.js";
+import { errText } from "./copy.js";
 import { el, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import {
@@ -167,7 +168,7 @@ function entryGate(): void {
         : `欢迎回来：${r.username}${pid ? `（以档案「${pid}」对局）` : ""}`, "ok");
       return;
     } catch (e) {
-      errP.textContent = `登录被拒：${String(e)}`;
+      errP.textContent = `登录被拒：${errText(e)}`;
     }
     loginBtn.textContent = "登录";
     regBtn.textContent = "注册并进入";
@@ -185,7 +186,7 @@ function entryGate(): void {
     void api.authRegister(u, p).then(async () => {
       await doEntryLogin(u, p, true);   // LF3-03：独立「注册完成」toast 撤——登录路径合一枚（B183 双弹教训）
     }).catch((e: unknown) => {
-      errP.textContent = `注册被拒：${String(e)}`;
+      errP.textContent = `注册被拒：${errText(e)}`;
       regBtn.textContent = "注册并进入";
     });
   });
@@ -314,7 +315,7 @@ async function renderActive(rebuild = false): Promise<void> {
   } catch (e) {
     tabWire.delete(curTab);   // 失败面板解除懒加载锁定（B111：原失败后卡死错误态——切回不重试）
     host.textContent = "";
-    host.append(el("div", { className: "empty", text: `渲染失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `渲染失败：${errText(e)}` }));
   }
 }
 
@@ -332,11 +333,11 @@ function selectTab(panelId: string): void {
 
 // 启动
 boot().catch(async (e: unknown) => {
-  toast(`app 启动异常：${String(e)}`, "err", 8000);
+  toast(`app 启动异常：${errText(e)}`, "err", 8000);
   const host = document.getElementById("p-market");
   if (host) {
     host.textContent = "";
-    host.append(el("div", { className: "empty", text: `加载失败：${String(e)}\n\n检查：服务端是否在运行？本地文件模式需同目录 snapshot.json` }));
+    host.append(el("div", { className: "empty", text: `加载失败：${errText(e)}\n\n检查：服务端是否在运行？本地文件模式需同目录 snapshot.json` }));
   }
 });
 

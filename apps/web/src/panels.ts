@@ -4,6 +4,7 @@
 // ⛔ I6 泄漏（BLIND 面只出现 rand_id/B-xxxx）。
 
 import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { errText } from "./copy.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
@@ -309,7 +310,7 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
     // 指数卡初始挂载（此前只建容器未绘制——B087 浏览器实测咬出的静默空卡缺陷）
     mountChart("market-index", idxHost, () => renderLine(idxHost, indexPoints()));
   } catch (e) {
-    host.append(el("div", { className: "empty", text: `快照加载失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `快照加载失败：${errText(e)}` }));
   }
 }
 
@@ -329,7 +330,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   host.append(playerBadge());   // D178（B157）：玩家上下文贯穿徽章
   try {
     acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
-  } catch (e) { toast(`账户读取失败：${String(e)}`, "err"); return; }
+  } catch (e) { toast(`账户读取失败：${errText(e)}`, "err"); return; }
   // B183（D191 序三）：缺省信号日 = LIVE 库内最大交易日 − 1 天（dataHealth 现读——
   // 公开面 ⛔ secret）；不可达 ⇒ recentTradeDate() 日历昨日兜底（原缺省全量降级路径）。
   let sigDefault = recentTradeDate().toISOString().slice(0, 10);
@@ -355,7 +356,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   let quotesErr = "";
   try {
     quotes = (await api.dataQuotes()).quotes;
-  } catch (e) { quotesErr = String(e); }
+  } catch (e) { quotesErr = errText(e); }
 
   const secCard = el("div", { className: "card" });
   // B184（用户拍板②界面路人化）：X-Server-Secret 卡标签路人化——玩家语言
@@ -523,7 +524,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
       renderSide();
     } catch (e) {
-      status.textContent = `下单失败：${String(e)}`;
+      status.textContent = `下单失败：${errText(e)}`;
     }
   }
   const buyBtn = el("button", { text: "买入", className: "btn btn-buy" });
@@ -551,7 +552,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
       acct = await api.account();
       renderSide();
-    } catch (e) { status.textContent = `推进失败：${String(e)}`; }
+    } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
     advBtn.textContent = "推进挂单";
   }
   advBtn.addEventListener("click", () => void adv());
@@ -738,7 +739,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓代码与「交易台」一致；盲盘代号见「双盘行情」「盲盘揭示」。「成本合计」按买入成本计（非市价），当日买入（T+1）锁定的部分次日可卖。" });
     host.append(hint);
   } catch (e) {
-    host.append(el("div", { className: "empty", text: `账户读取失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `账户读取失败：${errText(e)}` }));
   }
 }
 
@@ -761,7 +762,7 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   try {
     loan = await api.loan();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
   } catch (e) {
-    host.append(el("div", { className: "empty", text: `贷款状态读取失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `贷款状态读取失败：${errText(e)}` }));
     return;
   }
   const principal = Number(loan.loan_principal);
@@ -797,7 +798,7 @@ async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLE
     st.textContent = `✓ ${kind} cash=${fmt.money(r.cash)} 本金=${fmt.money(r.loan_principal)} 应计=${fmt.money(r.interest_accrued)}`;
     toast(kind === "borrow" ? "借入成功——现金已联动" : "还款成功——利息优先", "ok");
     await renderLoanHost();
-  } catch (e) { st.textContent = `操作失败：${String(e)}`; }
+  } catch (e) { st.textContent = `操作失败：${errText(e)}`; }
 }
 async function renderLoanHost(): Promise<void> {
   if (loanHostRef) await renderLoan(loanHostRef);
@@ -856,7 +857,7 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
     }
     { const ph = el("div", { className: "panel-head" }); ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 日${agreeTxt}）` })); host.append(ph); }
   } catch (e) {
-    host.append(el("div", { className: "empty", text: `揭示面加载失败：${String(e)}` }));
+    host.append(el("div", { className: "empty", text: `揭示面加载失败：${errText(e)}` }));
   }
 }
 
@@ -901,8 +902,8 @@ async function appendTeachAudit(host: HTMLElement): Promise<void> {
     cards.append(
       card("场景↔判定", `${audit.n_match} / ${audit.n_scenarios}`, `失配 ${audit.n_failures}`),
       card("verdict", audit.verdict),
-      card("关 9 raise", audit.level9_raise_caught ? "捕获 ✓" : "⛔ 未捕获"),
-      card("自评臂", audit.self_assessment_clean ? "干净 ✓" : "⛔ 异常"),
+      card("关 9 raise", audit.level9_raise_caught ? "捕获 ✓" : "✗ 未捕获"),
+      card("自评臂", audit.self_assessment_clean ? "干净 ✓" : "✗ 异常"),
       card("覆盖关卡", audit.levels_covered.join(" / ")),
     );
     box.append(cards);
@@ -933,7 +934,7 @@ async function appendTeachAudit(host: HTMLElement): Promise<void> {
     }
     box.append(grid);
   } catch (e) {
-    box.append(el("div", { className: "empty", text: `自证报告加载失败（${String(e)}）——file 模式需 audit.json 拷贝；api 模式先跑 pipelines/teaching_demo.py` }));
+    box.append(el("div", { className: "empty", text: `自证报告加载失败（${errText(e)}）——file 模式需 audit.json 拷贝；api 模式先跑 pipelines/teaching_demo.py` }));
   }
 }
 
@@ -986,7 +987,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
         questBox.append(c);
       }
     } catch (e) {
-      questBox.append(el("div", { className: "empty", text: `任务状态拉取失败：${String(e)}` }));
+      questBox.append(el("div", { className: "empty", text: `任务状态拉取失败：${errText(e)}` }));
     }
     refreshBtn.textContent = "刷新完成状态";
   };
@@ -1094,7 +1095,7 @@ async function renderKnowledgeCorner(host: HTMLElement): Promise<void> {
           }
         } catch (e) {
           result.textContent = "";
-          result.append(el("div", { className: "empty", text: `判定失败：${String(e)}` }));
+          result.append(el("div", { className: "empty", text: `判定失败：${errText(e)}` }));
           for (const b of Array.from(btnRow.children)) (b as HTMLButtonElement).disabled = false;
           btn.textContent = o.label;
         }
@@ -1146,7 +1147,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
         showSettleOut(r, `单结算 ${curPid}`);
         toast(`单结算 ${curPid} 完成`, "ok");
         try { acct = await api.account(); } catch { /* 瞬时失败可容忍 */ }
-      } catch (e) { toast(`单结算失败（未入季玩家先到主控台入季）：${String(e)}`, "err"); }
+      } catch (e) { toast(`单结算失败（未入季玩家先到主控台入季）：${errText(e)}`, "err"); }
       soloBtn.textContent = `单结算当前玩家 ${curPid}`;
     });
     soloRow.append(el("span", { className: "hint", text: "additive：" }), soloBtn);
@@ -1202,7 +1203,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       out.textContent = "";
       out.append(cards, el("div", { className: "hint", text: r.recompute }));
       toast("分位已刷新（服务端重算）", "ok");
-    } catch (e) { toast(`查询分位失败（多为缺合成盘注册快照，或未登录且无管理口令）：${String(e)}`, "err"); }
+    } catch (e) { toast(`查询分位失败（多为缺合成盘注册快照，或未登录且无管理口令）：${errText(e)}`, "err"); }
     rankBtn.textContent = "查询盲池分位（服务端重算）";
   });
   settleBtn.addEventListener("click", async () => {
@@ -1221,7 +1222,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       toast("结算完成——账户负债/强平态按服务端规则演化", "ok");
       // 回刷相关面板缓存
       try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }
-    } catch (e) { toast(`settle 失败：${String(e)}`, "err"); }
+    } catch (e) { toast(`settle 失败：${errText(e)}`, "err"); }
     settleBtn.textContent = "赛季结算（终态定版 + 强平自动变现）";
   });
 }
@@ -1247,7 +1248,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
     // file 模式缺拷贝 / api 模式 404（SYNTH 快照或 audit 读数缺 = 前置未跑）——显式空态 ⛔ 假接线
     const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     g.append(el("div", { className: "card-k", text: "说明书数据不可得" }),
-      el("p", { className: "hint", text: `${String(e)}\nfile 模式需 manual.json 运行时拷贝（与 snapshot.json 同目录同口径）；api 模式 404 = 前置未跑（先跑 pipelines/alpha_scan.py + season e2e settle 使 SYNTH 快照与 audit 读数就位）。` }));
+      el("p", { className: "hint", text: `${errText(e)}\nfile 模式需 manual.json 运行时拷贝（与 snapshot.json 同目录同口径）；api 模式 404 = 前置未跑（先跑 pipelines/alpha_scan.py + season e2e settle 使 SYNTH 快照与 audit 读数就位）。` }));
     host.append(g);
     return;
   }
@@ -1267,7 +1268,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
 
   // ---- 基准分布（五基准——服务端现算 ⛔ 前端第二套口径）----
   { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
-    h.append(el("h2", { text: "基准分布" }), el("span", { className: "hint", text: "五基准同数同窗同权公平——Decimal 字符串原样展示" }));
+    h.append(el("h2", { text: "基准分布" }), el("span", { className: "hint", text: "五基准同数同窗同权公平——数值按服务端原样展示" }));
     host.append(h); }
   const bWrap = el("div", { className: "tbl-wrap" });
   const bt = el("table");
@@ -1328,7 +1329,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
 
   // ---- 闸门读数（audit 现读注入 ⛔ 硬编码）----
   { const h = el("div", { className: "panel-head", style: "margin-top:22px" });
-    h.append(el("h2", { text: "闸门读数" }), el("span", { className: "hint", text: "由服务端审计读数实时注入（改审计 ⇒ 此处随动）" }));
+    h.append(el("h2", { text: "审计读数" }), el("span", { className: "hint", text: "由服务端审计读数实时注入（改审计 ⇒ 此处随动）" }));
     host.append(h); }
   const gWrap = el("div", { className: "tbl-wrap" });
   const gt = el("table");
@@ -1401,7 +1402,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   const out = el("div", { className: "col", style: "margin-top:16px" });
   host.append(out);
 
-  sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（E111/E112 探针同款）", "ok"); });
+  sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（与实验室既有探针同源）", "ok"); });
 
   runBtn.addEventListener("click", async () => {
     if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
@@ -1418,17 +1419,17 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       // ---- 结果：metrics 主排 + 记账/窗面副排（Decimal 字符串原样展示——D20 ⛔ 前端重算）----
       const m = el("div", { className: "cards" });
       m.append(
-        card("sharpe", r.metrics.sharpe, "服务端单源口径——⛔ 年化", true),
-        card("cum_ret", r.metrics.cum_ret, "全窗累计收益（Decimal 字符串原样）"),
-        card("max_dd", r.metrics.max_dd, "最大回撤（Decimal 字符串原样）"),
+        card("sharpe", r.metrics.sharpe, "服务端单源口径（非年化）", true),
+        card("cum_ret", r.metrics.cum_ret, "全窗累计收益（服务端原样数值）"),
+        card("max_dd", r.metrics.max_dd, "最大回撤（服务端原样数值）"),
       );
       out.append(m);
       const s = el("div", { className: "cards", style: "margin-top:12px" });
       s.append(
-        card("试验 N", String(r.experiment_N), "服务端记账（N 递增 ⛔ 重置）"),
+        card("试验 N", String(r.experiment_N), "服务端记账（试验次数只增不可重置）"),
         card("时间步", String(r.n_ts)),
         card("标的数", String(r.n_symbols)),
-        card("窗口", r.window, "SYNTH 盘面（⛔ BLIND/LIVE——玩家实验在合成盘）"),
+        card("窗口", r.window, "SYNTH 盘面（非 BLIND/LIVE——玩家实验在合成盘）"),
       );
       out.append(s);
       out.append(el("div", { className: "hint", style: "margin-top:10px", text: "口径注记：w_i 只用 ≤i 收盘、吃 i→i+1 段收益（前视防线——改末 bar 不改前段）；strategy_hash = params_hash = sha256(canonical tree JSON)（DSL 无独立超参面——同源双记）；split = PURGED_EMBARGO。" }));
@@ -1437,7 +1438,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       // 拒面显式解译（401/400/404/503——D168 端点语义）⛔ 静默吞错
       out.textContent = "";
       const c = el("div", { className: "card", attrs: { style: "border-color:var(--danger);margin-top:0" } });
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = errText(e);
       const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
       let diag = "";
       if (code === 401) diag = "未登录且口令不符——先到「账号」页注册/登录，或检查「交易台」顶部口令与启动服务端时是否一致";
@@ -1719,7 +1720,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
       toast("数据集就绪——可继续 ② 加载运行时", "ok");
     } catch (e) {
       dsOut.textContent = "";
-      dsOut.append(el("div", { className: "empty", text: `数据集拉取失败：${String(e)}` }));
+      dsOut.append(el("div", { className: "empty", text: `数据集拉取失败：${errText(e)}` }));
     }
     dsBtn.textContent = "拉取数据集";
   });
@@ -1729,7 +1730,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
     rtOut.textContent = "";
     const p = ensurePyodide(s => { rtOut.textContent = s; });
     void p.then(() => { toast("Pyodide 运行时就绪", "ok"); },
-      e => { rtOut.textContent = `运行时加载失败：${String(e)}`; toast(`运行时加载失败：${String(e)}`, "err", 5200); })
+      e => { rtOut.textContent = `运行时加载失败：${errText(e)}`; toast(`运行时加载失败：${errText(e)}`, "err", 5200); })
       .finally(() => { rtBtn.disabled = false; });
   });
 
@@ -1773,7 +1774,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
         toast("训练完成——陷阱列自检通过，可提交", "ok");
       }
     } catch (e) {
-      trOut.append(el("div", { className: "empty", text: `训练失败：${String(e)}` }));
+      trOut.append(el("div", { className: "empty", text: `训练失败：${errText(e)}` }));
     }
     trainBtn.textContent = "训练（浏览器内）";
   });
@@ -1811,14 +1812,14 @@ export async function renderML(host: HTMLElement): Promise<void> {
       subOut.append(m);
       const s = el("div", { className: "cards", style: "margin-top:12px" });
       s.append(
-        card("试验 N", String(r.experiment_N), "服务端记账递增（⛔ 重置）"),
+        card("试验 N", String(r.experiment_N), "服务端记账递增（不可重置）"),
         card("验证窗", r.eval_window),
         card("数据窗", r.window),
       );
       subOut.append(s);
       toast(`实验完成——试验 N = ${r.experiment_N}（正式成绩已落账）`, "ok");
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = errText(e);
       subOut.append(el("div", { className: "empty", text: `提交被拒：${msg}` }));
       toast(`提交被拒：${msg}`, "err", 5600);
     }
@@ -1961,7 +1962,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
         card("开赛时间", r.opened_at ?? "—（尚未正式开赛）"),
         card("结算时间", r.settled_at ?? "—"),
       );
-    } catch (e) { toast(`status 拉取失败：${String(e)}`, "err"); }
+    } catch (e) { toast(`status 拉取失败：${errText(e)}`, "err"); }
     try {
       const pl = await api.seasonPlayers(curSid());
       rosterLine.textContent = pl.players.length
@@ -1992,10 +1993,10 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     openBtn.textContent = "…";
     try {
       const r = await api.openSeason(curSid());
-      toast(`开赛完成：${r.status}（${r.idempotent ? "幂等——已开赛，opened_at 未漂移" : "新开赛"}）`, "ok");
+      toast(`开赛完成：${r.status}（${r.idempotent ? "此前已开赛，未重复操作" : "新赛季开始了"}）`, "ok");
       await refreshStatus();
       await refreshSeasons();
-    } catch (e) { toast(`开赛被拒：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`开赛被拒：${errText(e)}`, "err", 4200); }
     openBtn.textContent = "开赛";
   });
 
@@ -2010,7 +2011,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       toast("批量结算完成——赛季已收口（SETTLED + 定版落表）", "ok");
       await refreshStatus();
       await refreshSeasons();
-    } catch (e) { toast(`结算失败：${String(e)}`, "err", 5200); }
+    } catch (e) { toast(`结算失败：${errText(e)}`, "err", 5200); }
     settleAllBtn.textContent = "批量结算·赛季收口";
   });
 
@@ -2020,13 +2021,13 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!pid) { toast("未设当前玩家——先在「玩家」段注册/切换", "err", 4200); return; }
     if (!PLAYER_RE_FRONTEND.test(pid)) { toast("当前玩家 id 格式不对", "err"); return; }
     if (!await confirmModal(`确认单结算玩家 ${pid}？`,
-      "settle 单结算：只结算该玩家——⛔ 状态转移（RUNNING 维持，其余玩家续结算）；赛季收口走批量结算。是否继续？", false)) return;
+      "单结算：只结算你这一份，赛季继续进行（其他玩家不受影响）；整季关闭走「批量结算·赛季收口」。是否继续？", false)) return;
     settleOneBtn.textContent = "结算中…";
     try {
       const r = await api.settle({}, pid, curSid());
       showSettle(r, `单结算结果（${pid}——RUNNING 维持）`);
       toast(`单结算完成：${pid}（RUNNING 维持）`, "ok");
-    } catch (e) { toast(`单结算失败：${String(e)}`, "err", 5200); }
+    } catch (e) { toast(`单结算失败：${errText(e)}`, "err", 5200); }
     settleOneBtn.textContent = "单结算当前玩家";
   });
 
@@ -2037,10 +2038,10 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     archiveBtn.textContent = "…";
     try {
       const r = await api.archiveSeason(curSid());
-      toast(`归档完成：${r.status}（${r.idempotent ? "幂等——已归档，archived_at 未漂移" : "新归档"}）`, "ok");
+      toast(`归档完成：${r.status}（${r.idempotent ? "此前已归档，未重复操作" : "已归档"}）`, "ok");
       await refreshStatus();
       await refreshSeasons();
-    } catch (e) { toast(`归档被拒：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`归档被拒：${errText(e)}`, "err", 4200); }
     archiveBtn.textContent = "归档";
   });
 
@@ -2068,9 +2069,9 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       const r = await api.spawnBots(curSid(), strategy, n);
       botsOut.textContent = "";
       for (const b of r.bots) botsOut.append(card(b.display_name, b.bot_id, `策略 ${b.strategy} · ${b.account_id}`, true));
-      toast(`种 AI 对手完成：${r.bots.length} 个（${r.idempotent ? "幂等——已在池不双发；" : ""}标的池 ${r.universe.join("/")}）`, "ok", 4600);
+      toast(`种 AI 对手完成：${r.bots.length} 个（${r.idempotent ? "已在对手池，未重复添加；" : ""}标的池 ${r.universe.join("/")}）`, "ok", 4600);
       await refreshStatus();
-    } catch (e) { toast(`种 AI 对手被拒：${String(e)}`, "err", 4600); }
+    } catch (e) { toast(`种 AI 对手被拒：${errText(e)}`, "err", 4600); }
     spawnBotsBtn.textContent = "种 AI 对手";
   });
 
@@ -2110,8 +2111,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       const r = await api.register(pid, name);
       setPlayerId(pid);           // 注册成功即切换为当前玩家（本会话态）
       syncPlayerChip();
-      toast(`注册完成：${r.display_name}（${r.idempotent ? "幂等——已注册" : "新注册"}）——已设为当前玩家`, "ok");
-    } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
+      toast(`注册完成：${r.display_name}（${r.idempotent ? "该档案已存在，未重复注册" : "新档案已创建"}）——已设为当前玩家`, "ok");
+    } catch (e) { toast(`注册被拒：${errText(e)}`, "err", 4200); }
     regBtn.textContent = "注册玩家";
   });
 
@@ -2131,9 +2132,9 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     joinBtn.textContent = "…";
     try {
       const r = await api.join(curSid(), pid);
-      toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "幂等——已入季，资金不双发" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
+      toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
       await refreshStatus();
-    } catch (e) { toast(`入季被拒：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }
     joinBtn.textContent = "当前玩家入季";
   });
 
@@ -2193,7 +2194,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       t.append(thead, tb);
       wrap.append(t);
       profileOut.append(wrap);
-    } catch (e) { toast(`档案查询失败：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`档案查询失败：${errText(e)}`, "err", 4200); }
     profileBtn.textContent = "查询当前玩家档案";
   });
 
@@ -2215,7 +2216,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       const t = el("table");
       const thead = el("thead");
       const th = el("tr");
-      for (const x of ["赛季", "状态", "opened_at", "settled_at", "archived_at", "入季数", "定版数"]) th.append(el("th", { text: x }));
+      for (const x of ["赛季", "状态", "开赛时间", "结算时间", "归档时间", "入季数", "已定版数"]) th.append(el("th", { text: x }));
       thead.append(th);
       const tb = el("tbody");
       for (const s of r.seasons) {
@@ -2234,7 +2235,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       seasonsOut.append(wrap);
     } catch (e) {
       seasonsOut.textContent = "";
-      seasonsOut.append(el("div", { className: "empty", text: `seasons 拉取失败：${String(e)}` }));
+      seasonsOut.append(el("div", { className: "empty", text: `seasons 拉取失败：${errText(e)}` }));
     }
   }
 
@@ -2283,7 +2284,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       }
     } catch (e) {
       lbOut.textContent = "";
-      lbOut.append(el("div", { className: "empty", text: `排行榜不可得：${String(e)}` }));
+      lbOut.append(el("div", { className: "empty", text: `排行榜不可得：${errText(e)}` }));
     }
     lbBtn.textContent = "刷新排行榜";
   });
@@ -2296,7 +2297,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       repOut.textContent = "";
       const head = el("div", { className: "cards" });
       head.append(card("状态", statusBadge(r.status), `${r.season_id} · 定版 ${r.count} 人`, true));
-      if (r.settled_at) head.append(card("settled_at", r.settled_at));
+      if (r.settled_at) head.append(card("结算时间", r.settled_at));
       repOut.append(head);
       const tierCards = el("div", { className: "cards", style: "margin-top:10px" });
       const tk = Object.keys(r.tiers);
@@ -2354,8 +2355,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       repOut.append(el("div", { className: "hint", style: "margin-top:8px", text: "收益率 = 权益/初始资金 100 万 − 1；段位在结算时定版；段位分布占比 = 各段位人数/定版人数（四舍五入）" }));
     } catch (e) {
       repOut.textContent = "";
-      const msg = e instanceof Error ? e.message : String(e);
-      repOut.append(el("div", { className: "empty", text: `成绩单不可得：${msg}${msg.includes("成绩单闸门") ? "——赛季尚未定版（需批量结算收口后可读）" : ""}` }));
+      const msg = errText(e);
+      repOut.append(el("div", { className: "empty", text: `成绩单不可得：${msg}${msg.includes("仅定版后可读") ? "——赛季尚未定版（需批量结算收口后可读）" : ""}` }));
     }
     repBtn.textContent = "刷新成绩单";
   });
@@ -2535,7 +2536,7 @@ function renderAuthForms(box: HTMLElement): void {
       try { pid = await ensurePlayerContext(); } catch { /* 解析失败不挡——下方档案列表手动路径仍在 */ }
       toast(`登录成功：${r.username}（有效期至 ${r.expires_at.slice(0, 10)}）${pid ? `——当前档案「${pid}」` : ""}`, "ok");
       await renderLoggedIn(box);
-    } catch (e) { toast(`登录被拒：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`登录被拒：${errText(e)}`, "err", 4200); }
     loginBtn.textContent = "登录";
     regBtn.textContent = "注册并登录";
   }
@@ -2549,7 +2550,7 @@ function renderAuthForms(box: HTMLElement): void {
       await api.authRegister(u, p);
       await doLogin(u, p);
       return;   // doLogin 已复位按钮文案（LF3-03：独立「注册完成/幂等」toast 撤——登录合一枚）
-    } catch (e) { toast(`注册被拒：${String(e)}`, "err", 4200); }
+    } catch (e) { toast(`注册被拒：${errText(e)}`, "err", 4200); }
     regBtn.textContent = "注册并登录";
   });
   loginBtn.addEventListener("click", async () => {
@@ -2566,7 +2567,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     me = await api.authMe();
   } catch (e) {
     setAuthToken("");   // 会话过期/无效——清态回登录面（服务端 401 权威裁决）
-    toast(`登录态已失效：${String(e)}——请重新登录`, "err", 4200);
+    toast(`登录态已失效：${errText(e)}——请重新登录`, "err", 4200);
     renderAuthForms(box);
     return;
   }
@@ -2624,9 +2625,9 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     try {
       const r = await api.register(pid, name);   // postJSON 自动带 X-Auth-Token（服务端归属绑定）
       setPlayerId(pid);
-      toast(`档案注册完成：${r.display_name}——已设为当前玩家${r.idempotent ? "（幂等）" : ""}`, "ok");
+      toast(`档案注册完成：${r.display_name}——已设为当前玩家${r.idempotent ? "（该档案已存在，未重复）" : ""}`, "ok");
       await renderLoggedIn(box);
-    } catch (e) { toast(`档案注册被拒：${String(e)}`, "err", 4200); newBtn.textContent = "注册档案（token 归属）"; }
+    } catch (e) { toast(`档案注册被拒：${errText(e)}`, "err", 4200); newBtn.textContent = "注册档案（token 归属）"; }
   });
   joinBtn.addEventListener("click", async () => {
     const pid = getPlayerId();
@@ -2634,8 +2635,8 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     joinBtn.textContent = "…";
     try {
       const r = await api.join(SEASON, pid);   // token 免 secret（拍板②）
-      toast(`入季完成：${pid}（${r.idempotent ? "幂等——已入季" : `初始资金 ${r.cash ?? "1000000"}`}）`, "ok");
-    } catch (e) { toast(`入季被拒：${String(e)}`, "err", 4200); }
+      toast(`入季完成：${pid}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "1000000"} 到账`}）`, "ok");
+    } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }
     joinBtn.textContent = `当前玩家入季（${SEASON}）`;
   });
   logoutBtn.addEventListener("click", async () => {
