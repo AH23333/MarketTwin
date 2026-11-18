@@ -28,10 +28,12 @@ export function errText(e: unknown): string {
     case 400:
       return cut(msg) || "填写不符合规则——按字段下的提示修改后再试";
     case 0:
-      // file 模式映射缺失 / 网络不可达 / 超时——fetch 族转人话，其余运维人话面透传截断
+      // file 模式映射缺失 / 网络不可达 / 超时——fetch 族转人话，其余运维人话面透传截断。
+      // B200/W4：单次请求超时 ≠ 服务端没起——rank 重算 13s+ 期间瞬断也走此臂，
+      // 旧文案「确认它已启动」对服务端正忙情境误导（走查实锤）——分情境合并为「可能」语 + 重试指引
       return /fetch|network|ERR_/i.test(msg) || !msg
-        ? "连不上服务端——确认它已启动（python scripts/serve.py）"
-        : cut(msg) || "连不上服务端——确认它已启动（python scripts/serve.py）";
+        ? "请求没能送达服务端（可能未启动，也可能正忙于重算）——稍候重试；若持续失败，检查服务端是否已运行"
+        : cut(msg) || "请求没能送达服务端（可能未启动，也可能正忙于重算）——稍候重试；若持续失败，检查服务端是否已运行";
     default:
       return cut(msg) || "出了点意外——可点顶栏「⟳ 刷新」重试；持续出现请看「玩法与模式」";
   }

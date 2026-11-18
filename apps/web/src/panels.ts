@@ -756,7 +756,7 @@ function emptyRow(text: string): HTMLElement {
   return tr;
 }
 
-// D178（B157）：玩家上下文徽章——sessionStorage 本会话玩家（getPlayerId——D177 ② 同源）；
+// D178（B157）：玩家上下文徽章——getPlayerId 本机持久（D196 localStorage 翻案——非 sessionStorage）；
 // 空 = MVP 缺省账户（additive 拍板：未选玩家维持既有语义 ⛔ 动）。注册/切换/清除 = 游戏主控台（P11 段二）。
 function playerBadge(): HTMLElement {
   const pid = getPlayerId();
@@ -2179,7 +2179,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
 
   // ---- 段二：玩家（注册/切换/入季——当前玩家本会话态，D177 拍板②） ----
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
-    h.append(el("h2", { text: "玩家" }), el("span", { className: "hint", text: "注册你的玩家 id 并入季（初始资金 100 万）；同一 id 重复注册不产生重复档案；当前玩家身份存于本页会话（刷新后重新选择）" }));
+    h.append(el("h2", { text: "玩家" }), el("span", { className: "hint", text: "注册你的玩家 id 并入季（初始资金 100 万）；同一 id 重复注册不产生重复档案；当前玩家身份本机记住（刷新后仍续用）" }));
     host.append(h); }
   const playerChip = el("span", { className: "badge", text: "" });
   function syncPlayerChip(): void {
@@ -2211,8 +2211,9 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     regBtn.textContent = "…";
     try {
       const r = await api.register(pid, name);
-      setPlayerId(pid);           // 注册成功即切换为当前玩家（本会话态）
+      setPlayerId(pid);           // 注册成功即切换为当前玩家（本机持久——D196）
       syncPlayerChip();
+      window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：玩家上下文变化——面板全面板重建
       toast(`注册完成：${r.display_name}（${r.idempotent ? "该档案已存在，未重复注册" : "新档案已创建"}）——已设为当前玩家`, "ok");
     } catch (e) { toast(`注册被拒：${errText(e)}`, "err", 4200); }
     regBtn.textContent = "注册玩家";
@@ -2224,7 +2225,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!PLAYER_RE_FRONTEND.test(pid)) { toast("玩家 id 格式不对（1-32 位字母数字_-）", "err"); return; }
     setPlayerId(pid);
     syncPlayerChip();
-    toast(`当前玩家：${pid}（本会话态——刷新回缺省）`, "ok");
+    window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：玩家上下文变化——面板全面板重建
+    toast(`当前玩家：${pid}（本机记住——刷新后仍续用）`, "ok");
   });
 
   joinBtn.addEventListener("click", async () => {
@@ -2638,6 +2640,7 @@ function renderAuthForms(box: HTMLElement): void {
       let pid = "";
       try { pid = await ensurePlayerContext(); } catch { /* 解析失败不挡——下方档案列表手动路径仍在 */ }
       toast(`登录成功：${r.username}（有效期至 ${r.expires_at.slice(0, 10)}）${pid ? `——当前档案「${pid}」` : ""}`, "ok");
+      window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登录=身份变化——面板全面板重建
       await renderLoggedIn(box);
     } catch (e) { toast(`登录被拒：${errText(e)}`, "err", 4200); }
     loginBtn.textContent = "登录";
@@ -2761,6 +2764,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
     } catch { /* 网络失败也照常清本地态——服务端 TTL 兜底 */ }
     setAuthToken("");
       toast("已登出（登录态已清除）", "ok");
+    window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登出=身份变化——面板全面板重建
     renderAuthForms(box);
   });
 }

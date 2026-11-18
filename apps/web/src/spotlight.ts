@@ -61,7 +61,13 @@ function ensureDom(): void {
     window.addEventListener("resize", render);
     window.addEventListener("scroll", render, true);   // 捕获阶段——内部滚动容器也跟随
     window.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && curTarget) spotlightClear();
+      if (ev.key === "Escape" && curTarget) {
+        // ESC = 「我知道了」同语义：收起 + onDismiss（步骤记忆——⛔ 只清不记则 1.2s 后
+        // refreshGuide 重亮，玩家按 ESC 像失灵——b200b 走查 F2b 实锤当场修）
+        const cb = onDismiss;
+        spotlightClear();
+        cb?.();
+      }
     });
     bubbleBtn?.addEventListener("click", () => {
       const cb = onDismiss;

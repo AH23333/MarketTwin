@@ -546,6 +546,28 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补偿——页面底部内容可滚出轨区 */
 
+/* ---------- B200/W1 toast 通知通道（走查实锤：.toast 全史无样式——通知全部不可见） ---------- */
+.toast-holder {
+  position: fixed; right: 18px; bottom: 18px; z-index: 999;   /* 顶层——开局页(100)/弹窗(150)之上 */
+  display: flex; flex-direction: column; gap: 8px;
+  max-width: min(420px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2); border-left: 3px solid var(--info);
+  box-shadow: var(--shadow-2); color: var(--ink-0);
+  font-size: 13px; line-height: 1.6; word-break: break-word;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity .28s ease, transform .28s ease;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast-ok { border-left-color: var(--ok); }
+.toast-err { border-left-color: var(--danger); }
+.toast-info { border-left-color: var(--info); }
+
 /* ---------- B199/D206 新手引导 spotlight（挖孔遮罩 + 高亮环 + 指向气泡——B198 首要工作项） ---------- */
 /* 层次：guide-rail 90 < spotlight 95 < 开局页 100 < 确认弹窗 150 < toast 999 */
 #spotlight-root { position: fixed; inset: 0; z-index: 95; pointer-events: none; }

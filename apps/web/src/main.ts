@@ -73,7 +73,10 @@ function maybeCoach(): void {
   });
   // B197/F1（B194 开放项③入季臂）：入季成功（panels.ts 两 join 点派 mt:joined）——
   // 即时重查引导轨（「注册并入季」点亮 ⛔ 等切页 1.2s 去抖才换任务——B197 走查实锤）
-  window.addEventListener("mt:joined", () => { void refreshGuide(); });
+  window.addEventListener("mt:joined", () => { refreshAfterIdentity(); });
+  // B200/W3：身份/玩家上下文变化（登录/登出/注册档案/切换）——面板懒加载去重不失效则
+  // 重访面板仍见登录前旧态（走查实锤：登录后「当前玩家：未设置」否认玩家刚完成的操作）
+  window.addEventListener("mt:identity-changed", () => { refreshAfterIdentity(); });
 }
 
 function tabCoach(panelId: string): void {
@@ -131,6 +134,7 @@ function entryGate(): void {
     setAuthToken("");
     setPlayerId("");    // D196：登出清玩家上下文（⛔ 上一账号档案残留进游客面）
     contCard.hidden = true;
+    window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登出=身份变化
     toast("已登出——可用下方表单登录其他账号，或游客直接玩", "info");
   });
   contCard.append(contBtn, switchBtn);
@@ -178,6 +182,7 @@ function entryGate(): void {
       let pid = "";
       try { pid = await ensurePlayerContext(); } catch { /* 档案解析失败不挡进入——账号页有手动路径 */ }
       closeEntry();
+      window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登录态=身份变化——面板全面板重建
       toast(isNew
         ? `账号已创建：${r.username}${pid ? `——档案「${pid}」已就绪，去「交易台」买第一只股票` : ""}`
         : `欢迎回来：${r.username}${pid ? `（以档案「${pid}」对局）` : ""}`, "ok");
@@ -325,6 +330,15 @@ async function refreshGuide(): Promise<void> {
 function scheduleGuide(): void {
   window.clearTimeout(guideTimer);
   guideTimer = window.setTimeout(() => { void refreshGuide(); }, 1200);   // 切页去抖重查（入季/借款/成交后自然点亮）
+}
+
+// B200/W3：身份/玩家上下文变化后的全面板重建（登录/登出/注册档案/切换/入季共用单点）
+function refreshAfterIdentity(): void {
+  destroyAllCharts();
+  resetPanelsCache();
+  tabWire.clear();       // 懒加载去重清——重访面板按新身份重渲染（⛔ 旧态残留）
+  void renderActive(true);
+  void refreshGuide();
 }
 
 // ---------- B199/D206 引导 spotlight（B198 首要工作项：玩家不知道点哪里——把「哪里」亮出来） ----------
