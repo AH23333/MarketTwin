@@ -1094,6 +1094,33 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                             "generated_at": _qdt.datetime.now(
                                                 _qdt.timezone.utc).isoformat(),
                                             "quotes": live_store.latest_quotes("LIVE")})
+                if (len(parts) == 4 and parts[0] == "data" and parts[1] == "bars"):
+                    # B193/D198（游戏外壳批三·核心循环一屏）：单标的最近 N 根 bar
+                    # 公开读面（交易台行情速览卡迷你 K 线实底——「来回切换麻烦的
+                    # 要死」痛点：行情/下单/持仓/推进同屏闭环）。days 走纯路径段
+                    # （⛔ query 解析器——teaching/level/{n} 三段先例）；⛔ secret
+                    # （data/quotes 同款公开只读语义）；board 锁 LIVE（SYNTH/BLIND
+                    # ⛔ 泄）；未知标的 404（⛔ 空 200 假面）。
+                    if live_store is None:
+                        return self._json(503, {"error": "live_store ⛔ 未注入"
+                                                 "（行情图需要）"})
+                    sym = parts[2]
+                    if not re.fullmatch(r"[0-9A-Za-z._-]{1,16}", sym):
+                        return self._json(400, {"error": "股票代码格式 ⛔"
+                                                 "（仅字母/数字/._-，1-16 位）"})
+                    if not parts[3].isdigit() or not 1 <= int(parts[3]) <= 250:
+                        return self._json(400, {"error": "天数 ⛔ 非法"
+                                                 "（1-250 整数）"})
+                    bars = live_store.recent_bars("LIVE", sym, int(parts[3]))
+                    if not bars:
+                        return self._json(404, {"error": f"标的 {sym} ⛔ LIVE 无行情"
+                                                 "数据（不在可交易列表——先跑数据管道）"})
+                    import datetime as _bdt
+                    return self._json(200, {"ok": True, "service": "markettwin-api",
+                                            "generated_at": _bdt.datetime.now(
+                                                _bdt.timezone.utc).isoformat(),
+                                            "symbol_id": sym, "days": int(parts[3]),
+                                            "bars": bars})
                 if parts == ["probes", "teaching-demo"]:
                     # B041/D68：教学关演示审计只读端点（摘要口径——⛔ 真数据；先跑 pipelines/teaching_demo.py）
                     audit_p = Path(probes_root) / "b037-teaching-demo" / "audit.json"

@@ -116,6 +116,24 @@ class Store:
                 q["prev_ts"] = str(ts)
         return [out[s] for s in sorted(out)]
 
+    def recent_bars(self, board: str, symbol_id: str, n: int):
+        """B193/D198（游戏外壳批三·核心循环一屏）：单标的最近 N 根 bar 升序现读
+        （交易台行情速览卡迷你 K 线实底；只读 ⛔ 写）。倒序 LIMIT N 子查询再正序
+        外排（「最近 N 根」⛔「头 N 根」）；board 隔离（LIVE 面——SYNTH/BLIND
+        ⛔ 泄）；数值列 CAST VARCHAR（字符串 Decimal——latest_quotes 同款口径，
+        web 展示派生 ⛔ 服务端代算）。"""
+        assert board in BOARD_VALUES
+        rows = self.con.execute(
+            "SELECT CAST(ts AS VARCHAR), CAST(open AS VARCHAR),"
+            " CAST(high AS VARCHAR), CAST(low AS VARCHAR),"
+            " CAST(close AS VARCHAR), CAST(volume AS BIGINT) FROM ("
+            "  SELECT ts, open, high, low, close, volume FROM bars"
+            "  WHERE board=? AND symbol_id=? ORDER BY ts DESC LIMIT ?)"
+            " ORDER BY ts", [board, symbol_id, int(n)]).fetchall()
+        return [{"ts": str(r[0]), "open": str(r[1]), "high": str(r[2]),
+                 "low": str(r[3]), "close": str(r[4]), "volume": int(r[5])}
+                for r in rows]
+
     # ---------- 公司行动 ----------
     def upsert_actions(self, rows) -> int:
         batch = [(r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),

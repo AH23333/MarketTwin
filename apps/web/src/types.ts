@@ -449,6 +449,27 @@ export interface QuotesView {
   quotes: LiveQuote[];           // symbol_id 字典序（服务端现读）
 }
 
+// GET /data/bars/{symbol}/{days}（B193/D198——游戏外壳批三·核心循环一屏：单标的
+// 最近 N 根 bar 公开读面——交易台行情速览卡迷你 K 线实底；ts 升序「最近 N 根」
+// ⛔「头 N 根」；board 锁 LIVE；⛔ secret 公开读面）
+export interface LiveBarView {
+  ts: string;                    // 日期（字符串日期面 ⛔ 时区运算）
+  open: string;                  // 字符串 Decimal——服务端 CAST 现读（展示派生交 web）
+  high: string;
+  low: string;
+  close: string;
+  volume: number;
+}
+
+export interface BarsView {
+  ok: boolean;
+  service: string;
+  generated_at: string;          // I4 服务端权威
+  symbol_id: string;
+  days: number;                  // 请求的 N（1-250——服务端校验）
+  bars: LiveBarView[];           // ts 升序（服务端现读）
+}
+
 // ---------------- D186（B175 登录体系序一）：账号鉴权面 ----------------
 // POST /auth/register（开放注册——⛔ secret；幂等 = 同用户名同密码 200/异密码 400）
 export interface AuthRegisterResultView {

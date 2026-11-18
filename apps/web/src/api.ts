@@ -13,7 +13,7 @@ import type {
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
-  MlDatasetView, MlWeight, MlExperimentResultView, QuotesView,
+  MlDatasetView, MlWeight, MlExperimentResultView, QuotesView, BarsView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -168,6 +168,12 @@ export const api = {
   // renderTrade api-only 交互面，file 假交互纪律延续）。
   dataQuotes(): Promise<QuotesView> {
     return getJSON("/data/quotes");
+  },
+  // GET /data/bars/{sym}/{days}——单标的最近 N 根 bar（B193/D198 游戏外壳批三·
+  // 核心循环一屏：交易台行情速览卡迷你 K 线实底；⛔ secret 公开读面；days 纯
+  // 路径段（⛔ query）；file 模式 ⛔ JSON 映射——renderTrade api-only 纪律延续）。
+  dataBars(symbolId: string, days: number): Promise<BarsView> {
+    return getJSON(`/data/bars/${encodeURIComponent(symbolId)}/${days}`);
   },
   snapshot(): Promise<Snapshot> {
     return getJSON(`/season/${SEASON}/snapshot`);

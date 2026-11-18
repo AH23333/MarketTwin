@@ -358,6 +358,24 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     quotes = (await api.dataQuotes()).quotes;
   } catch (e) { quotesErr = errText(e); }
 
+  // B193/D198（游戏外壳批三·核心循环一屏）：行情速览卡——涨跌榜 + 迷你 K 线
+  // （「来回切换麻烦的要死」痛点收口：行情/下单/持仓/推进同屏闭环——B186-B5
+  // 交易台零行情归此）。涨跌榜 = |日涨跌| 降序（dayPct null 排尾——诚实缺省）；
+  // 点行 = 选入下单代码 + 图切（⛔ 代填数量/价格——B190 点选 ⛔ 代决策先例）；
+  // 入场自动挂载榜首图（仅展示 ⛔ 代选代码——sym 留空待玩家）；行情/图不可得
+  // ⇒ 如实降级（手填仍可，服务端 D103 权威校验兜底）。
+  const mkCard = el("div", { className: "card" });
+  mkCard.append(el("div", { className: "card-k", text: "行情速览（LIVE——点行选入下单代码）" }));
+  const mkBody = el("div", { className: "mk-body" });
+  const mkList = el("div", { className: "mk-list" });
+  const mkChartCol = el("div", { className: "mk-chart" });
+  const mkTitle = el("div", { className: "mk-title hint" });
+  const mkChartHost = el("div", { className: "mk-chart-host" });
+  mkChartCol.append(mkTitle, mkChartHost);
+  mkBody.append(mkList, mkChartCol);
+  mkCard.append(mkBody);
+  host.append(mkCard);
+
   const secCard = el("div", { className: "card" });
   // B184（用户拍板②界面路人化）：X-Server-Secret 卡标签路人化——玩家语言
   // 「管理口令」；原「X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）」
@@ -469,6 +487,80 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   sym.addEventListener("blur", () => { symDrop.hidden = true; });
   sym.addEventListener("keydown", (ev) => { if (ev.key === "Escape") symDrop.hidden = true; });
   renderSymHint();
+
+  // B193/D198：速览卡接线（sym/renderSymHint 就绪后——TDZ 秩序；行点击闭包晚绑）。
+  const mkBars = new Map<string, CandleDatum[]>();
+  function rankQuotes(): LiveQuote[] {
+    // |日涨跌| 降序；dayPct null（单根/长停牌——LF3-04 降级）排尾 ⛔ 假 0
+    return [...quotes].sort((a, b) => {
+      const da = dayPct(a), db = dayPct(b);
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return Math.abs(db) - Math.abs(da);
+    });
+  }
+  function buildMkList(ranked: LiveQuote[]): void {
+    mkList.textContent = "";
+    if (quotesErr) {
+      mkList.append(el("div", { className: "hint", text: `行情列表不可得（${quotesErr}）——仍可手填代码下单，以服务端校验为准` }));
+      return;
+    }
+    if (!quotes.length) {
+      mkList.append(el("div", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码下单" }));
+      return;
+    }
+    for (const q of ranked.slice(0, 8)) {
+      const row = el("button", { className: "mk-row" }) as HTMLButtonElement;
+      row.type = "button";
+      const d1 = dayPct(q);
+      row.append(el("span", { className: "mono mk-sym", text: q.symbol_id }));
+      row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+      row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
+        text: d1 === null ? "—" : fmt.pct(d1) }));
+      row.addEventListener("click", () => pickMover(q));
+      mkList.append(row);
+    }
+  }
+  function pickMover(q: LiveQuote): void {
+    sym.value = q.symbol_id;
+    renderSymHint();
+    void loadMkChart(q.symbol_id);
+  }
+  async function loadMkChart(symId: string): Promise<void> {
+    let arr = mkBars.get(symId);
+    if (!arr) {
+      mkTitle.textContent = "";
+      mkChartHost.textContent = "";
+      mkChartHost.append(el("div", { className: "hint", text: "…（加载行情图）" }));
+      try {
+        const bv = await api.dataBars(symId, 60);
+        arr = bv.bars.map((b) => ({ t: b.ts, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: b.volume }));
+        mkBars.set(symId, arr);
+      } catch (e) {
+        mkChartHost.textContent = "";
+        mkChartHost.append(el("div", { className: "hint", text: `行情图不可得（${errText(e)}）` }));
+        return;
+      }
+    }
+    if (!arr.length) {
+      mkTitle.textContent = "";
+      mkChartHost.textContent = "";
+      mkChartHost.append(el("div", { className: "hint", text: "该标的暂无 K 线数据" }));
+      return;
+    }
+    const first = arr[0], last = arr[arr.length - 1];
+    const rangePct = first && first.c > 0 ? ((last.c - first.c) / first.c) * 100 : null;
+    mkTitle.textContent = "";
+    mkTitle.append(el("b", { className: "mono", text: symId }),
+      el("span", { text: ` 近 ${arr.length} 日` }),
+      el("span", { className: `mono ${rangePct === null ? "hint" : rangePct >= 0 ? "up" : "down"}`,
+        text: rangePct === null ? "—" : `累计 ${fmt.pct(rangePct)}` }));
+    mkChartHost.textContent = "";
+    mountChart("trade-mk", mkChartHost, () => renderKline(mkChartHost, arr));
+  }
+  const mkRanked = rankQuotes();
+  buildMkList(mkRanked);
+  if (mkRanked.length) void loadMkChart(mkRanked[0].symbol_id);   // 入场挂榜首图（仅展示 ⛔ 代选代码）
   const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric" } }) as HTMLInputElement;
   const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
   const otype = el("select") as HTMLSelectElement;
