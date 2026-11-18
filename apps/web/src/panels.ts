@@ -611,6 +611,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     return b;
   }
   async function act(kind: "buy" | "sell"): Promise<void> {
+    // B196/D202：空表单预检（游客第一视角走查实锤：空表单回「下单失败：qty 非整数」不可解）；
+    // 只拦明显空/非法——服务端校验权威维持
+    const pre = currentBody();
+    if (!pre["symbol_id"]) { status.textContent = "请先点选或输入股票代码"; return; }
+    if (!/^\d+$/.test(pre["qty"]) || parseInt(pre["qty"], 10) <= 0) { status.textContent = "请输入数量（正整数股——例 100）"; return; }
     status.textContent = "…";
     try {
       const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());

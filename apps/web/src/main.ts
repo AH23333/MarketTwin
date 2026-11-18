@@ -61,6 +61,7 @@ function maybeCoach(): void {
   }
   // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
   window.addEventListener("mt:first-fill", () => {
+    guestFilled = true;   // B196/D201：本会话服务端成交回执（游客步①点亮——服务端事实）
     coachMark("reg-nudge",
       "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
     void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
@@ -209,8 +210,9 @@ function entryGate(): void {
 // 现读 ⛔ 客户端打卡）；注册后 = 任务链第一个未完成任务点亮（第一步亮 = 玩家永远知道
 // 从哪开始——痛点「新手指引做的太差了」）；全毕业 = 轨让位 + 一次性毕业指路。
 // 开局页开着 / 数据不可得 / 已手动收起 = 隐藏（⛔ 拿旧状态或半真半假装点亮）。
-let guideDismissed = false;
-let guideSeq = 0;   // 防过期响应竞态（慢回包覆盖新状态）
+  let guideDismissed = false;
+  let guestFilled = false;   // B196/D201：游客步① = 本会话成交回执（服务端回执口径 ⛔ localStorage 打卡——共享演示账户持仓现读恒真，B196 游客第一视角走查实锤）
+  let guideSeq = 0;   // 防过期响应竞态（慢回包覆盖新状态）
 let guideTimer = 0;
 
 function guideRailEl(): HTMLElement {
@@ -272,10 +274,9 @@ async function refreshGuide(): Promise<void> {
   try {
     const pid = getPlayerId();
     if (!pid) {
-      // 游客：第一单点亮 = 演示账户持仓/挂单服务端现读（成交事件即时 + 切页重查兜底）
-      const acct = await api.account("");
-      if (seq !== guideSeq) return;
-      renderGuestGuide(rail, acct.positions.length > 0 || acct.pending_orders.length > 0);
+      // 游客步①（B196/D201）：本会话成交回执（mt:first-fill 服务端回执口径 ⛔ localStorage 打卡）；
+      // 原 D199 演示账户持仓/挂单现读在真实共享账户下恒真 ⇒ 新游客首单引导恒假阳（游客第一视角走查实锤）
+      renderGuestGuide(rail, guestFilled);
     } else {
       const st = await api.tutorialQuest(SEASON, pid);
       if (seq !== guideSeq) return;
