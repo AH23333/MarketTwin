@@ -31,6 +31,8 @@ apps/web/api.js
 apps/web/chart.js
 # B087 前端模块化编译产物（源=apps/web/src *.ts——同 main.js 口径）
 apps/web/panels.js
+# B199 新增源 spotlight.ts 编译产物（B203 收口自检咬出 gitignore 随动）
+apps/web/spotlight.js
 apps/web/theme.js
 apps/web/types.js
 apps/web/ui.js
