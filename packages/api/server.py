@@ -927,6 +927,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
     同 tmp 派生 ⛔ 读 data/ 实物）。"""
     _experiments_path = Path(experiments_path) if experiments_path is not None \
         else Path(db_path).parent / "experiments.sqlite"
+    # D209（B203/W2）：rank 按季缓存——分位三输入（BLIND 快照/synth/live_scan）皆赛季
+    # 静态注册面，与玩家无关 ⇒ 首查全量重算（实测 13-14.5s——live_scan 逐标的 read_bars
+    # 主导），结果进程内缓存，复查即时。失效口径：进程生命周期内不自动失效——重产注册
+    # 快照须重启服务方见新值（本地 MVP 演示可接受，G105 注记）；sid 键隔离跨季。
+    _rank_cache: dict[str, dict] = {}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):        # ⛔ secret 进日志（MVP 静默访问日志）
@@ -2759,6 +2764,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                # D209（B203）：缓存命中即时返回（鉴权闸后——⛔ 缓存旁路权限；
+                # 分位与玩家无关——同季所有玩家同值，G105 一致性臂）。
+                if sid in _rank_cache:
+                    return self._json(200, {**_rank_cache[sid], "cache_hit": True})
                 try:
                     body = json.loads(raw_body or b"{}")   # 解析即校验（rank ⛔ 使用）
                 except Exception:
@@ -2805,12 +2814,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     assert_rank_purity(r)                    # G047 purity 服务面复验
                 except ValueError as e:
                     return self._json(400, {"error": str(e)})
-                return self._json(200, {"official": {"value": str(r["official"]["value"]),
-                                                     "source": r["official"]["source"]},
-                                        "diagnostics": {k2: str(v2) for k2, v2
-                                                        in r["diagnostics"].items()},
-                                        "recompute": "server-side（D72——BLIND 演示池分位；"
-                                                     "D83——SYNTH/LIVE 盘等权 sharpe）"})
+                _rb = {"official": {"value": str(r["official"]["value"]),
+                                    "source": r["official"]["source"]},
+                       "diagnostics": {k2: str(v2) for k2, v2
+                                       in r["diagnostics"].items()},
+                       "recompute": "server-side（D72——BLIND 演示池分位；"
+                                    "D83——SYNTH/LIVE 盘等权 sharpe）"}
+                _rank_cache[sid] = _rb          # D209：赛季静态面——落缓存
+                return self._json(200, {**_rb, "cache_hit": False})
             return self._json(404, {"error": "not found"})
 
     return Handler

@@ -1392,7 +1392,9 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
 
   rankBtn.addEventListener("click", async () => {
     if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
-    rankBtn.textContent = "…";
+    // D209（B203/W2）：首查诚实 ETA——全量重算实测 13-14.5s（旧 15s abort 静默失败根因）；
+    // 服务端按季缓存后复查即时。
+    rankBtn.textContent = "计算中…（首次约 15 秒，本赛季之后秒出）";
     try {
       const r = await api.rank();
       const cards = el("div", { className: "cards" });
@@ -1402,7 +1404,9 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       }
       out.textContent = "";
       out.append(cards, el("div", { className: "hint", text: r.recompute }));
-      toast("分位已刷新（服务端重算）", "ok");
+      toast(r.cache_hit === true
+        ? "分位秒出（服务端按季缓存——分位与玩家无关，全季同值）"
+        : "分位算好了（首次全量计算——本季度之后再查秒出）", "ok", 4200);
     } catch (e) { toast(`查询分位失败（多为缺合成盘注册快照，或未登录且无管理口令）：${errText(e)}`, "err"); }
     rankBtn.textContent = "查询盲池分位（服务端重算）";
   });

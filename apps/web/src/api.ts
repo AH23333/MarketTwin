@@ -55,9 +55,9 @@ function resolvePath(apiPath: string): string {
   return mapped;
 }
 
-async function request<T>(apiPath: string, init?: RequestInit): Promise<T> {
+async function request<T>(apiPath: string, init?: RequestInit, timeoutMs = 15000): Promise<T> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const url = resolvePath(apiPath);
     const resp = await fetch(url, { ...init, signal: ctrl.signal });
@@ -90,7 +90,7 @@ function getJSON<T>(path: string): Promise<T> {
   return request<T>(path);
 }
 
-export function postJSON<T>(path: string, body: unknown): Promise<T> {
+export function postJSON<T>(path: string, body: unknown, timeoutMs = 15000): Promise<T> {
   if (SRC !== "api") {
     return Promise.reject(new ApiError(0, "file 模式不支持此操作——以 ?src=api&port=NNNN 打开后操作"));
   }
@@ -107,7 +107,7 @@ export function postJSON<T>(path: string, body: unknown): Promise<T> {
     method: "POST",
     headers,
     body: JSON.stringify(body),
-  });
+  }, timeoutMs);
 }
 
 // ---------------- secret（本会话内存态——D100 注记义务） ----------------
@@ -248,8 +248,10 @@ export const api = {
     return postJSON(`/season/${sid}/settle`, body);
   },
   // ⚠ server settle/rank 为写面（secret 校验）——rank 亦 POST 分支（现读 399/750）
+  // D209（B203）：rank 超时放宽 35s——首查全量重算实测 13-14.5s（15s abort 多数静默失败
+  // =W2 根因）；服务端按季缓存后复查即时（cache_hit 键 additive）。
   rank(): Promise<RankResult> {
-    return postJSON(`/season/${SEASON}/rank`, {});
+    return postJSON(`/season/${SEASON}/rank`, {}, 35000);
   },
   // GET /season/{sid}/manual——生成器说明书（屏 9，D165/D166）：404 = 前置未跑（SYNTH 快照/audit 读数缺）
   manual(): Promise<GeneratorManualView> {

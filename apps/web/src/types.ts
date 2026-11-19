@@ -171,6 +171,7 @@ export interface RankResult {
   official: { value: string; source: string };
   diagnostics: Record<string, string>;
   recompute: string;
+  cache_hit?: boolean;   // D209（B203）additive：服务端按季缓存命中即时返回（首查 false）
 }
 
 // GET /season/{sid}/reveal/{n}
