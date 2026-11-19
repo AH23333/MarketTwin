@@ -451,24 +451,8 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   mkCard.append(mkBody);
   host.append(mkCard);
 
-  const secCard = el("div", { className: "card" });
-  // B184（用户拍板②界面路人化）：X-Server-Secret 卡标签路人化——玩家语言
-  // 「管理口令」；原「X-Server-Secret（本地演示口径——内存态 ⛔ 持久化 ⛔ 生产）」
-  // 收开发者附录（helpHTML 尾段——技术名与请求头对照保留）。
-  secCard.append(el("div", { className: "card-k", text: "管理口令（本地单机口径——仅存本页内存，刷新即清）" }));
-  const secIn = el("input", { attrs: { type: "password", placeholder: "管理口令——与启动服务端时一致" } }) as HTMLInputElement;
-  secIn.value = getSecret();
-  const secSave = el("button", { text: "保存到本会话", className: "btn" });
-  secSave.addEventListener("click", () => {
-    setSecret(secIn.value.trim());
-    toast(secIn.value ? "管理口令已就绪（仅本会话内存）" : "管理口令已清空", "ok");
-    void renderTrade(host);
-  });
-  secCard.append(el("p", { className: "hint", style: "margin-top:6px", text: "开赛/结算/归档等管理操作需要；日常游玩（下单/注册/入季/借贷）不需要——登录「账号」后自动带登录态。" }));
-  const secRow = el("div", { className: "row", style: "margin-top:8px" });
-  secRow.append(secIn, secSave);
-  secCard.append(secRow);
-  host.append(secCard);
+  // W7（B209 口令卡迁移批）：管理口令卡迁「游戏主控台」（管理操作聚集地——
+  // 开赛/结算/归档/种 AI 对手全在那）；交易台回归纯玩家面（下单/持仓/速览）。
 
   const grid = el("div", { className: "grid-32" });
   const formCard = el("div", { className: "card", attrs: { id: "trade-form-card" } });
@@ -1443,7 +1427,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     const soloRow = el("div", { className: "row", style: "margin-top:12px" });
     const soloBtn = el("button", { text: `单结算当前玩家 ${curPid}`, className: "btn" });
     soloBtn.addEventListener("click", async () => {
-      if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
+      if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「游戏主控台」输入", "err", 4200); return; }
       if (!await confirmModal(`确认单结算玩家 ${curPid}？`,
         `单结算 = 仅结算该玩家（赛季保持进行中，其余玩家不受影响）；重复结算会重复计息。是否继续？`, false)) return;
       soloBtn.textContent = "单结算中…";
@@ -1496,7 +1480,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   }
 
   rankBtn.addEventListener("click", async () => {
-    if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「账号」页），或到「游戏主控台」输入管理口令", "err", 4200); return; }
     // D209（B203/W2）：首查诚实 ETA——全量重算实测 13-14.5s（旧 15s abort 静默失败根因）；
     // 服务端按季缓存后复查即时。
     rankBtn.textContent = "计算中…（首次约 15 秒，本赛季之后秒出）";
@@ -1516,7 +1500,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     rankBtn.textContent = "查询盲池分位（服务端重算）";
   });
   settleBtn.addEventListener("click", async () => {
-    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「游戏主控台」输入", "err", 4200); return; }
     let claim: Record<string, unknown> = {};
     const raw = claimIn.value.trim();
     if (raw && raw !== "{}") {
@@ -1714,7 +1698,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（与实验室既有探针同源）", "ok"); });
 
   runBtn.addEventListener("click", async () => {
-    if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「账号」页），或到「交易台」顶部输入管理口令", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「账号」页），或到「游戏主控台」输入管理口令", "err", 4200); return; }
     let dsl: unknown;
     try { dsl = JSON.parse(ta.value); } catch { toast("编辑器内容不是合法 JSON——请先修正", "err"); return; }
     if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
@@ -1750,7 +1734,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       const msg = errText(e);
       const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
       let diag = "";
-      if (code === 401) diag = "未登录且口令不符——先到「账号」页注册/登录，或检查「交易台」顶部口令与启动服务端时是否一致";
+      if (code === 401) diag = "未登录且口令不符——先到「账号」页注册/登录，或检查「游戏主控台」口令与启动服务端时是否一致";
       else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k）——按报文修树";
       else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位）";
       else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——数据面归一）——检查快照完整性";
@@ -2091,7 +2075,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
   submitBtn.addEventListener("click", async () => {
     if (!dataset || !weights || !canaryClean) return;
     if (!getSecret() && !getAuthToken()) {
-      toast("实验提交需登录——请先到「账号」tab 登录，或在「交易台」顶部输入管理口令", "err", 5200);
+      toast("实验提交需登录——请先到「账号」tab 登录，或在「游戏主控台」输入管理口令", "err", 5200);
       return;
     }
     // 验证窗派生：首个信号 ts .. 末信号 ts 的下一段端点（metrics 只取窗内段收益）
@@ -2208,12 +2192,23 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     host.append(c);
     return;
   }
-  if (!getSecret()) {
-    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
-    c.append(el("div", { className: "card-k", text: "管理操作需口令（玩家操作可登录免）" }),
-      el("p", { className: "hint", text: "开赛/结算/归档/种 AI 对手为管理操作——需管理口令（「交易台」顶部输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）。" }));
-    host.append(c);
-  }
+  // W7（B209 口令卡迁移批）：管理口令卡自交易台迁本面板——管理操作聚集地就近输入
+  // （原交易台卡 + 本面板「管理操作需口令」警示卡两卡合一：常驻输入卡，已设口令回显；
+  // 「仅存本页内存，刷新即清」口径不变——G102 真话保留）。
+  const secCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+  secCard.append(el("div", { className: "card-k", text: "管理口令（本地单机口径——仅存本页内存，刷新即清）" }));
+  const secIn = el("input", { attrs: { type: "password", placeholder: "管理口令——与启动服务端时一致", style: "max-width:260px" } }) as HTMLInputElement;
+  secIn.value = getSecret();
+  const secSave = el("button", { text: "保存到本会话", className: "btn" });
+  secSave.addEventListener("click", () => {
+    setSecret(secIn.value.trim());
+    toast(secIn.value ? "管理口令已就绪（仅本会话内存）" : "管理口令已清空", "ok");
+  });
+  const secRow = el("div", { className: "row", style: "margin-top:8px;gap:10px" });
+  secRow.append(secIn, secSave);
+  secCard.append(secRow);
+  secCard.append(el("p", { className: "hint", style: "margin-top:6px", text: "开赛/结算/归档/种 AI 对手为管理操作——需管理口令（本卡输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）；日常游玩（下单/借贷）不需要。" }));
+  host.append(secCard);
 
   // ---- 段一：赛季运营（状态卡可见；开赛/结算/归档折叠——B187/LF-UX-02：
   // 赛季级不可逆操作 ⛔ 裸露在玩家首屏，误点即毁整季进度） ----
@@ -2248,7 +2243,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     return true;
   };
   const needSecret = (): boolean => {
-    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「交易台」顶部输入", "err", 4200); return false; }
+    if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请在本面板上方输入", "err", 4200); return false; }
     return true;
   };
   // B183（D191 序四）：玩家写面守卫 = secret/token 其一即放行——服务端
@@ -2257,7 +2252,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   // 管理面（开赛/结算/归档）仍 needSecret——token ⛔ 管理权（服务端同构）。
   const needAuth = (): boolean => {
     if (getSecret() || getAuthToken()) return true;
-    toast("需先到「账号」tab 注册/登录，或在「交易台」顶部输入管理口令", "err", 4200);
+    toast("需先到「账号」tab 注册/登录，或在本面板上方输入管理口令", "err", 4200);
     return false;
   };
 
@@ -2796,7 +2791,7 @@ export function helpHTML(): string {
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
     <li><b>先玩</b>：直接到「交易台」用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
-    <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「交易台」顶部输入管理口令（与后端一致——仅存本会话内存）。</li>
+    <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「游戏主控台」输入管理口令（与后端一致——仅存本会话内存）。</li>
     <li><b>看落差</b>：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>
   <h3 style="font-size:15px">想上模型？两档工作台</h3>

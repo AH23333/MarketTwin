@@ -1,0 +1,6 @@
+PASS  W7 交易台零口令卡  trade 管理口令命中=0
+PASS  W7 主控台口令卡在位（输入+保存）  save_btn=1
+PASS  needSecret 本面板指路  toast='未输入管理口令——管理操作需口令，请在本面板上方输入'
+PASS  口令保存就绪  toast='管理口令已就绪（仅本会话内存）'
+PASS  口令路径通（开赛不再拦）  toast='开赛完成：RUNNING（此前已开赛，未重复操作）'
+PASS  零 pageerror  errors=[]
