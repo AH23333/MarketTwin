@@ -5,6 +5,9 @@
 
 import type { ChartHandle } from "./chart.js";
 
+// B204/W16：非 ISO/解析失败串的截断兜底（⛔ 假时间——原样短截可见真相）
+function cutIso(iso: string): string { return iso.length > 24 ? iso.slice(0, 24) + "…" : iso; }
+
 export const fmt = {
   money(s: string | number | null | undefined): string {
     if (s === null || s === undefined || s === "") return "—";
@@ -18,6 +21,20 @@ export const fmt = {
     return `${n >= 0 ? "+" : ""}${n.toFixed(digits)}%`;
   },
   int(n: number): string { return n.toLocaleString("zh-CN"); },
+  // B204/W16：ISO 微秒串人话化（玩家面 ⛔ 直出 "2026-11-17T04:17:49.718615+00:00" 开发者格式）
+  // 解析失败/空值 ⇒ 原样短截兜底（⛔ 假时间）；day 只日期、dateTime 到分钟。
+  day(iso: string | null | undefined): string {
+    if (!iso) return "—";
+    const t = Date.parse(iso);
+    return Number.isFinite(t) ? new Date(t).toLocaleDateString("zh-CN") : cutIso(iso);
+  },
+  dateTime(iso: string | null | undefined): string {
+    if (!iso) return "—";
+    const t = Date.parse(iso);
+    return Number.isFinite(t)
+      ? new Date(t).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      : cutIso(iso);
+  },
   big(n: number): string {
     if (!Number.isFinite(n)) return "—";
     const abs = Math.abs(n);
