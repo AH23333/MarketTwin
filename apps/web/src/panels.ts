@@ -60,6 +60,11 @@ let snap: Snapshot | null = null;
 const symSeries = new Map<string, CandleDatum[]>();
 const tsOrder: string[] = [];
 let acct: AccountStateView | null = null;
+// B212/D219：对照卡刷新通道——mt:acct-changed 随动重算我方盈亏/差值（走查实锤：
+// twin 构建后永不更新——HUD 新值 vs twin 旧值同屏对不上）
+let twinRefs: { my: HTMLElement; gap: HTMLElement } | null = null;
+let twinBlindRet: number | null = null;   // fillTwinBlind 成功后落位（快照静态——会话内不重算）
+let twinLastMyRet: number | null = null;
 let loan: LoanState | null = null;
 let loanHostRef: HTMLElement | null = null;   // renderLoan 自存 host——doLoan 成功回刷目标（B111 修错接线：原误绑揭示面板 host）
 
@@ -67,6 +72,7 @@ export function seasonLabel(): string { return snap?.season_id ?? SEASON; }
 
 // 「⟳ 刷新」缓存复位（B111：原实现不清 snap ⇒ 刷新按钮从不真正重拉数据）
 export function resetPanelsCache(): void {
+  twinRefs = null;   // B212/D219：面板重建后旧对照卡元素失效——⛔ 悬挂引用写空气
   snap = null;
   quotesCache = null;
   symSeries.clear();
@@ -415,25 +421,17 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   const twinGap = el("div", { className: "twin-block twin-gap" });
   twin.append(twinBody);
   host.append(twin);
-  const navNum = parseFloat(acct.nav);
-  const myRet = Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
-  twinMy.append(
-    el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
-    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : arrowTxt(myRet, fmt.pct(myRet)) }),
-    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acct.nav)}` }),
-  );
+  twinRefs = { my: twinMy, gap: twinGap };   // B212/D219：刷新通道挂点
+  twinBlindRet = null;
   twinBlind.append(
     el("div", { className: "twin-k", text: "盲盘等权同期" }),
     el("div", { className: "twin-num mono", text: "计算中…" }),
     el("div", { className: "twin-sub hint", text: "盲盘 = 真实历史换马甲（排名只认它）" }),
   );
-  twinGap.append(
-    el("div", { className: "twin-k", text: "差值" }),
-    el("div", { className: "twin-num mono", text: "—" }),
-    el("div", { className: "twin-sub hint", text: "正 = 你跑赢市场平均" }),
-  );
   twinBody.append(twinMy, twinBlind, twinGap);
-  void fillTwinBlind(twinBlind, twinGap, myRet);
+  const navNum = parseFloat(acct.nav);
+  paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, acct.nav);
+  void fillTwinBlind(twinBlind);
 
   // B193/D198（游戏外壳批三·核心循环一屏）：行情速览卡——涨跌榜 + 迷你 K 线
   // （「来回切换麻烦的要死」痛点收口：行情/下单/持仓/推进同屏闭环——B186-B5
@@ -692,6 +690,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       void checkAchievements();   // B210/C11：首笔交易成就检测（事件驱动现读 diff——G87 名称单源）
       acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
       await renderSide();
+      mtAcctChanged();   // B212/D219：账户变动 → HUD/twin/数据面板失效随动
     } catch (e) {
       status.textContent = `下单失败：${errText(e)}`;
     }
@@ -723,6 +722,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）
       acct = await api.account();
       await renderSide();
+      mtAcctChanged();   // B212/D219：推进后净值/持仓/利息可能变——HUD/twin/数据面板随动
     } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
     advBtn.textContent = "推进挂单";
   }
@@ -910,25 +910,55 @@ function blindEqualWeight(bars: BlindBar[]): { ret: number | null; nSyms: number
   return { ret: n ? (sum / n) * 100 : null, nSyms: n, days: days.size };
 }
 
-async function fillTwinBlind(block: HTMLElement, gap: HTMLElement, myRet: number | null): Promise<void> {
+// B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:acct-changed 随动共用单点）
+function paintTwinMy(myRet: number | null, nav: string): void {
+  twinLastMyRet = myRet;
+  if (!twinRefs) return;
+  twinRefs.my.textContent = "";
+  twinRefs.my.append(
+    el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
+    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : arrowTxt(myRet, fmt.pct(myRet)) }),
+    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(nav)}` }),
+  );
+  paintTwinGap();
+}
+
+function paintTwinGap(): void {
+  if (!twinRefs) return;
+  const myRet = twinLastMyRet;
+  const gapRet = myRet === null || twinBlindRet === null ? null : myRet - twinBlindRet;
+  twinRefs.gap.textContent = "";
+  twinRefs.gap.append(
+    el("div", { className: "twin-k", text: "差值" }),
+    el("div", { className: `twin-num mono${gapRet === null ? "" : gapRet >= 0 ? " up" : " down"}`,
+      text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
+    el("div", { className: "twin-sub hint", text: gapRet === null ? "等你的盈亏与盲盘等权都就绪" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
+  );
+}
+
+// B212/D219：账户变动随动——对照卡我方盈亏重算（盲盘块静态不重算——快照会话内不变）
+export async function refreshTwin(): Promise<void> {
+  if (!twinRefs) return;
+  try {
+    acct = await api.account();
+    const navNum = parseFloat(acct.nav);
+    paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, acct.nav);
+  } catch { /* 现读失败——保旧值（下次账户事件再试） */ }
+}
+
+async function fillTwinBlind(block: HTMLElement): Promise<void> {
   try {
     if (!snap) snap = await api.snapshot();   // 模块缓存复用——⟳/resetPanelsCache 复位语义一致
     const { ret, nSyms, days } = blindEqualWeight(snap.blind_bars);
     if (ret === null) throw new Error("空盲盘池");
-    const gapRet = myRet === null ? null : myRet - ret;
+    twinBlindRet = ret;   // B212/D219：等权落位——差值块由 paintTwinGap 统一绘
     block.textContent = "";
     block.append(
       el("div", { className: "twin-k", text: "盲盘等权同期" }),
       el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: arrowTxt(ret, fmt.pct(ret)) }),
       el("div", { className: "twin-sub hint", text: `${nSyms} 标的 × ${days} 个对照日` }),
     );
-    gap.textContent = "";
-    gap.append(
-      el("div", { className: "twin-k", text: "差值" }),
-      el("div", { className: `twin-num mono${gapRet === null ? "" : gapRet >= 0 ? " up" : " down"}`,
-        text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
-      el("div", { className: "twin-sub hint", text: gapRet === null ? "你的盈亏不可得" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
-    );
+    paintTwinGap();
   } catch (e) {
     block.textContent = "";
     block.append(
@@ -1083,6 +1113,11 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   host.append(row, st);
 }
 
+// B212/D219：账户变动事件——单点派发（main 监听：HUD/twin/数据面板失效）
+function mtAcctChanged(): void {
+  window.dispatchEvent(new CustomEvent("mt:acct-changed"));
+}
+
 async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLElement): Promise<void> {
   st.textContent = "…";
   try {
@@ -1090,6 +1125,7 @@ async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLE
     st.textContent = `✓ ${kind} cash=${fmt.money(r.cash)} 本金=${fmt.money(r.loan_principal)} 应计=${fmt.money(r.interest_accrued)}`;
     toast(kind === "borrow" ? "借入成功——现金已联动" : "还款成功——利息优先", "ok");
     await renderLoanHost();
+    mtAcctChanged();   // B212/D219：借还后现金/负债变——HUD/twin/数据面板随动（走查实锤：HUD 旧值）
   } catch (e) { st.textContent = `操作失败：${errText(e)}`; }
 }
 async function renderLoanHost(): Promise<void> {
@@ -1494,6 +1530,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
         sfx("settle");   // B210/C10：结算回执锣
         void checkAchievements();   // B210/C11：结算面成就同检（单结算路径幂等——已见不重复庆）
         try { acct = await api.account(); } catch { /* 瞬时失败可容忍 */ }
+        mtAcctChanged();   // B212/D219：结算计息/强平变净值——HUD/twin/数据面板随动
       } catch (e) { toast(`单结算失败（未入季玩家先到主控台入季）：${errText(e)}`, "err"); }
       soloBtn.textContent = `单结算当前玩家 ${curPid}`;
     });
@@ -1575,6 +1612,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       void checkAchievements();   // B210/C11：survivor/medalist/tier_legend 成就检测（结算授予）
       // 回刷相关面板缓存
       try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }
+      mtAcctChanged();   // B212/D219：批量结算全玩家净值演化——HUD/twin/数据面板随动
     } catch (e) { toast(`settle 失败：${errText(e)}`, "err"); }
     settleBtn.textContent = "赛季结算（终态定版 + 强平自动变现）";
   });
@@ -2375,6 +2413,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       toast("批量结算完成——赛季已收口（SETTLED + 定版落表）", "ok");
       await refreshStatus();
       await refreshSeasons();
+      mtAcctChanged();   // B212/D219：批量结算全玩家净值演化——HUD/twin/数据面板随动
     } catch (e) { toast(`结算失败：${errText(e)}`, "err", 5200); }
     settleAllBtn.textContent = "批量结算·赛季收口";
   });

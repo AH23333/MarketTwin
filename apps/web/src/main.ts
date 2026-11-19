@@ -16,7 +16,7 @@ import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import { isMuted, toggleMuted } from "./audio.js";
 import { seedAchievements } from "./awards.js";
 import {
-  renderMarket, renderTrade, renderAccount, renderLoan,
+  renderMarket, renderTrade, renderAccount, renderLoan, refreshTwin,
   renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
@@ -83,6 +83,16 @@ function maybeCoach(): void {
   // B200/W3：身份/玩家上下文变化（登录/登出/注册档案/切换）——面板懒加载去重不失效则
   // 重访面板仍见登录前旧态（走查实锤：登录后「当前玩家：未设置」否认玩家刚完成的操作）
   window.addEventListener("mt:identity-changed", () => { refreshAfterIdentity(); });
+  // B212/D219：账户变动事件（下单/推进/借还/结算单点派发）——HUD/对照卡随动 +
+  // 数据面板失效（截图实锤：借入 50,000 后重访账户页负债 0.00 vs 服务端 50,000——
+  // tabWire 懒加载旧态；当前页 ⛔ 强刷（表单输入防清），非当前页失效即可）
+  window.addEventListener("mt:acct-changed", () => {
+    void refreshHud();
+    void refreshTwin();
+    for (const pid of ["p-account", "p-loan", "p-teach"]) {
+      if (curTab !== pid) tabWire.delete(pid);
+    }
+  });
   // B206/W9（入季可见反馈批）：入季确认卡 CTA「去交易台开第一单」——panels ⛔ import
   // main（单向依赖），跨模块切 tab 走事件（detail.panel 非串 ⇒ 忽略——⛔ 盲切）。
   window.addEventListener("mt:goto-tab", (e: Event) => {
@@ -354,6 +364,7 @@ function refreshAfterIdentity(): void {
   void renderActive(true);
   void refreshGuide();
   void refreshHud();
+  void refreshTwin();    // B212/D219：身份切换对照卡随换人（twinRefs 已被 resetPanelsCache 清——幂等空转）
 }
 
 // ---------- B202/C16 顶栏 HUD：现金 · 净值 · 行情日（资金锚常驻——切到任意页不失锚） ----------
