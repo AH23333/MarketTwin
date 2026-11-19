@@ -13,6 +13,33 @@ import {
 import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote } from "./types.js";
 
 // ---------------- 缓存 ----------------
+// B205/C15：现价 join 共享缓存——dataQuotes 模块级一次加载（交易台/账户页两张持仓表
+// 共用 posPnl；⟳ 刷新经 resetPanelsCache 清缓存重拉）。市值/盈亏 = 展示派生（表尾标注
+// ——⛔ 服务端 nav 口径第二套，twin 卡标注先例同族）；现价不可得 ⇒ 三列诚实 "—"。
+let quotesCache: { map: Map<string, LiveQuote>; err: string } | null = null;
+
+async function ensureQuotes(): Promise<{ map: Map<string, LiveQuote>; err: string }> {
+  if (!quotesCache) {
+    const map = new Map<string, LiveQuote>();
+    let err = "";
+    try { for (const q of (await api.dataQuotes()).quotes) map.set(q.symbol_id, q); }
+    catch (e) { err = errText(e); }
+    quotesCache = { map, err };
+  }
+  return quotesCache;
+}
+
+function posPnl(p: { symbol_id: string; qty: number; cost_basis: string }):
+  { price: number; mv: number; pnl: number } | null {
+  const q = quotesCache === null ? undefined : quotesCache.map.get(p.symbol_id);
+  if (!q) return null;
+  const price = Number(q.close);
+  if (!(price > 0)) return null;
+  const mv = price * p.qty;
+  const cost = Number(p.cost_basis);
+  return { price, mv, pnl: Number.isFinite(cost) ? mv - cost * p.qty : NaN };
+}
+
 let snap: Snapshot | null = null;
 const symSeries = new Map<string, CandleDatum[]>();
 const tsOrder: string[] = [];
@@ -25,6 +52,7 @@ export function seasonLabel(): string { return snap?.season_id ?? SEASON; }
 // 「⟳ 刷新」缓存复位（B111：原实现不清 snap ⇒ 刷新按钮从不真正重拉数据）
 export function resetPanelsCache(): void {
   snap = null;
+  quotesCache = null;
   symSeries.clear();
   tsOrder.length = 0;
   acct = null;
@@ -356,11 +384,9 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   // B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的最新行情——
   // 「股票代码还要自己找，来回切换麻烦」痛点收口（点选 ⛔ 手填黑箱）。
   // 不可得 ⇒ 如实降级（列表空 + 原因显式——手填仍可，服务端 D103 权威校验兜底）。
-  let quotes: LiveQuote[] = [];
-  let quotesErr = "";
-  try {
-    quotes = (await api.dataQuotes()).quotes;
-  } catch (e) { quotesErr = errText(e); }
+  const qc = await ensureQuotes();   // B205：并入模块级共享缓存（posPnl 与本页点选器同源）
+  const quotes: LiveQuote[] = [...qc.map.values()];   // 服务端字典序保持（picker 榜首序不变）
+  const quotesErr = qc.err;
 
   // B201/C1：对照一眼卡——产品灵魂上屏（落差归因第一步）：你的盈亏 | 盲盘等权同期 | 差值。
   // 我方数字同步（acct 现读）；盲盘等权异步（snapshot 大载荷不挡面板——到了再填）；
@@ -714,18 +740,23 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const posWrap = el("div", { className: "tbl-wrap", attrs: { style: "max-height:340px" } });
     const tb = el("table");
     const h = el("tr");
-    for (const t of ["股票代码", "持仓", "可卖（T+1 锁定）", "成本", "成本合计"]) h.append(el("th", { text: t }));
+    for (const t of ["股票代码", "持仓", "可卖（T+1 锁定）", "成本", "成本合计", "现价", "市值", "盈亏"]) h.append(el("th", { text: t }));
     const thead = el("thead"); const tbody = el("tbody");
     thead.append(h);
     for (const p of acct.positions) {
       const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
       const locked = avail < p.qty;
       const tr = el("tr");
+      const pn = posPnl(p);   // B205/C15：现价×数量——展示派生（服务端 nav 口径为准）
+      const pnlCls = pn === null || !Number.isFinite(pn.pnl) ? "" : pn.pnl >= 0 ? " up" : " down";
       tr.append(el("td", { className: "mono", text: p.symbol_id }),
         el("td", { className: "mono", text: fmt.int(p.qty) }),
         el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? "（锁定）" : ""}` }),
         el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
-        el("td", { className: "mono", text: fmt.money(p.qty * +p.cost_basis) }));
+        el("td", { className: "mono", text: fmt.money(p.qty * +p.cost_basis) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.price) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.mv) }),
+        el("td", { className: `mono${pnlCls}`, text: pn !== null && Number.isFinite(pn.pnl) ? (pn.pnl >= 0 ? "+" : "") + fmt.money(pn.pnl) : "—" }));
       tbody.append(tr);
     }
     if (acct.positions.length === 0) tbody.append(emptyRow("当前零持仓"));
@@ -734,7 +765,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const head = el("div", { className: "panel-head" });
     head.append(el("h2", { text: "持仓与挂单" }));
     sideCard.append(head, posWrap);
-    sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖数量为当前可卖出部分；当日买入的股票 T+1 锁定，次日可卖。" }));
+    sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖数量为当前可卖出部分；当日买入的股票 T+1 锁定，次日可卖。现价/市值/盈亏按最新收盘快照派生（展示派生——净值以服务端为准）；行情不可得时三列显「—」。" }));
 
     const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
     const ptb = el("table");
@@ -917,25 +948,30 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     // B187（LF-UX-07）：原列名「市值(成本)」实为 cost_basis × qty（成本合计）——
     // 「市值」误导玩家按市价理解（触碰口径诚实纪律）；/account 无现价字段 ⇒
     // 如实标「成本合计」，盈亏到行情/结算面看。
-    for (const t of ["股票代码", "数量", "可卖", "成本", "成本合计"]) h.append(el("th", { text: t }));
+    for (const t of ["股票代码", "数量", "可卖", "成本", "成本合计", "现价", "市值", "盈亏"]) h.append(el("th", { text: t }));
     thead.append(h);
     const tbody = el("tbody");
     for (const p of acct.positions) {
       const tr = el("tr");
       const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
       const locked = avail < p.qty;
+      const pn = posPnl(p);   // B205/C15：与交易台同源缓存
+      const pnlCls = pn === null || !Number.isFinite(pn.pnl) ? "" : pn.pnl >= 0 ? " up" : " down";
       tr.append(el("td", { className: "mono", text: p.symbol_id }),
         el("td", { className: "mono", text: fmt.int(p.qty) }),
         el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? " 🔒" : ""}` }),
         el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
-        el("td", { className: "mono", text: fmt.money(+p.cost_basis * p.qty) }));
+        el("td", { className: "mono", text: fmt.money(+p.cost_basis * p.qty) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.price) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.mv) }),
+        el("td", { className: `mono${pnlCls}`, text: pn !== null && Number.isFinite(pn.pnl) ? (pn.pnl >= 0 ? "+" : "") + fmt.money(pn.pnl) : "—" }));
       tbody.append(tr);
     }
     if (!acct.positions.length) tbody.append(emptyRow("零持仓——去「交易台」下第一单"));
     tb.append(thead, tbody);
     wrap.append(tb);
     host.append(wrap);
-    const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓代码与「交易台」一致；盲盘代号见「双盘行情」「盲盘揭示」。「成本合计」按买入成本计（非市价），当日买入（T+1）锁定的部分次日可卖。" });
+    const hint = el("div", { className: "hint", style: "margin-top:10px", text: "持仓代码与「交易台」一致；盲盘代号见「双盘行情」「盲盘揭示」。现价/市值/盈亏按最新收盘快照派生（展示派生——净值以服务端为准）；「成本合计」按买入成本计。当日买入（T+1）锁定的部分次日可卖。" });
     host.append(hint);
   } catch (e) {
     host.append(el("div", { className: "empty", text: `账户读取失败：${errText(e)}` }));
