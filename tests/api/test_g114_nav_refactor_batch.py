@@ -23,9 +23,9 @@ WEB = ROOT / "apps" / "web"
 
 # 13 路由键全集（p-help 撤 tab 除名——B211 终态）
 PANEL_KEYS = {
-    "p-market", "p-reveal", "p-trade", "p-settle", "p-account", "p-loan",
+    "p-overview", "p-market", "p-reveal", "p-trade", "p-settle", "p-account", "p-loan",
     "p-auth", "p-teach", "p-backtest", "p-ml", "p-console", "p-health", "p-manual",
-}
+}   # B213：+p-overview 总览路由键（additive——D220；13 → 14）
 PAGE_IDS = ["page-home", "page-trade", "page-rank", "page-me", "page-lab", "page-admin"]
 
 
@@ -44,7 +44,7 @@ def test_g114_1_index_six_page_tabs() -> None:
     assert 'id="p-help"' not in html, "①p-help section 应撤（帮助改顶栏浮层）"
     assert 'id="subtabs"' in html, "①#subtabs 二级页签条挂点缺"
     sections = len(re.findall(r'role="tabpanel"', html))
-    assert sections == 13, f"①面板 section 应恰 13（现状 {sections}）——p-help 撤后终态"
+    assert sections == 14, f"①面板 section 应恰 14（现状 {sections}）——p-help 撤后 + B213 p-overview"
 
 
 def test_g114_2_pages_grouping_bijective() -> None:

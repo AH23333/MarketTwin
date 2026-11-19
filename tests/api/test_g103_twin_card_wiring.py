@@ -18,10 +18,10 @@ SRC = WEB / "src"
 
 
 def test_g103_1_default_tab() -> None:
-    """① api 模式落地 = 交易台（C3）。"""
+    """① api 模式落地 = 赛季总览（B213/D220——C3 演进）。"""
     main = (SRC / "main.ts").read_text(encoding="utf-8")
-    assert 'let curTab = SRC === "api" ? "p-trade" : "p-market";' in main, \
-        "api 模式落地=交易台；file 模式维持行情快照面"
+    assert 'let curTab = SRC === "api" ? "p-overview" : "p-market";' in main, \
+        "api 模式落地=赛季总览；file 模式维持行情快照面"
 
 
 def test_g103_2_twin_card() -> None:

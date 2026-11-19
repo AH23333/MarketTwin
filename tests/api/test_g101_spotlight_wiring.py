@@ -37,7 +37,7 @@ def test_g101_2_main_wiring() -> None:
     text = (SRC / "main.ts").read_text(encoding="utf-8")
     assert 'from "./spotlight.js"' in text, "main.ts 须 import spotlight"
     assert 'import { spotlightShow, spotlightClear }' in text
-    assert "syncSpotlight(\"guest-first\", \"p-trade\"" in text, "游客步①亮交易台"
+    assert 'syncSpotlight("guest-first", curTab === "p-overview" ? "p-overview" : "p-trade"' in text,         "游客步①总览在屏亮快捷去交易（B213）⧸在交易页亮下单卡"
     assert "syncSpotlight(\"guest-reg\", \"p-auth\"" in text, "游客步②亮账号"
     assert re.search(r"syncSpotlight\(`quest-\$\{cur\.no\}`, cur\.target, cur\.task\)", text), \
         "任务链亮 quest target"
@@ -70,7 +70,11 @@ def test_g101_4_anchor_ids() -> None:
     for anchor in ("trade-sym", "trade-qty", "loan-amt", "auth-reg-u", "console-join", "auth-join",
                    "trade-form-card", "auth-join-row", "auth-reg-card", "loan-row"):
         assert f'id: "{anchor}"' in text, f"缺锚点 id: {anchor}"
+    assert '["⚡ 去交易", "p-trade", "ov-go-trade"]' in text,         "总览快捷去交易锚（元组形——B213 快捷入口批量构建）"
     main = (SRC / "main.ts").read_text(encoding="utf-8")
     refs = set(re.findall(r'"(#[a-z-]+)"', main))
     for ref in refs:
-        assert f'id: "{ref[1:]}"' in text, f"PANEL_KEY_CTRL 引用 {ref} 但 panels.ts 无此 id"
+        # B213：总览快捷钮锚经元组批量构建（["⚡ 去交易", "p-trade", "ov-go-trade"]）——
+        # 接受「显式 id: 形」或「元组形 + attrs 应用点」两种在位形态
+        ok = f'id: "{ref[1:]}"' in text or (f'"{ref[1:]}"' in text and "anchor ? { id: anchor }" in text)
+        assert ok, f"PANEL_KEY_CTRL 引用 {ref} 但 panels.ts 无此锚（两形态皆缺）"

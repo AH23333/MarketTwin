@@ -589,6 +589,15 @@ body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补�
 .hud-chip[hidden] { display: none; }   /* 显式防压（B194 同款坑防） */
 .hud-chip b { color: var(--ink-0); font-weight: 600; }
 
+/* ---------- B213/D220 赛季总览（英雄区/落差区/行动区——游戏性主屏） ---------- */
+.ov-hero { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; }
+.ov-hero-main { flex: 1 1 220px; min-width: 200px; }
+.ov-season { font-size: 30px; font-weight: 700; letter-spacing: .04em; line-height: 1.3; }
+.ov-hero-side { flex: 1.4 1 260px; min-width: 240px; border-left: 1px solid var(--line-1); padding-left: 18px; }
+.ov-line { font-size: 13px; color: var(--ink-1); line-height: 1.9; }
+.ov-quest { font-size: 15px; font-weight: 600; color: var(--ink-0); margin-bottom: 4px; }
+.ov-quick { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
 /* ---------- B201/C1 对照一眼卡（产品灵魂上屏——你的盈亏 | 盲盘等权 | 差值） ---------- */
 .twin-body { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; margin-top: 8px; }
 .twin-block { flex: 1 1 180px; min-width: 170px; padding: 10px 14px; border-radius: var(--radius);

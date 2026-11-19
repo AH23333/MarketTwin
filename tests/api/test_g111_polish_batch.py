@@ -33,7 +33,7 @@ def test_g111_1_c21_arrows_on_change_displays() -> None:
     src = _panels()
     assert "const arrowTxt = (v: number, s: string): string" in src, "C21：arrowTxt helper 缺位（B208 声明既丢）"
     uses = len(re.findall(r"arrowTxt\(", src))   # 定义行为 `arrowTxt = (` 不入此计
-    assert uses == 9, f"C21：arrowTxt 调用应恰 9 处（B208 原 8 + B210 开箱卡 1；现状 {uses}）——涨跌显示位箭头覆盖面漂移"
+    assert uses == 11, f"C21：arrowTxt 调用应恰 11 处（9 + B213 总览页 twin 两处；现状 {uses}）——涨跌显示位箭头覆盖面漂移"
     # dayPct null 诚实缺省分支守恒（LF3-04——箭头不吞缺省语义）
     guards = len(re.findall(r'd1 === null \? "—" : arrowTxt\(d1, fmt\.pct\(d1\)\)', src))
     assert guards == 2, f"C21：dayPct null→— 诚实缺省分支应恰 2 处（现状 {guards}）"

@@ -16,7 +16,7 @@ import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
 import { isMuted, toggleMuted } from "./audio.js";
 import { seedAchievements } from "./awards.js";
 import {
-  renderMarket, renderTrade, renderAccount, renderLoan, refreshTwin,
+  renderMarket, renderTrade, renderAccount, renderLoan, refreshTwin, renderOverview,
   renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
@@ -89,7 +89,7 @@ function maybeCoach(): void {
   window.addEventListener("mt:acct-changed", () => {
     void refreshHud();
     void refreshTwin();
-    for (const pid of ["p-account", "p-loan", "p-teach"]) {
+    for (const pid of ["p-account", "p-loan", "p-teach", "p-overview"]) {
       if (curTab !== pid) tabWire.delete(pid);
     }
   });
@@ -325,7 +325,9 @@ async function refreshGuide(): Promise<void> {
       // 原 D199 演示账户持仓/挂单现读在真实共享账户下恒真 ⇒ 新游客首单引导恒假阳（游客第一视角走查实锤）
       renderGuestGuide(rail, guestFilled);
       if (!guestFilled) {
-        syncSpotlight("guest-first", "p-trade",
+        // B213：总览在屏 ⇒ 亮快捷去交易（同一步骤、就地 affordance——页签亮着但模态挡
+        // 快捷钮反而自断直达路径）；在交易页 ⇒ 亮下单卡
+        syncSpotlight("guest-first", curTab === "p-overview" ? "p-overview" : "p-trade",
           "买第一单（游客就能玩）——选代码、填数量、点买入，次日开盘自动成交");
       } else {
         syncSpotlight("guest-reg", "p-auth", "注册一个账号——战绩才保留得下来");
@@ -411,11 +413,11 @@ async function refreshHud(): Promise<void> {
 // 每步只亮一个目标：不在目标面板 ⇒ 亮 tab 按钮（「点这里去」）；已在面板 ⇒ 亮该面板的关键控件。
 // 「我知道了」按步骤记忆（同步骤不重弹）；步骤切换（任务推进/成交/入季）⇒ 新步骤重新亮。
 const PANEL_LABEL: Record<string, string> = {
-  "p-market": "双盘行情", "p-trade": "交易台", "p-health": "数据健康", "p-account": "我的账户",
-  "p-loan": "两融借款", "p-reveal": "盲盘揭示", "p-teach": "教学关", "p-settle": "结算排名",
-  "p-manual": "生成器说明书", "p-backtest": "策略工作台", "p-ml": "ML 实验室",
-  "p-console": "游戏主控台", "p-auth": "账号",
-};
+  "p-overview": "赛季总览", "p-market": "双盘行情", "p-trade": "交易", "p-health": "数据健康",
+  "p-account": "我的·账户", "p-loan": "我的·两融", "p-reveal": "盲盘揭示", "p-teach": "我的·教学关",
+  "p-settle": "排行", "p-manual": "生成器说明书", "p-backtest": "策略工作台", "p-ml": "ML 实验室",
+  "p-console": "游戏主控台", "p-auth": "我的·账号",
+};   // B213：总览入表 + B211 页签名对齐
 // 各面板「该步骤的关键控件」——玩家落进面板后 spotlight 从 tab 收拢到控件；
 // 数组按序取第一个存在者（账号页登录态=入季钮 / 未登录态=注册框——两态各有其锚）
 const PANEL_KEY_CTRL: Record<string, string[]> = {
@@ -423,6 +425,7 @@ const PANEL_KEY_CTRL: Record<string, string[]> = {
   // 挡在暗区，表单流自断）；卡内自由操作，卡外维持暗遮罩。
   "p-trade": ["#trade-form-card"], "p-loan": ["#loan-row"],
   "p-console": ["#console-join"], "p-auth": ["#auth-join-row", "#auth-reg-card"],
+  "p-overview": ["#ov-go-trade"],   // B213：总览在屏时亮快捷去交易（模态 ⛔ 挡直达路径——b213 走查 O2a 实锤）
 };
 
 let spotKey = "";
@@ -556,6 +559,7 @@ function themeWire(): void {
 
 // ---------- 面板路由 ----------
 const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
+  ["p-overview", async (h) => { await renderOverview(h); }],   // B213/D220 P0 赛季总览
   ["p-market", renderMarket],
   ["p-trade", async (h) => { await renderTrade(h); } ],
   ["p-health", async (h) => { await renderHealth(h); }],   // P3 数据健康（屏 3——B167/差距③序二刀二：G083 数据面）
@@ -575,7 +579,7 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
 // awards goto / panels goto 事件契约零改；顶级导航 = 页，页内二级页签切路由键） ----------
 interface PageDef { readonly id: string; readonly label: string; readonly panels: readonly string[]; }   // panels[0] = 页缺省面板
 const PAGES: readonly PageDef[] = [
-  { id: "page-home", label: "赛季总览", panels: ["p-market", "p-reveal"] },
+  { id: "page-home", label: "赛季总览", panels: ["p-overview", "p-market", "p-reveal"] },   // B213/D220：总览页为页首（英雄/落差/行动三区）
   { id: "page-trade", label: "交易", panels: ["p-trade"] },
   { id: "page-rank", label: "排行", panels: ["p-settle"] },
   { id: "page-me", label: "我的", panels: ["p-account", "p-loan", "p-auth", "p-teach"] },
@@ -587,7 +591,7 @@ for (const pg of PAGES) for (const pid of pg.panels) PAGE_OF_PANEL.set(pid, pg);
 
 const tabWire = new Map<string, boolean>(); // 懒加载标志
 
-let curTab = SRC === "api" ? "p-trade" : "p-market";   // B201/C3：api 模式落地=交易台（核心循环一屏）——游客落地见可玩面 ⛔ 961 个不可交易盲盘表
+let curTab = SRC === "api" ? "p-overview" : "p-market";   // B213/D220：api 模式落地=赛季总览（英雄/落差/行动三区——C3 演进：D208 落地见可玩面的游戏化承接，总览行动区直达交易）；file 模式维持 p-market
 
 function panelWire(): void {
   const tabs = document.getElementById("tabs");
