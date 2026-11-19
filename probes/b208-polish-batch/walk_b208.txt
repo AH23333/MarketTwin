@@ -1,0 +1,11 @@
+PASS  W6 游客态：注册并进撤绿  btn-accent=False
+PASS  W6 游客态：游客直进唯一绿  btn-accent=True
+PASS  注册并进入：关遮罩进入  
+PASS  W6 登录态：继续游戏带绿（主按钮不降级）  btn-accent=True
+PASS  W6 登录态：游客按钮撤绿（单绿）  btn-accent=False
+PASS  C21 速览卡涨跌箭头  got='▲ +4.00%'
+PASS  C21 交易台盈亏箭头  got='▲ +0.00%'
+PASS  C25 排行榜自动现读（空态在屏）  
+PASS  C25 未就绪提示不出现（sid 已就绪）  hint25=0
+PASS  C6 档案自动现读（入季赛季数卡在屏）  hint6=0
+PASS  零 pageerror  errors=[]

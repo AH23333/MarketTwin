@@ -24,6 +24,11 @@ let quotesCache: { map: Map<string, LiveQuote>; err: string } | null = null;
 // 要切到我的账户才敢相信」；sid 门控——切季不残留旧确认）。
 let joinConfirm: { sid: string; pid: string; cash: string | null; idempotent: boolean } | null = null;
 
+// C21（B208 细节打磨批）：涨跌箭头前缀——方向不止靠红绿（色弱可读；判据与颜色类
+// 同构：>= 0 ▲ / < 0 ▼）。适用涨跌 pct 显示位；盈亏/差值已带 +/- 显式符号
+// （B205/B201 先例）不叠加箭头。
+const arrowTxt = (v: number, s: string): string => `${v >= 0 ? "▲ " : "▼ "}${s}`;
+
 async function ensureQuotes(): Promise<{ map: Map<string, LiveQuote>; err: string }> {
   if (quotesCache) return quotesCache;
   const map = new Map<string, LiveQuote>();
@@ -171,7 +176,7 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
     // 图例 chips（涨跌幅 Top）
     const movers = topMovers(6);
     for (const m of movers) {
-      const c = el("button", { className: "chip", text: m.sym.replace("B4", "…") });
+      const c = el("button", { className: "chip", text: `${m.sym.replace("B4", "…")} ${m.chg >= 0 ? "▲" : "▼"}` });   // C21：箭头尾缀——chip 方向不止靠色
       c.title = `最近区间涨跌 ${fmt.pct(m.chg)}`;
       c.classList.add(m.chg >= 0 ? "chip-up" : "chip-down");
       c.addEventListener("click", () => { sel.value = m.sym; pick(m.sym); window.scrollTo({ top: 0, behavior: "smooth" }); });   // 与表格行点击同款滚顶（B111 一致性）
@@ -269,8 +274,8 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
         const tds: Array<HTMLElement | SVGElement> = [
           el("td", { className: "mono", text: r.sym }),
           el("td", { className: "mono", text: fmt.money(r.last.c) }),
-          el("td", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: fmt.pct(d1) }),
-          el("td", { className: `mono ${r.rangeChg >= 0 ? "up" : "down"}`, text: fmt.pct(r.rangeChg) }),
+          el("td", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: arrowTxt(d1, fmt.pct(d1)) }),
+          el("td", { className: `mono ${r.rangeChg >= 0 ? "up" : "down"}`, text: arrowTxt(r.rangeChg, fmt.pct(r.rangeChg)) }),
           el("td", { className: "mono", text: fmt.big(r.last.v) }),
           el("td"),
         ];
@@ -331,7 +336,7 @@ export async function renderMarket(host: HTMLElement): Promise<void> {
       const last = arr[arr.length - 1];
       const prev = arr.length > 1 ? arr[arr.length - 2] : last;
       const d1 = ((last.c - prev.c) / prev.c) * 100;
-      metaRow.append(el("span", { text: "最新" }), el("b", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: `${fmt.money(last.c)}（${fmt.pct(d1)}）` }));
+      metaRow.append(el("span", { text: "最新" }), el("b", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: `${fmt.money(last.c)}（${arrowTxt(d1, fmt.pct(d1))}）` }));
       metaRow.append(el("span", { className: "badge", text: "快照数据（非实时）" }));
       mountChart("market-main", hostMain, () => renderKline(hostMain, arr));
     }
@@ -412,7 +417,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   const myRet = Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
   twinMy.append(
     el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
-    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : fmt.pct(myRet) }),
+    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : arrowTxt(myRet, fmt.pct(myRet)) }),
     el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acct.nav)}` }),
   );
   twinBlind.append(
@@ -515,7 +520,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
       const d1 = dayPct(q);
       row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
-        text: d1 === null ? "—" : fmt.pct(d1) }));
+        text: d1 === null ? "—" : arrowTxt(d1, fmt.pct(d1)) }));
       row.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();              // ⛔ 先 blur 后 click 竞态
         sym.value = q.symbol_id;
@@ -549,7 +554,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     symHint.append(el("span", { text: "最新" }),
       el("b", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
     const d1 = dayPct(q);
-    if (d1 !== null) symHint.append(el("span", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: fmt.pct(d1) }));
+    if (d1 !== null) symHint.append(el("span", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: arrowTxt(d1, fmt.pct(d1)) }));
     symHint.append(el("span", { className: "hint", text: `${q.ts} · 量 ${fmt.big(q.volume)}` }));
   }
   sym.addEventListener("focus", renderDrop);
@@ -586,7 +591,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       row.append(el("span", { className: "mono mk-sym", text: q.symbol_id }));
       row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
       row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
-        text: d1 === null ? "—" : fmt.pct(d1) }));
+        text: d1 === null ? "—" : arrowTxt(d1, fmt.pct(d1)) }));
       row.addEventListener("click", () => pickMover(q));
       mkList.append(row);
     }
@@ -922,7 +927,7 @@ async function fillTwinBlind(block: HTMLElement, gap: HTMLElement, myRet: number
     block.textContent = "";
     block.append(
       el("div", { className: "twin-k", text: "盲盘等权同期" }),
-      el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: fmt.pct(ret) }),
+      el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: arrowTxt(ret, fmt.pct(ret)) }),
       el("div", { className: "twin-sub hint", text: `${nSyms} 标的 × ${days} 个对照日` }),
     );
     gap.textContent = "";
@@ -2528,6 +2533,10 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     } catch (e) { toast(`档案查询失败：${errText(e)}`, "err", 4200); }
     profileBtn.textContent = "查询当前玩家档案";
   });
+  // C6（B208 细节打磨批）：进面板自动现读当前玩家档案——已设玩家即拉（按钮仍留 =
+  // 手动刷新路径不撤）；未设留静默提示（⛔ 进面板弹错 toast——注册前不该被吼）。
+  if (getPlayerId()) profileBtn.click();
+  else profileOut.append(el("div", { className: "hint", text: "未设当前玩家——注册/登录后自动展示，或点上方按钮查询" }));
 
   // ---- 段四：历史赛季列表（D175） ----
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
@@ -2619,6 +2628,10 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     }
     lbBtn.textContent = "刷新排行榜";
   });
+  // C25（B208 细节打磨批）：进面板自动现读排行榜——sid 就绪即拉（首访主控台榜单
+  // 不再等手点「刷新」）；sid 未就绪留静默提示（⛔ 进面板弹格式错 toast）。
+  if (SEASON_RE_FRONTEND.test(curSid())) lbBtn.click();
+  else lbOut.append(el("div", { className: "hint", text: "赛季编号未就绪——填好后点「刷新排行榜」" }));
 
   repBtn.addEventListener("click", async () => {
     if (!needSid()) return;

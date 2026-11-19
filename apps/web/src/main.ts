@@ -153,6 +153,7 @@ function entryGate(): void {
     void api.authMe().then((me) => {
       contBtn.textContent = `继续游戏（${me.username}）`;
       contCard.hidden = false;
+      guestBtn.classList.remove("btn-accent");   // W6（B208）：登录态单绿——续玩为唯一主按钮，游客按钮撤绿（双绿并存易误点）
     }).catch(() => { setAuthToken(""); });   // 过期/无效——清态回标准开局面（服务端权威）
   }
 
@@ -173,7 +174,7 @@ function entryGate(): void {
   const uIn = el("input", { attrs: { placeholder: "用户名（3-32 位字母数字_-）", autocomplete: "username" } }) as HTMLInputElement;
   const pIn = el("input", { attrs: { placeholder: "密码（6-128 位）", type: "password", autocomplete: "current-password" } }) as HTMLInputElement;
   const loginBtn = el("button", { text: "登录", className: "btn" });
-  const regBtn = el("button", { text: "注册并进入", className: "btn btn-accent" });
+  const regBtn = el("button", { text: "注册并进入", className: "btn" });   // W6（B208）：撤 btn-accent——开局页单绿（主按钮 = 游客直进；注册是次路径）
   const formRow = el("div", { className: "row" });
   formRow.append(uIn, pIn, loginBtn, regBtn);
   const errP = el("p", { className: "hint entry-err", text: "" });
