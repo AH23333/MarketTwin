@@ -1,8 +1,8 @@
 # tests/api/test_g111_polish_batch.py —— G111 细节打磨批棘轮（B208/D215 = C21 + W6 + C25 + C6 收口；
 # 判据（design_review_b199 候选池 04 队列区）：4 臂序列化 B208 行方案）：
-#   ① C21 涨跌箭头：panels.ts arrowTxt helper 在位且恰 8 处调用（标的列表两列/主图最新行/
-#     交易台 twin 盈亏/代码下拉行/代码提示/速览涨跌榜/账户 twin——色弱可读：方向不止靠红绿；
-#     判据与颜色类同构 >= 0 ▲）；图例 chip 箭头尾缀在位（chip 方向原仅 chip-up/down 色标）；
+#   ① C21 涨跌箭头：panels.ts arrowTxt helper 在位且恰 9 处调用（B208 原 8 处：标的列表两列/
+#     主图最新行/交易台 twin 盈亏/代码下拉行/代码提示/速览涨跌榜/账户 twin + B210/C27 开箱卡
+#     收盘较前日位 +1——色弱可读：方向不止靠红绿；判据与颜色类同构 >= 0 ▲）；图例 chip 箭头尾缀在位（chip 方向原仅 chip-up/down 色标）；
 #     dayPct null 诚实缺省分支（"—"）不破（LF3-04 降级 ⛔ 假 0——恰 2 处守恒）；
 #   ② W6 开局页单绿：main.ts entryGate 内「注册并进入」撤 btn-accent（注册 = 次路径，
 #     主按钮 = 游客直进）；登录态（/auth/me 通过）guestBtn 撤 btn-accent——续玩为唯一主按钮
@@ -33,7 +33,7 @@ def test_g111_1_c21_arrows_on_change_displays() -> None:
     src = _panels()
     assert "const arrowTxt = (v: number, s: string): string" in src, "C21：arrowTxt helper 缺位（B208 声明既丢）"
     uses = len(re.findall(r"arrowTxt\(", src))   # 定义行为 `arrowTxt = (` 不入此计
-    assert uses == 8, f"C21：arrowTxt 调用应恰 8 处（现状 {uses}）——涨跌显示位箭头覆盖面漂移"
+    assert uses == 9, f"C21：arrowTxt 调用应恰 9 处（B208 原 8 + B210 开箱卡 1；现状 {uses}）——涨跌显示位箭头覆盖面漂移"
     # dayPct null 诚实缺省分支守恒（LF3-04——箭头不吞缺省语义）
     guards = len(re.findall(r'd1 === null \? "—" : arrowTxt\(d1, fmt\.pct\(d1\)\)', src))
     assert guards == 2, f"C21：dayPct null→— 诚实缺省分支应恰 2 处（现状 {guards}）"

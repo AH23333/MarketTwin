@@ -13,6 +13,8 @@ import { errText } from "./copy.js";
 import { el, fmt, toast, destroyAllCharts, repaintCharts } from "./ui.js";
 import { spotlightShow, spotlightClear } from "./spotlight.js";
 import { applyTheme, getTheme, wireThemeSeg } from "./theme.js";
+import { isMuted, toggleMuted } from "./audio.js";
+import { seedAchievements } from "./awards.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan,
   renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
@@ -27,6 +29,7 @@ async function boot(): Promise<void> {
   // （chipWire 首屏/快照预检/引导轨全在解析后；显式 ?season= / file 模式直通）。
   await resolveSeason();
   window.MarketTwin = { SRC, PORT, SEASON };   // 解析后终态快照（模块尾加载期同名赋值 = api 模式空串初值）
+  void seedAchievements();   // B210/C11：老玩家成就已见集播种（静默 ⛔ 老成就假庆祝——首次 B210 升级面）
   chipWire();
   themeWire();
   panelWire();
@@ -191,6 +194,7 @@ function entryGate(): void {
       // 无档案自动建默认档案（ensurePlayerContext 单点——⛔ 注册后游戏里还是没有你）。
       let pid = "";
       try { pid = await ensurePlayerContext(); } catch { /* 档案解析失败不挡进入——账号页有手动路径 */ }
+      void seedAchievements();   // B210/C11：换号/登录后重播种新档案既有成就（静默——同 boot 语义）
       closeEntry();
       window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登录态=身份变化——面板全面板重建
       toast(isNew
@@ -469,6 +473,18 @@ function chipWire(): void {
 
   // B177 引导重做：「指南」按钮改跳「玩法与模式」面板（原四步弹墙已废——帮助面板即常驻指南）
   document.getElementById("btn-guide")?.addEventListener("click", () => selectTab("p-help"));
+
+  // B210/C10（游戏感增强批）：顶栏音效开关——🔇 持久（localStorage mt.muted），默认开；
+  // 状态随 localStorage 恢复（跨会话记忆静音偏好）
+  const muteBtn = document.getElementById("btn-mute");
+  if (muteBtn) {
+    const paintMute = (): void => {
+      muteBtn.textContent = isMuted() ? "🔇" : "🔊";
+      muteBtn.title = isMuted() ? "音效已关——点击开启" : "音效开关——点击静音";
+    };
+    paintMute();
+    muteBtn.addEventListener("click", () => { toggleMuted(); paintMute(); });
+  }
 
   // B183（D191 序五）：原此处 2.2s 全局 secret 提示 toast 撤销——改主控台首访
   // 情境化（tabCoach "p-console" 分支；路人走查实锤：落地 3 秒内双 toast 叠加

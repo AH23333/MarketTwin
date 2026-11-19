@@ -6,6 +6,8 @@
 import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
 import { errText } from "./copy.js";
 import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
+import { sfx } from "./audio.js";
+import { checkAchievements, notifyAchievements } from "./awards.js";
 import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
@@ -683,7 +685,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());
       tradeReceipt(receipt, status, r);
       toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
-      if (r.fills.length) window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
+      if (r.fills.length) {
+        window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
+        sfx("fill");   // B210/C10：成交确认音（🔇 静音闸在 audio.ts 内）
+      }
+      void checkAchievements();   // B210/C11：首笔交易成就检测（事件驱动现读 diff——G87 名称单源）
       acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
       await renderSide();
     } catch (e) {
@@ -713,6 +719,8 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       const r = await api.advance(advDay.value);
       tradeReceipt(receipt, status, r);
       toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
+      if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
+      void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）
       acct = await api.account();
       await renderSide();
     } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
@@ -1105,6 +1113,52 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
       d.hiSum += +b.high; d.loSum += +b.low; d.last += +b.close; d.vol += b.volume; d.n += 1;
     }
     const dailySorted = [...daily.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    // B210/C27（游戏感增强批）：盲盘开箱条——新解锁交易日的开箱仪式（🔒 覆盖卡点击揭幕）；
+    // 揭示日数 = 快照现读（daily 条目数——⛔ 前端自算日历猜解锁）；已见数 = localStorage
+    // mt.reveal.seen.{sid} 本机持久；首访（无记录）静默播种 ⛔ 全量轰炸；开箱摘要口径与
+    // 宇宙均线同源派生（全池 high/low/close 均值 + 量——⛔ 第二套）。
+    const totalDays = dailySorted.length;
+    const unboxKey = `mt.reveal.seen.${SEASON}`;
+    let seenDays = totalDays;
+    try {
+      const rawSeen = localStorage.getItem(unboxKey);
+      if (rawSeen === null) {
+        localStorage.setItem(unboxKey, String(totalDays));   // 首访播种——下次新解锁日才开箱
+      } else {
+        seenDays = Number(rawSeen);
+        if (!Number.isFinite(seenDays) || seenDays < 0) seenDays = 0;
+      }
+    } catch { /* 存不上 ⇒ 本次不开箱（⛔ 假仪式） */ }
+    if (seenDays < totalDays) {
+      const strip = el("div", { className: "unbox-strip" });
+      strip.append(el("div", { className: "unbox-title", text: `📩 盲盘有 ${totalDays - seenDays} 个新解锁交易日——点卡开箱` }));
+      const cardsRow = el("div", { className: "unbox-cards" });
+      for (let i = seenDays; i < totalDays; i++) {
+        const d = dailySorted[i][1];
+        const prev = i > 0 ? dailySorted[i - 1][1].last / dailySorted[i - 1][1].n : null;
+        const card = el("button", { className: "unbox-card", text: `🔒 第 ${i + 1} 日`, attrs: { title: "点击开箱——揭示当日全池行情摘要" } });
+        card.addEventListener("click", () => {
+          if (card.classList.contains("open")) return;
+          card.classList.add("open");
+          card.textContent = "";
+          const closeAvg = d.last / d.n;
+          const pctV = prev !== null && prev > 0 ? ((closeAvg - prev) / prev) * 100 : null;
+          card.append(
+            el("b", { text: `第 ${i + 1} 日` }),
+            el("div", { className: "mono unbox-d", text: `高 ${fmt.money(d.hiSum / d.n)}｜低 ${fmt.money(d.loSum / d.n)}｜收 ${fmt.money(closeAvg)}` }),
+            el("div", { className: "mono unbox-d", text: `量 ${fmt.big(d.vol)}${pctV === null ? "" : `｜收盘较前日 ${arrowTxt(pctV, fmt.pct(pctV))}`}` }),
+          );
+          sfx("unbox");   // B210/C10：开箱揭幕音
+          try {
+            const cur = Number(localStorage.getItem(unboxKey) ?? String(totalDays)) || 0;
+            localStorage.setItem(unboxKey, String(Math.max(i + 1, cur)));   // 乱序开箱取 max——顺序开箱自然递增
+          } catch { /* 同上——存不上不阻塞本次展示 */ }
+        });
+        cardsRow.append(card);
+      }
+      strip.append(cardsRow);
+      host.append(strip);
+    }
     const candles: CandleDatum[] = dailySorted.map(([t, d]) => ({
       t: t.replace("B-", "D"), o: 0, h: d.hiSum / d.n, l: d.loSum / d.n, c: d.last / d.n, v: d.vol,
     }));
@@ -1435,6 +1489,8 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
         const r = await api.settle({}, curPid);
         showSettleOut(r, `单结算 ${curPid}`);
         toast(`单结算 ${curPid} 完成`, "ok");
+        sfx("settle");   // B210/C10：结算回执锣
+        void checkAchievements();   // B210/C11：结算面成就同检（单结算路径幂等——已见不重复庆）
         try { acct = await api.account(); } catch { /* 瞬时失败可容忍 */ }
       } catch (e) { toast(`单结算失败（未入季玩家先到主控台入季）：${errText(e)}`, "err"); }
       soloBtn.textContent = `单结算当前玩家 ${curPid}`;
@@ -1513,6 +1569,8 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       const r = await api.settle(claim);
       showSettleOut(r);   // D178（B157）：展示提取共享（单结算同形复用——语义零漂移）
       toast("结算完成——账户负债/强平态按服务端规则演化", "ok");
+      sfx("settle");   // B210/C10：结算回执锣
+      void checkAchievements();   // B210/C11：survivor/medalist/tier_legend 成就检测（结算授予）
       // 回刷相关面板缓存
       try { acct = await api.account(); } catch { /* file/瞬时失败可容忍 */ }
     } catch (e) { toast(`settle 失败：${errText(e)}`, "err"); }
@@ -2501,6 +2559,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
         }
       }
       profileOut.append(achWall);
+      notifyAchievements(r.achievements);   // B210/C11：档案现读 diff——新成就横幅（含 C6 自动现读路径；G87 名称单源）
       const wrap = el("div", { className: "tbl-wrap", style: "margin-top:10px" });
       const t = el("table");
       const thead = el("thead");

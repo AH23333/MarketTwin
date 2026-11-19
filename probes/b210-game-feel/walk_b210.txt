@@ -1,0 +1,13 @@
+PASS  注册并进入（自动登录 + 播种）  user=feel93964
+PASS  当前玩家入季  
+PASS  首单成交回执  
+PASS  C11 成就横幅（首笔交易）  txt='🏆 达成成就：赛季首笔交易 · S2026Q1点击查看档案 →'
+PASS  C11 横幅点击跳档案（p-console 激活）  aria='true'
+PASS  C10 默认开（🔊）  txt='🔊'
+PASS  C10 静音（🔇 + mt.muted=1）  txt='🔇' flag='1'
+PASS  C10 开回（🔊 往返）  txt='🔊'
+PASS  C27 首访播种（无开箱条）  strip=0 seen='23'
+PASS  C11 重载零重复横幅（同枚只庆一次）  ach_count=0
+PASS  C27 开箱条在位（22 新解锁日）  title='📩 盲盘有 22 个新解锁交易日——点卡开箱' cards=22
+PASS  C27 开箱揭幕（摘要 + seen=2）  txt='第 2 日高 18.60｜低 17.72｜收 18.36量 13.99 亿｜收盘较前日 ▲ +0.58%' seen='2'
+PASS  零 pageerror  errors=[]

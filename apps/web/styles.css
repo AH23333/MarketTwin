@@ -657,3 +657,27 @@ body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补�
 .fill-goto:hover { filter: brightness(1.15); }
 @keyframes fill-receipt-in { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fill-receipt { animation: none; } }
+
+/* ---------- B210 游戏感增强批（C11 成就横幅 / C27 盲盘开箱条 / C10 音效开关） ---------- */
+/* C11：成就横幅——复用 .toast 基类（进 #toasts 通道），金边强调（--warn 即金——三主题通吃） */
+.toast-ach {
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  border-left: 3px solid var(--warn);
+  cursor: pointer;
+  font-size: 14px;
+}
+.toast-ach:hover { border-color: var(--warn); }
+.toast-ach .ach-sub { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
+/* C27：盲盘开箱条——覆盖卡（🔒）点击揭幕（.open 态） */
+.unbox-strip { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--warn); border-radius: var(--radius); background: var(--bg-2); }
+.unbox-strip .unbox-title { font-size: 13px; color: var(--ink-0); }
+.unbox-cards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.unbox-card {
+  min-width: 150px; padding: 10px 12px; text-align: left; cursor: pointer;
+  border: 1px dashed var(--line-2); border-radius: var(--radius);
+  background: var(--bg-3); color: var(--ink-1); font-size: 12.5px; line-height: 1.7;
+  transition: border-color .3s ease, background .3s ease, transform .3s ease;
+}
+.unbox-card:hover { border-color: var(--warn); transform: translateY(-2px); }
+.unbox-card.open { cursor: default; border-style: solid; border-color: var(--accent); background: var(--accent-dim); }
+.unbox-card .unbox-d { font-size: 11.5px; color: var(--ink-1); }
