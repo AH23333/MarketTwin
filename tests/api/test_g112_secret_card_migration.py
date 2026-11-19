@@ -52,7 +52,9 @@ def test_g112_2_stale_signposts_cleared() -> None:
     main = _main()
     stale = panels.count("「交易台」顶部") + main.count("「交易台」顶部")
     assert stale == 0, f"W7：旧指路「交易台」顶部 应清零（现状 {stale} 处残留）"
-    new_ptrs = len(re.findall(r"「游戏主控台」输入管理口令|到「游戏主控台」输入", panels))
+    # B211 随动：helpHTML 指路随 5+1 导航改路径形「管理区 → 游戏主控台」（语义不变——
+    # 去掉前导「后两形态同计；B073 旧证人随动先例）
+    new_ptrs = len(re.findall(r"游戏主控台」输入管理口令|到「游戏主控台」输入", panels))
     assert new_ptrs >= 6, f"W7：面外新指路应 ≥ 6 处（现状 {new_ptrs}）——指路覆盖面漂移"
 
 

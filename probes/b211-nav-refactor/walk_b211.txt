@@ -1,0 +1,21 @@
+PASS  注册并进入（自动登录）  user=nav99067
+PASS  6 页签序（卷09 IA）  labels='🏠赛季总览|⚡交易|🏆排行|👤我的|🧪实验室|🔧管理区'
+PASS  p-help 撤（零顶级 data-panel + 零 p-help section）  legacy=0 p-help=0
+PASS  api 落地交易页  aria='true'
+PASS  交易页渲染 + 二级条隐藏（单面板页）  vis=True subHidden=True
+PASS  帮助浮层开（「玩法与模式」新形态）  len=2018
+PASS  帮助浮层关  
+PASS  赛季总览二级 2 枚  labels='双盘行情|盲盘揭示'
+PASS  缺省面板 = 双盘行情  vis=True
+PASS  二级切盲盘揭示（p-reveal 渲染 + 二级选中）  sel='true'
+PASS  我的二级 4 枚  labels='我的账户|两融借款|账号|教学关'
+PASS  缺省面板 = 我的账户  vis=True
+PASS  二级切账号（p-auth 渲染）  vis=True
+PASS  实验室二级 2 枚（T1 前缀撤）  labels='策略工作台|ML 实验室'
+PASS  缺省面板 = 策略工作台  vis=True
+PASS  管理区二级 3 枚  labels='游戏主控台|数据健康|生成器说明书'
+PASS  缺省面板 = 游戏主控台（入季钮在位）  
+PASS  键盘 → 切页（home → trade）  
+PASS  任务卡「去账号 →」在位（未入季 → 任务1 待完成）  
+PASS  mt:goto-tab 落「我的 · 账号」  me='true' sub='账号' authVis=True
+PASS  零 pageerror  errors=[]

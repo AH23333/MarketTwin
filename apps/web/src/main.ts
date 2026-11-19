@@ -402,8 +402,8 @@ async function refreshHud(): Promise<void> {
 const PANEL_LABEL: Record<string, string> = {
   "p-market": "双盘行情", "p-trade": "交易台", "p-health": "数据健康", "p-account": "我的账户",
   "p-loan": "两融借款", "p-reveal": "盲盘揭示", "p-teach": "教学关", "p-settle": "结算排名",
-  "p-manual": "生成器说明书", "p-backtest": "T1 工作台", "p-ml": "ML 实验室",
-  "p-console": "游戏主控台", "p-auth": "账号", "p-help": "玩法与模式",
+  "p-manual": "生成器说明书", "p-backtest": "策略工作台", "p-ml": "ML 实验室",
+  "p-console": "游戏主控台", "p-auth": "账号",
 };
 // 各面板「该步骤的关键控件」——玩家落进面板后 spotlight 从 tab 收拢到控件；
 // 数组按序取第一个存在者（账号页登录态=入季钮 / 未登录态=注册框——两态各有其锚）
@@ -420,8 +420,10 @@ const spotDismissedKeys = new Set<string>();
 function syncSpotlight(key: string, panelId: string, tip: string): void {
   if (spotKey !== key) { spotKey = key; spotDismissedKeys.delete(key); }   // 新步骤——重置收起记忆
   if (spotDismissedKeys.has(key)) { spotlightClear(); return; }
-  let sel = `#tabs button[data-panel="${panelId}"]`;
-  const label = PANEL_LABEL[panelId] ?? panelId;
+  const page = PAGE_OF_PANEL.get(panelId);
+  if (!page) { spotlightClear(); return; }   // B211：未知路由键（p-help 撤 tab）——亮不了
+  let sel = `#tabs button[data-page="${page.id}"]`;   // B211：顶级目标 = 页签（面板在页内二级条）
+  const label = page.label;
   // 任务文案可能自带「到「X」」前缀（服务端 task）——不重复包装
   let text = tip.includes(label) ? tip : `点「${label}」——${tip}`;
   if (curTab === panelId) {
@@ -438,6 +440,23 @@ function syncSpotlight(key: string, panelId: string, tip: string): void {
 
 function clearSpotlightStep(): void {
   spotlightClear();
+}
+
+// B211（卷09）：帮助浮层——原「玩法与模式」tab 撤导航后的常驻形态（顶栏按钮随时开；
+// 内部常量 HTML（helpHTML 同 ui.ts el 口径 ⛔ 外部数据）；点遮罩/关闭钮收起）
+function showHelpOverlay(): void {
+  const overlay = el("div", { className: "overlay" });
+  const modal = el("div", { className: "modal help-modal" });
+  modal.innerHTML = helpHTML();
+  const actions = el("div", { className: "actions" });
+  const close = el("button", { text: "关闭", className: "btn" });
+  close.addEventListener("click", () => overlay.remove());
+  actions.append(close);
+  modal.append(actions);
+  overlay.append(modal);
+  overlay.addEventListener("click", (ev) => { if (ev.target === overlay) overlay.remove(); });
+  document.getElementById("overlay-root")?.append(overlay);
+  close.focus();
 }
 
 // season chip 终态同步（初始 = URL SEASON 兜底；快照加载/刷新后调）
@@ -471,8 +490,9 @@ function chipWire(): void {
     toast("已刷新", "ok");
   });
 
-  // B177 引导重做：「指南」按钮改跳「玩法与模式」面板（原四步弹墙已废——帮助面板即常驻指南）
-  document.getElementById("btn-guide")?.addEventListener("click", () => selectTab("p-help"));
+  // B211（卷09）：「玩法与模式」撤 tab——顶栏帮助按钮开浮层（随时可开 ⛔ 占导航位；
+  // mermaid 口径「帮助浮层常驻」——顶栏常驻按钮即常驻入口）
+  document.getElementById("btn-guide")?.addEventListener("click", showHelpOverlay);
 
   // B210/C10（游戏感增强批）：顶栏音效开关——🔇 持久（localStorage mt.muted），默认开；
   // 状态随 localStorage 恢复（跨会话记忆静音偏好）
@@ -536,10 +556,23 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-manual", async (h) => { await renderManual(h); }],   // P9 生成器说明书（屏 9——B145/D166）
   ["p-backtest", async (h) => { await renderBacktest(h); }],   // P10 T1 策略工作台（屏 10——D169/D168/G077）
   ["p-ml", async (h) => { await renderML(h); }],   // P13 ML 实验室（B179 T2 Pyodide 档——浏览器训练/服务端重跑）
-  ["p-console", async (h) => { await renderGameConsole(h); }],   // P11 游戏主控台（D177/B156——D171 四期：game 面 11 端点）
-  ["p-auth", async (h) => { await renderAuth(h); }],   // P12 账号（D186/B175 登录体系序一：注册/登录/档案——玩家操作免 secret 拍板②）
-  ["p-help", (h) => { h.innerHTML = helpHTML(); }],
+  ["p-console", async (h) => { await renderGameConsole(h); }],   // P11 游戏主控台（D177/B156——D171 四期：game 面 11 端点）——B211 归「管理区」页
+  ["p-auth", async (h) => { await renderAuth(h); }],   // P12 账号（D186/B175 登录体系序一：注册/登录/档案——玩家操作免 secret 拍板②）——B211 归「我的」页
 ]);
+
+// ---------- B211/C14+卷09：5+1 页面归组层（14 路由键全保留——服务端 teaching target /
+// awards goto / panels goto 事件契约零改；顶级导航 = 页，页内二级页签切路由键） ----------
+interface PageDef { readonly id: string; readonly label: string; readonly panels: readonly string[]; }   // panels[0] = 页缺省面板
+const PAGES: readonly PageDef[] = [
+  { id: "page-home", label: "赛季总览", panels: ["p-market", "p-reveal"] },
+  { id: "page-trade", label: "交易", panels: ["p-trade"] },
+  { id: "page-rank", label: "排行", panels: ["p-settle"] },
+  { id: "page-me", label: "我的", panels: ["p-account", "p-loan", "p-auth", "p-teach"] },
+  { id: "page-lab", label: "实验室", panels: ["p-backtest", "p-ml"] },
+  { id: "page-admin", label: "管理区", panels: ["p-console", "p-health", "p-manual"] },
+];
+const PAGE_OF_PANEL = new Map<string, PageDef>();
+for (const pg of PAGES) for (const pid of pg.panels) PAGE_OF_PANEL.set(pid, pg);
 
 const tabWire = new Map<string, boolean>(); // 懒加载标志
 
@@ -548,19 +581,17 @@ let curTab = SRC === "api" ? "p-trade" : "p-market";   // B201/C3：api 模式�
 function panelWire(): void {
   const tabs = document.getElementById("tabs");
   if (!tabs) return;
-  const btns = Array.from(tabs.querySelectorAll<HTMLButtonElement>('button[data-panel]'));
-  const first = btns[0];
-  if (first) first.setAttribute("aria-selected", "true");
-  for (const btn of btns) {
+  for (const btn of Array.from(tabs.querySelectorAll<HTMLButtonElement>("button[data-page]"))) {
     btn.addEventListener("click", () => {
       tabs.scrollIntoView({ block: "nearest" });
-      if (btn.dataset.panel) selectTab(btn.dataset.panel);
+      const page = PAGES.find((p) => p.id === btn.dataset.page);
+      if (page) selectTab(page.panels[0]);   // 点顶级页签 = 进页缺省面板（已在页内同款——页签即「回页首」）
     });
   }
   selectTab(curTab);   // 默认
-  // 键盘导航 ←/→
+  // 键盘导航 ←/→（顶级 6 页签）
   tabs.addEventListener("keydown", (e) => {
-    const list = Array.from(tabs.querySelectorAll<HTMLButtonElement>('button[data-panel]'));
+    const list = Array.from(tabs.querySelectorAll<HTMLButtonElement>("button[data-page]"));
     const idx = list.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowRight" && idx >= 0 && idx < list.length - 1) {
       list[idx + 1].focus(); list[idx + 1].click();
@@ -590,11 +621,31 @@ async function renderActive(rebuild = false): Promise<void> {
   }
 }
 
-function selectTab(panelId: string): void {
-  curTab = panelId;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#tabs button[data-panel]")) {
-    b.setAttribute("aria-selected", b.dataset.panel === panelId ? "true" : "false");
+// B211：二级页签条（多面板页动态填充；单面板页隐藏——顶级导航不重复自己）
+function paintSubtabs(page: PageDef): void {
+  const bar = document.getElementById("subtabs");
+  if (!bar) return;
+  bar.textContent = "";
+  if (page.panels.length <= 1) { bar.hidden = true; return; }
+  for (const pid of page.panels) {
+    const b = el("button", {
+      text: PANEL_LABEL[pid] ?? pid,
+      attrs: { role: "tab", "aria-selected": pid === curTab ? "true" : "false" },
+    });
+    b.addEventListener("click", () => selectTab(pid));
+    bar.append(b);
   }
+  bar.hidden = false;
+}
+
+function selectTab(panelId: string): void {
+  const page = PAGE_OF_PANEL.get(panelId);
+  if (!page) return;   // 未知路由键忽略（p-help 已撤 tab——帮助走顶栏浮层）
+  curTab = panelId;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#tabs button[data-page]")) {
+    b.setAttribute("aria-selected", b.dataset.page === page.id ? "true" : "false");
+  }
+  paintSubtabs(page);
   for (const sec of document.querySelectorAll<HTMLElement>("main .panel")) {
     sec.hidden = sec.id !== panelId;
   }

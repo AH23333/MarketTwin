@@ -1319,7 +1319,9 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
           const goLabel: Record<string, string> = { "p-auth": "去账号 →", "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-loan": "去贷款 →" };
           const go = el("button", { text: goLabel[q.target] ?? "去做 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
           go.addEventListener("click", () => {
-            (document.querySelector(`#tabs button[data-panel="${q.target}"]`) as HTMLButtonElement | null)?.click();
+            // B211：顶级导航改页签（data-page）——跨模块切路由键走事件（mt:goto-tab——
+            // main.ts selectTab 收（B206/W9 先例）；路由键不变（服务端 q.target 契约零改））
+            window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel: q.target } }));
           });
           c.append(go);
         }
@@ -1718,7 +1720,7 @@ const SAMPLE_DSL: string = [
 
 export async function renderBacktest(host: HTMLElement): Promise<void> {
   host.textContent = "";
-  host.append(panelShell("T1 策略工作台",
+  host.append(panelShell("策略工作台",
     "积木回测：JSON 算子树（15 个白名单算子，根必须 top_k）→ 服务端执行（前视防线）→ 试验计数 N 递增；数据面 = 合成盘快照"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
@@ -2849,9 +2851,9 @@ export function helpHTML(): string {
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage——仅显示偏好，业务数据不进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
-    <li><b>先玩</b>：直接到「交易台」用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
-    <li><b>保留战绩</b>：到「账号」tab 注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「游戏主控台」输入管理口令（与后端一致——仅存本会话内存）。</li>
-    <li><b>看落差</b>：在「盲盘揭示」观察全池聚均线，结算/排名在「赛季结算」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
+    <li><b>先玩</b>：直接到「交易」页用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
+    <li><b>保留战绩</b>：到「我的 → 账号」注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「管理区 → 游戏主控台」输入管理口令（与后端一致——仅存本会话内存）。</li>
+    <li><b>看落差</b>：在「赛季总览 → 盲盘揭示」观察全池聚均线，结算/排名在「排行」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>
   <h3 style="font-size:15px">想上模型？两档工作台</h3>
   <p class="hint" style="font-size:13px;line-height:1.9;max-width:860px">

@@ -8,7 +8,8 @@
 #     串直出根除的构造证明——值面全走格式化出口）；
 #   ③ 高级申报折叠正锚：panels.ts 在位「adv-claim」details 结构（client_claim 收进可选折叠，
 #     ⛔ 玩家首屏面对 JSON 输入框）；
-#   ④ index.html tab 面：「T1 工作台」= 0（改名「策略工作台」——C20-6 路人可解性）。
+#   ④ 「T1 工作台」= 0（改名「策略工作台」——C20-6 路人可解性；B211 随动：正锚随 5+1
+#     导航迁 main.ts PANEL_LABEL（二级页签名）+ panels.ts 面板头——index.html 只余 6 页签）。
 # 变异候选：恢复任一字面量 ⇒ ①红；fmt.day 调用清零 ⇒ ②红；折叠拆回裸露 ⇒ ③红；tab 改回名 ⇒ ④红。
 from __future__ import annotations
 
@@ -65,6 +66,12 @@ def test_g106_3_adv_claim_fold_present() -> None:
 
 
 def test_g106_4_tab_renamed() -> None:
+    # B211 随动：tab 标签随 5+1 导航迁位——index.html 只余 6 页签（页内二级页签名在
+    # main.ts PANEL_LABEL）；「策略工作台」正锚随之移至 main.ts + panels.ts 面板头。
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert "T1 工作台" not in html
-    assert "策略工作台" in html
+    main = (WEB / "src" / "main.ts").read_text(encoding="utf-8")
+    assert "T1 工作台" not in main, "C20-6：main.ts 玩家面标签残留黑话「T1 工作台」"
+    assert '"p-backtest": "策略工作台"' in main, "二级页签名应「策略工作台」（C20-6）"
+    panels = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    assert 'panelShell("策略工作台"' in panels, "面板头应「策略工作台」（F4 黑话清账）"

@@ -42,31 +42,20 @@
       <button class="btn" id="btn-refresh" title="重新拉取当前盘数据">⟳ 刷新</button>
     </header>
 
-    <!-- B207/C14：14 tab 六组归并（纯视觉归组——路由键/面板/渲染函数零改）；W8：.tabs-wrap 溢出右缘渐隐提示 -->
+    <!-- B211/C14+卷09：14 tab → 5 玩家页 + 1 管理区（页面 = 归组层——14 路由键全保留为页内二级页签；
+         服务端 teaching target / awards goto 契约零改）；「玩法与模式」撤 tab 改顶栏帮助浮层（卷09 口径） -->
     <div class="tabs-wrap" id="tabs-wrap">
       <nav class="tabs" id="tabs" role="tablist">
-        <span class="tab-group" aria-hidden="true">玩</span>
-        <button role="tab" data-panel="p-trade" aria-selected="false"><span class="tab-ico">⚡</span>交易台</button>
-        <button role="tab" data-panel="p-loan" aria-selected="false"><span class="tab-ico">🏦</span>两融借款</button>
-        <span class="tab-group" aria-hidden="true">盘面</span>
-        <button role="tab" data-panel="p-market" aria-selected="true"><span class="tab-ico">📈</span>双盘行情</button>
-        <button role="tab" data-panel="p-reveal" aria-selected="false"><span class="tab-ico">🎭</span>盲盘揭示</button>
-        <span class="tab-group" aria-hidden="true">赛季</span>
-        <button role="tab" data-panel="p-settle" aria-selected="false"><span class="tab-ico">🏁</span>结算排名</button>
-        <button role="tab" data-panel="p-account" aria-selected="false"><span class="tab-ico">💼</span>我的账户</button>
-        <span class="tab-group" aria-hidden="true">研究</span>
-        <button role="tab" data-panel="p-backtest" aria-selected="false"><span class="tab-ico">🧩</span>策略工作台</button>
-        <button role="tab" data-panel="p-ml" aria-selected="false"><span class="tab-ico">🧠</span>ML 实验室</button>
-        <button role="tab" data-panel="p-manual" aria-selected="false"><span class="tab-ico">🧬</span>生成器说明书</button>
-        <span class="tab-group" aria-hidden="true">学习</span>
-        <button role="tab" data-panel="p-teach" aria-selected="false"><span class="tab-ico">🎓</span>教学关</button>
-        <button role="tab" data-panel="p-help" aria-selected="false"><span class="tab-ico">📖</span>玩法与模式</button>
-        <span class="tab-group" aria-hidden="true">系统</span>
-        <button role="tab" data-panel="p-auth" aria-selected="false"><span class="tab-ico">👤</span>账号</button>
-        <button role="tab" data-panel="p-health" aria-selected="false"><span class="tab-ico">🩺</span>数据健康</button>
-        <button role="tab" data-panel="p-console" aria-selected="false"><span class="tab-ico">🎮</span>游戏主控台</button>
+        <button role="tab" data-page="page-home" aria-selected="false"><span class="tab-ico">🏠</span>赛季总览</button>
+        <button role="tab" data-page="page-trade" aria-selected="false"><span class="tab-ico">⚡</span>交易</button>
+        <button role="tab" data-page="page-rank" aria-selected="false"><span class="tab-ico">🏆</span>排行</button>
+        <button role="tab" data-page="page-me" aria-selected="false"><span class="tab-ico">👤</span>我的</button>
+        <button role="tab" data-page="page-lab" aria-selected="false"><span class="tab-ico">🧪</span>实验室</button>
+        <button role="tab" data-page="page-admin" aria-selected="false"><span class="tab-ico">🔧</span>管理区</button>
       </nav>
     </div>
+    <!-- B211：页内二级页签条（多面板页动态填充——单面板页隐藏） -->
+    <nav class="subtabs" id="subtabs" role="tablist" hidden></nav>
 
     <main>
       <section id="p-market" class="panel" role="tabpanel"><div class="skeleton" style="height:440px"></div></section>
@@ -80,9 +69,8 @@
       <section id="p-manual" class="panel" role="tabpanel" hidden></section>
 <section id="p-backtest" class="panel" role="tabpanel" hidden></section>
 <section id="p-ml" class="panel" role="tabpanel" hidden></section>
-<section id="p-console" class="panel" role="tabpanel" hidden></section>
-<section id="p-auth" class="panel" role="tabpanel" hidden></section>
-<section id="p-help" class="panel" role="tabpanel" hidden></section>
+      <section id="p-console" class="panel" role="tabpanel" hidden></section>
+      <section id="p-auth" class="panel" role="tabpanel" hidden></section>
     </main>
   </div>
   <div id="entry-root" class="entry" hidden></div><!-- B189 开局页（外壳批一）：标题页挂点——main.ts entryGate 填充 -->
