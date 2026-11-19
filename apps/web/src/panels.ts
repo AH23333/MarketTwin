@@ -1642,7 +1642,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   if (!getSecret() && !getAuthToken()) {
     const c = el("div", { className: "card", style: "border-color:var(--warn)" });
     c.append(el("div", { className: "card-k", text: "先登录或输入管理口令" }),
-      el("p", { className: "hint", text: "查询盲池分位需注册账户登录（「账号」页）或管理口令其一；批量/单结算仍为管理操作——需管理口令。" }));
+      el("p", { className: "hint", text: "查询盲池分位需注册账户登录（「我的·账号」）或管理口令其一；批量/单结算仍为管理操作——需管理口令。" }));
     host.append(c);
   }
   const row = el("div", { className: "row", style: "margin-top:12px" });
@@ -1717,7 +1717,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
   }
 
   rankBtn.addEventListener("click", async () => {
-    if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「账号」页），或到「游戏主控台」输入管理口令", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("查询分位需先注册/登录（「我的·账号」），或到「游戏主控台」输入管理口令", "err", 4200); return; }
     // D209（B203/W2）：首查诚实 ETA——全量重算实测 13-14.5s（旧 15s abort 静默失败根因）；
     // 服务端按季缓存后复查即时。
     rankBtn.textContent = "计算中…（首次约 15 秒，本赛季之后秒出）";
@@ -1912,7 +1912,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   if (!getSecret() && !getAuthToken()) {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "先登录或输入管理口令" }),
-      el("p", { className: "hint", text: "运行回测需注册账户登录（「账号」页）或管理口令其一。" }));
+      el("p", { className: "hint", text: "运行回测需注册账户登录（「我的·账号」）或管理口令其一。" }));
     host.append(c);
   }
 
@@ -1938,7 +1938,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   sampleBtn.addEventListener("click", () => { ta.value = SAMPLE_DSL; toast("已填入示例树（与实验室既有探针同源）", "ok"); });
 
   runBtn.addEventListener("click", async () => {
-    if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「账号」页），或到「游戏主控台」输入管理口令", "err", 4200); return; }
+    if (!getSecret() && !getAuthToken()) {     toast("运行回测需先注册/登录（「我的·账号」），或到「游戏主控台」输入管理口令", "err", 4200); return; }
     let dsl: unknown;
     try { dsl = JSON.parse(ta.value); } catch { toast("编辑器内容不是合法 JSON——请先修正", "err"); return; }
     if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
@@ -1974,7 +1974,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       const msg = errText(e);
       const code = e instanceof Error && "code" in e ? Number((e as { code?: number }).code) : 0;
       let diag = "";
-      if (code === 401) diag = "未登录且口令不符——先到「账号」页注册/登录，或检查「游戏主控台」口令与启动服务端时是否一致";
+      if (code === 401) diag = "未登录且口令不符——先到「我的·账号」注册/登录，或检查「游戏主控台」口令与启动服务端时是否一致";
       else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k）——按报文修树";
       else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位）";
       else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——数据面归一）——检查快照完整性";
@@ -2315,7 +2315,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
   submitBtn.addEventListener("click", async () => {
     if (!dataset || !weights || !canaryClean) return;
     if (!getSecret() && !getAuthToken()) {
-      toast("实验提交需登录——请先到「账号」tab 登录，或在「游戏主控台」输入管理口令", "err", 5200);
+      toast("实验提交需登录——请先到「我的·账号」登录，或在「游戏主控台」输入管理口令", "err", 5200);
       return;
     }
     // 验证窗派生：首个信号 ts .. 末信号 ts 的下一段端点（metrics 只取窗内段收益）
@@ -2447,7 +2447,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const secRow = el("div", { className: "row", style: "margin-top:8px;gap:10px" });
   secRow.append(secIn, secSave);
   secCard.append(secRow);
-  secCard.append(el("p", { className: "hint", style: "margin-top:6px", text: "开赛/结算/归档/种 AI 对手为管理操作——需管理口令（本卡输入）；注册/入季可凭「账号」tab 登录态操作（玩家操作免口令）；日常游玩（下单/借贷）不需要。" }));
+  secCard.append(el("p", { className: "hint", style: "margin-top:6px", text: "开赛/结算/归档/种 AI 对手为管理操作——需管理口令（本卡输入）；注册/入季可凭「我的·账号」登录态操作（玩家操作免口令）；日常游玩（下单/借贷）不需要。" }));
   host.append(secCard);
 
   // ---- 段一：赛季运营（状态卡可见；开赛/结算/归档折叠——B187/LF-UX-02：
@@ -2492,7 +2492,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   // 管理面（开赛/结算/归档）仍 needSecret——token ⛔ 管理权（服务端同构）。
   const needAuth = (): boolean => {
     if (getSecret() || getAuthToken()) return true;
-    toast("需先到「账号」tab 注册/登录，或在本面板上方输入管理口令", "err", 4200);
+    toast("需先到「我的·账号」注册/登录，或在本面板上方输入管理口令", "err", 4200);
     return false;
   };
 

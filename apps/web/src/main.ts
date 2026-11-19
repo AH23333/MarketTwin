@@ -72,7 +72,7 @@ function maybeCoach(): void {
     // 再弹「去注册」即受众错（B197 注册玩家走查实锤）；其毕业指路由 refreshGuide 毕业分支承接。
     if (!getAuthToken()) {
       coachMark("reg-nudge",
-        "第一单成交！想保留战绩、多档案同赛：到「账号」tab 注册账号，再回主控台建你的玩家（演示账户的操作不受影响）", 7000);
+        "第一单成交！想保留战绩：到「我的·账号」注册（开局页也能注册）——档案自动就绪，再入季领 100 万初始资金", 7000);
     }
     void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
     void refreshHud();     // B202/C16：成交后现金/净值即变——HUD 随动
@@ -339,7 +339,7 @@ async function refreshGuide(): Promise<void> {
       if (!cur) {
         railSetVisible(rail, false);
         spotlightClear();   // 全毕业——轨让位，spotlight 同撤
-        coachMark("grad", "第一局任务链毕业——去「结算排名」看排行榜，或回「交易台」继续冲段位", 7000);
+        coachMark("grad", "第一局任务链毕业——去「排行」看排行榜，或回「交易」继续冲段位", 7000);
         return;
       }
       renderQuestGuide(rail, cur);
