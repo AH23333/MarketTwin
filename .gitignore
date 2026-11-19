@@ -38,6 +38,9 @@ apps/web/types.js
 apps/web/ui.js
 # B192/D197 玩家文案层编译产物（源=apps/web/src/copy.ts——同 panels.js 口径）
 apps/web/copy.js
+# B210 游戏感增强批新增源编译产物（源=apps/web/src/awards.ts + audio.ts——同 panels.js 口径——K009 ignore 锚定随动）
+apps/web/awards.js
+apps/web/audio.js
 apps/web/snapshot.json
 # apps/web 运行时产物（B041——audit.json=teaching demo 审计拷贝，源=probes/b037-teaching-demo/）
 apps/web/audit.json
