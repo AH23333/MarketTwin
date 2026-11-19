@@ -137,12 +137,21 @@ export interface FillView {
 export interface RejectView {
   order_id: string; reason: string; attempted_qty: number;
 }
+export interface BotTurnView {
+  bot_id: string;
+  strategy: string;
+  fills: FillView[];
+  cash: string;
+  nav: string;
+}
+
 export interface TradeResult {
   season_id: string; action: string;
   symbol_id?: string;
   trade_date: string;
   fills: FillView[]; rejects: RejectView[]; pending: PendingOrderView[];
   events?: TradeEventView[];   // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）
+  bots?: BotTurnView[];        // B216/D223：AI 对手回合（D181 bots 键上屏——推进 = 全场回合）
   cash: string; nav: string;
   positions?: PositionView[];
 }

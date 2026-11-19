@@ -1010,9 +1010,19 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
     }
     toast(`⚡ 市场事件：${r.events.map((e) => e.name).join("、")}——见回执`, "info", 6200);
   }
+  // B216/D223：AI 对手动向（D181 bots 键上屏——推进 = 全场回合，bot 行动让世界可见：
+  // 「我推进了一日，对手们也没闲着」）。行动只读展示（bot 账户服务端权威 ⛔ 前端复算）。
+  if (r.bots?.length) {
+    for (const b of r.bots) {
+      const acts = b.fills.length
+        ? b.fills.map((f) => `${f.symbol_id ?? "?"} ${fmt.int(f.qty)}股@${fmt.money(f.price)}`).join("、")
+        : "观望";
+      body.append(el("div", { className: "fill-bot mono", text: `🤖 ${b.bot_id}（${b.strategy}）：${acts}——净值 ${fmt.money(b.nav)}` }));
+    }
+  }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。
-  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
+  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length && !r.bots?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
   const foot = el("div", { className: "fill-receipt-foot" });
   foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}` }));
   const goto = el("button", { text: "去持仓看 ↓", className: "fill-goto" });
@@ -2510,6 +2520,11 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const archiveBtn = el("button", { text: "归档", className: "btn" });
   const row1 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
   row1.append(el("span", { className: "hint", text: "赛季 sid：" }), sidIn, stRefreshBtn);
+  const evChk = el("input", { attrs: { type: "checkbox", id: "open-events" } }) as HTMLInputElement;
+  const evLbl = el("label", { className: "hint", attrs: { for: "open-events" },
+    text: "启用市场事件（黑天鹅/题材潮——推进时随机揭晓，opt-in 仅作用于本次开赛的新季）" });
+  const evRow = el("div", { className: "row", style: "margin-top:8px;gap:8px;align-items:center" });
+  evRow.append(evChk, evLbl);
   const rowOps = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
   rowOps.append(openBtn, settleAllBtn, settleOneBtn, archiveBtn);
   // 危险操作折叠区（B187/LF-UX-02）：批量结算 = RUNNING→SETTLED 终态定版（此后
@@ -2518,7 +2533,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const adminBox = el("details", { attrs: { style: "margin-top:8px;border:1px solid var(--warn);border-radius:var(--radius);padding:8px 12px" } });
   adminBox.append(el("summary", { text: "⚠ 赛季管理操作（开赛 / 结算 / 归档——需管理口令，不可逆）", attrs: { style: "cursor:pointer;color:var(--warn)" } }));
   adminBox.append(el("p", { className: "hint", style: "margin:8px 0 0", text: "以下为管理操作：「批量结算·赛季收口」会把赛季定格为已结算终态，此后本季交易与推进全部关闭；请确认后再展开操作。" }));
-  adminBox.append(rowOps);
+  adminBox.append(rowOps, evRow);
   host.append(row1, adminBox);
   const stCards = el("div", { className: "cards", style: "margin-top:12px" });
   const settleOut = el("div", { className: "col", style: "margin-top:12px" });
@@ -2583,8 +2598,8 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!needSecret() || !needSid()) return;
     openBtn.textContent = "…";
     try {
-      const r = await api.openSeason(curSid());
-      toast(`开赛完成：${r.status}（${r.idempotent ? "此前已开赛，未重复操作" : "新赛季开始了"}）`, "ok");
+      const r = await api.openSeason(curSid(), { eventsEnabled: evChk.checked });
+      toast(`开赛完成：${r.status}（${r.idempotent ? "此前已开赛，未重复操作" : `新赛季开始了${evChk.checked ? "——市场事件已启用" : ""}`}）`, "ok");
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`开赛被拒：${errText(e)}`, "err", 4200); }

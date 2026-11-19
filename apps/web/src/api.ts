@@ -310,8 +310,9 @@ export const api = {
   player(pid: string): Promise<PlayerProfileView> {
     return getJSON(`/player/${encodeURIComponent(pid)}`);
   },
-  openSeason(sid: string): Promise<OpenResultView> {
-    return postJSON(`/season/${sid}/open`, {});
+  openSeason(sid: string, opts?: { eventsEnabled?: boolean }): Promise<OpenResultView> {
+    // B216/D223：开赛可选启用市场事件（G088 open body additive——opt-in 闸服务端权威）
+    return postJSON(`/season/${sid}/open`, opts?.eventsEnabled ? { events_enabled: true } : {});
   },
   archiveSeason(sid: string): Promise<ArchiveResultView> {
     return postJSON(`/season/${sid}/archive`, {});
