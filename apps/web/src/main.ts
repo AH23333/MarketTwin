@@ -30,6 +30,7 @@ async function boot(): Promise<void> {
   chipWire();
   themeWire();
   panelWire();
+  wireTabsOverflow();   // B207/W8：tab 条溢出右缘渐隐——滚到尾淡出（at-end）
   entryGate();                 // B189 开局页（外壳批一）：标题页先行——不阻塞后台预检/首屏渲染
   await preflight();
   await renderActive();        // 缺省 = market
@@ -479,6 +480,21 @@ async function preflight(force = false): Promise<void> {
     void h;
   } catch { /* health 非必达——静默退化 */ }
   void force;
+}
+
+// ---------- B207/W8：tab 条溢出提示——右缘渐隐（还有更多可横滚），滚到尾淡出 ----------
+// B187 已令滚动条可见（LF-UI-01）；W8 再补语义提示：渐隐缘常驻 = 右侧还有内容，
+// at-end（scrollLeft + clientWidth ≥ scrollWidth）即整条滚尽——淡出免遮尾 tab。
+function wireTabsOverflow(): void {
+  const wrap = document.getElementById("tabs-wrap");
+  const nav = document.getElementById("tabs");
+  if (!wrap || !nav) return;
+  const sync = (): void => {
+    wrap.classList.toggle("at-end", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2);
+  };
+  nav.addEventListener("scroll", sync);
+  window.addEventListener("resize", sync);
+  sync();
 }
 
 // ---------- 主题段控件 ----------

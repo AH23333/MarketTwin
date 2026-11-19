@@ -1,0 +1,11 @@
+PASS  六组组标  got=['玩', '盘面', '赛季', '研究', '学习', '系统']
+PASS  切换 p-trade  visible=True aria-selected=true
+PASS  切换 p-market  visible=True aria-selected=true
+PASS  切换 p-settle  visible=True aria-selected=true
+PASS  切换 p-teach  visible=True aria-selected=true
+PASS  切换 p-auth  visible=True aria-selected=true
+PASS  键盘 ArrowRight auth→health  aria-selected=true
+PASS  窄口溢出  scrollWidth <= clientWidth——未溢出（W8 场景不成立）
+PASS  溢出时渐隐在（at-end=False）  at-end=False
+PASS  滚到尾 at-end=True（渐隐淡出）  at-end=True
+PASS  零 pageerror  errors=[]
