@@ -211,7 +211,11 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     heroSide.append(el("div", { className: "ov-line", text: cur?.tier
       ? `段位 ${tierLabel(cur.tier)}${cur.medal ? ` · ${medalLabel(cur.medal)}` : ""}${cur.rank !== undefined ? ` · 名次 #${cur.rank}` : ""}`
       : "本季暂无段位（赛季结算定版后上榜）" }));
-    heroSide.append(el("div", { className: "ov-line", text: `成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}` }));
+    // B217/D224：进度可见（C8 演进）——任务完成 X/N（服务端 quest 现读——完成 =
+    // 事实的函数 ⛔ 本地打卡）+ 成就枚数（服务端注册表授予面现读）。
+    const passedN = quest ? quest.quests.filter((q) => q.passed).length : null;
+    const questN = quest ? quest.quests.length : null;
+    heroSide.append(el("div", { className: "ov-line", text: `本季进度：任务 ${passedN ?? "—"}/${questN ?? "—"} 完成 · 成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}` }));
   } else {
     heroSide.append(el("div", { className: "ov-line", text: "游客模式（公共演示账户）" }));
     heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——随时可注，先玩不亏" }));
@@ -3098,6 +3102,18 @@ export function helpHTML(): string {
     <li><b>保留战绩</b>：到「我的 → 账号」注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「管理区 → 游戏主控台」输入管理口令（与后端一致——仅存本会话内存）。</li>
     <li><b>看落差</b>：在「赛季总览 → 盲盘揭示」观察全池聚均线，结算/排名在「排行」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>
+  <h3 style="font-size:15px">术语速查（路人友好——看不懂的词都在这）</h3>
+  <details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">点开看术语表</summary>
+  <div class="hint" style="font-size:12.5px;line-height:2">
+  <b>信号日 / 次日成交</b>：你下单那天选的日子是「信号日」，实际按<b>它的下一个交易日开盘价</b>成交（T+1 制度——防偷看未来价格）。<br>
+  <b>盲盘 BLIND</b>：真实历史行情换上随机代号和马甲（B-0001 这类）——你看不出它是哪只股票，排行榜分位只认它的成绩。<br>
+  <b>等权指数 / 对照日</b>：把一个盘里所有股票当天收盘价平均，再把第一天定为 100——三条曲线放一起看三盘走势分离（展示派生，不进成绩）。<br>
+  <b>维持担保比例 / 强平线</b>：净值 ÷ 负债。跌破 <b>0.30</b> 触发强平报警，赛季结算时自动卖出持仓还债。<br>
+  <b>盲池分位</b>：你的策略成绩在全体盲盘随机策略池里排第几（服务端重算，非自报）。<br>
+  <b>试验计数 N / Deflated Sharpe / PBO</b>：平台偷偷记账你试了几次模型（N），试得越多、正式成绩的「运气成分」扣得越狠——防过拟合三件套。<br>
+  <b>揭示日程</b>：盲盘 K 线按交易日逐日解锁——到日子才能「开箱」看当天真容（确定性调度——提前偷看不可能）。<br>
+  <b>管理口令</b>：开赛/结算/归档这类管理员操作的密码——在「管理区 · 游戏主控台」输入；玩家日常游玩不需要它。
+  </div></details>
   <h3 style="font-size:15px">想上模型？两档工作台</h3>
   <p class="hint" style="font-size:13px;line-height:1.9;max-width:860px">
   • <b>策略工作台</b>：不写代码——用白名单积木搭策略回测（确定性、防走私）。<br>
