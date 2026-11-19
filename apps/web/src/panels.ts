@@ -18,6 +18,12 @@ import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, Gene
 // ——⛔ 服务端 nav 口径第二套，twin 卡标注先例同族）；现价不可得 ⇒ 三列诚实 "—"。
 let quotesCache: { map: Map<string, LiveQuote>; err: string } | null = null;
 
+// B206/W9（入季可见反馈批）：入季成功确认卡状态——console join 成功即记，
+// renderConsole 渲「入季成功」卡（mt:joined → refreshAfterIdentity 全面板重建后
+// 仍复渲——原反馈仅 toast：点「当前玩家入季」屏幕零变化，「100 万到账了吗？
+// 要切到我的账户才敢相信」；sid 门控——切季不残留旧确认）。
+let joinConfirm: { sid: string; pid: string; cash: string | null; idempotent: boolean } | null = null;
+
 async function ensureQuotes(): Promise<{ map: Map<string, LiveQuote>; err: string }> {
   if (quotesCache) return quotesCache;
   const map = new Map<string, LiveQuote>();
@@ -657,6 +663,13 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
 
   const actions = el("div", { className: "row", style: "margin-top:14px" });
   formCard.append(actions);
+  // B206/C4①+W15（首胜反馈批）：成交回执卡——第一笔成交是游戏最重的正反馈时刻，
+  // 原实现只有按钮下方一行小灰字「成交：100股@11.76（费 5.27）」，滚离表单/页面
+  // 顶部即失联。升级为回执卡：方向色块（买红卖绿 A 股惯例——btn-buy/btn-sell 同源）
+  // + 逐笔成交明细 + 费用分项（服务端 B206 additive 三键）+「去持仓看」锚链。
+  // status-line 保留错误/预检通道（本卡只承载成功回执）。
+  const receipt = el("div", { className: "fill-receipt", attrs: { id: "fill-receipt", hidden: "" } });
+  formCard.append(receipt);
   const status = el("div", { className: "status-line", attrs: { id: "trade-status" } });
   formCard.append(status);
 
@@ -679,7 +692,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     status.textContent = "…";
     try {
       const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());
-      tradeReceipt(status, r);
+      tradeReceipt(receipt, status, r);
       toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
       if (r.fills.length) window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
       acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
@@ -709,7 +722,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     advBtn.textContent = "…";
     try {
       const r = await api.advance(advDay.value);
-      tradeReceipt(status, r);
+      tradeReceipt(receipt, status, r);
       toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
       acct = await api.account();
       await renderSide();
@@ -767,7 +780,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     if (acct.positions.length === 0) tbody.append(emptyRow("当前零持仓"));
     tb.append(thead, tbody);
     posWrap.append(tb);
-    const head = el("div", { className: "panel-head" });
+    const head = el("div", { className: "panel-head", attrs: { id: "trade-positions" } });   // B206/C4①：回执卡「去持仓看」锚
     head.append(el("h2", { text: "持仓与挂单" }));
     sideCard.append(head, posWrap);
     sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖数量为当前可卖出部分；当日买入的股票 T+1 锁定，次日可卖。现价/市值/盈亏按最新收盘快照派生（展示派生——净值以服务端为准）；行情不可得时三列显「—」。" }));
@@ -800,27 +813,66 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   await renderSide();
 }
 
-function tradeReceipt(status: HTMLElement, r: TradeResult): void {
-  const lines: string[] = [];
-  if (r.fills.length) {
-    lines.push(`成交：` + r.fills.map(f => `${f.qty}股@${f.price}（费 ${f.costs_total}）`).join("，"));
+// B206/C4①+W15（首胜反馈批）：tradeReceipt 从 status-line 一行字升级为回执卡——
+// 方向色块（买红卖绿 A 股惯例——btn-buy/btn-sell 同源）+ 逐笔成交明细 + 费用分项
+// （服务端 B206 additive：commission/stamp_tax/transfer_fee——costs_total 权威合计
+// 不变；旧响应缺键 ⇒ costs_total 单行如实降级）+ 拒单/挂单/事件/无事发生面保留
+// （G103 ⚡ 事件行 + events 判据 ⛔ 漂移）+「去持仓看」锚链（#trade-positions——
+// renderSide 持仓表头）。status-line 仅余错误/预检通道。
+function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult): void {
+  status.textContent = "";   // 成功路径清忙碌「…」（错误/预检路径 ⛔ 走本函数）
+  receipt.textContent = "";
+  receipt.removeAttribute("hidden");
+  receipt.className = `fill-receipt${r.action === "buy" ? " fill-receipt-buy" : r.action === "sell" ? " fill-receipt-sell" : ""}`;
+  const dir = r.action === "buy" ? "买入" : r.action === "sell" ? "卖出" : "推进撮合";
+  const head = el("div", { className: "fill-receipt-head" });
+  head.append(
+    el("span", { className: "fill-dir", text: dir }),
+    el("span", { className: "fill-receipt-title", text: "成交回执" }),
+    el("span", { className: "hint", text: `${r.symbol_id ? r.symbol_id + " · " : ""}${r.trade_date}` }),
+  );
+  receipt.append(head);
+  const body = el("div", { className: "fill-receipt-body" });
+  receipt.append(body);
+  for (const f of r.fills) {
+    const line = el("div", { className: "fill-line" });
+    line.append(
+      el("span", { className: "mono", text: `${fmt.int(f.qty)} 股 @ ` }),
+      el("b", { className: "mono", text: fmt.money(f.price) }),
+      el("span", { className: "hint", text: `　成交额 ${fmt.money(f.qty * +f.price)}${f.symbol_id ? ` · ${f.symbol_id}` : ""}` }),
+    );
+    body.append(line);
   }
-  if (r.rejects.length) lines.push(`拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，"));
-  if (r.pending.length) lines.push(`挂单中 ${r.pending.length} 单`);
+  if (r.fills.length) {
+    // 费用分项：三键全在场才逐层（任一缺 ⇒ costs_total 单行如实降级 ⛔ 假分项）
+    const hasBreak = r.fills.every((f) => f.commission !== undefined && f.stamp_tax !== undefined && f.transfer_fee !== undefined);
+    const total = r.fills.reduce((s, f) => s + Number(f.costs_total), 0);
+    body.append(hasBreak
+      ? el("div", { className: "fill-fees mono", text: `费用分项：佣金 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.commission), 0).toFixed(2))} · 印花税 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.stamp_tax), 0).toFixed(2))} · 过户费 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.transfer_fee), 0).toFixed(2))}（合计 ${fmt.money(total.toFixed(2))}）` })
+      : el("div", { className: "fill-fees mono", text: `费用合计：${fmt.money(total.toFixed(2))}` }));
+  }
+  if (r.rejects.length) body.append(el("div", { className: "fill-reject mono", text: `拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，") }));
+  if (r.pending.length) body.append(el("div", { className: "fill-pending mono", text: `挂单中 ${r.pending.length} 单` }));
   // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）——「每次推进可能爆出
   // 市场事件」留存钩子上屏；因子/波及面纯展示（定价已由服务端 EventStore 权威算毕）。
   if (r.events?.length) {
     for (const ev of r.events) {
       const scope = ev.symbols ? `波及 ${ev.symbols.length} 标的` : "波及全场";
-      lines.push(`⚡ 市场事件：${ev.name}——${ev.description}（行情 ×${ev.factor}，${scope}）`);
+      body.append(el("div", { className: "fill-event mono", text: `⚡ 市场事件：${ev.name}——${ev.description}（行情 ×${ev.factor}，${scope}）` }));
     }
     toast(`⚡ 市场事件：${r.events.map((e) => e.name).join("、")}——见回执`, "info", 6200);
   }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。
-  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length) lines.push("本回合无事发生：无挂单撮合、无拒单");
-  lines.push(`现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}`);
-  status.textContent = lines.join("\n");
+  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
+  const foot = el("div", { className: "fill-receipt-foot" });
+  foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}` }));
+  const goto = el("button", { text: "去持仓看 ↓", className: "fill-goto" });
+  goto.addEventListener("click", () => {
+    document.getElementById("trade-positions")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  foot.append(goto);
+  receipt.append(foot);
 }
 
 function emptyRow(text: string): HTMLElement {
@@ -2349,8 +2401,28 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const joinBtn = el("button", { text: "当前玩家入季", className: "btn", attrs: { id: "console-join" } });
   const row4 = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
   row4.append(switchPidIn, switchBtn, joinBtn);
+  // B206/W9：入季确认卡宿主——join 成功即插卡（joinConfirm 模块态驱动，mt:joined
+  // 重建后 renderConsole 复渲——反馈在屏 ⛔ 只在 toast 里）。
+  const joinCardHost = el("div", { className: "col" });
   const rosterLine = el("div", { className: "hint", style: "margin-top:6px", text: "入季名单：—" });
-  host.append(row2, row3, row4, rosterLine);
+  host.append(row2, row3, row4, joinCardHost, rosterLine);
+  function renderJoinCard(): void {
+    joinCardHost.textContent = "";
+    if (!joinConfirm || joinConfirm.sid !== curSid()) return;
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--ok);margin-top:10px" } });
+    c.append(el("div", { className: "card-k", text: "✅ 入季成功" }));
+    c.append(el("div", { attrs: { style: "margin-top:4px" }, text: joinConfirm.idempotent
+      ? `${joinConfirm.pid} 此前已入季——初始资金未重复发放`
+      : `${joinConfirm.pid} 已入季 ${joinConfirm.sid}——初始资金 ${joinConfirm.cash ?? "1,000,000"} 已到账` }));
+    const go = el("button", { text: "去交易台开第一单 →", className: "btn btn-accent", attrs: { style: "margin-top:10px" } });
+    go.addEventListener("click", () => {
+      // panels ⛔ import main（单向依赖——main import panels），跨模块切 tab 走事件
+      window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel: "p-trade" } }));
+    });
+    c.append(go);
+    joinCardHost.append(c);
+  }
+  renderJoinCard();
 
   regBtn.addEventListener("click", async () => {
     if (!needAuth()) return;
@@ -2386,7 +2458,11 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     joinBtn.textContent = "…";
     try {
       const r = await api.join(curSid(), pid);
-      toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "—"}` }）`, "ok");
+      // B206/W9：确认态先记再派发——mt:joined → refreshAfterIdentity 重建本面板，
+      // renderConsole 起手 renderJoinCard() 复渲（先记后渲染 ⛔ 重建吞反馈）。
+      joinConfirm = { sid: curSid(), pid, cash: r.cash ?? null, idempotent: r.idempotent };
+      renderJoinCard();
+      toast(`入季完成：${r.season_id} / ${r.player_id}（${r.idempotent ? "此前已入季，资金未重复发放" : `初始资金 ${r.cash ?? "—"} 到账` }）`, "ok");
       window.dispatchEvent(new CustomEvent("mt:joined"));   // B197/F1：入季即重查引导轨（⛔ 等切页 1.2s 去抖——B194 开放项③入季臂）
       await refreshStatus();
     } catch (e) { toast(`入季被拒：${errText(e)}`, "err", 4200); }

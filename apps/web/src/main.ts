@@ -79,6 +79,12 @@ function maybeCoach(): void {
   // B200/W3：身份/玩家上下文变化（登录/登出/注册档案/切换）——面板懒加载去重不失效则
   // 重访面板仍见登录前旧态（走查实锤：登录后「当前玩家：未设置」否认玩家刚完成的操作）
   window.addEventListener("mt:identity-changed", () => { refreshAfterIdentity(); });
+  // B206/W9（入季可见反馈批）：入季确认卡 CTA「去交易台开第一单」——panels ⛔ import
+  // main（单向依赖），跨模块切 tab 走事件（detail.panel 非串 ⇒ 忽略——⛔ 盲切）。
+  window.addEventListener("mt:goto-tab", (e: Event) => {
+    const panel = (e as CustomEvent<{ panel?: string }>).detail?.panel;
+    if (typeof panel === "string" && panel) selectTab(panel);
+  });
 }
 
 function tabCoach(panelId: string): void {

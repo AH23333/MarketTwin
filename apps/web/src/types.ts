@@ -130,6 +130,9 @@ export interface TradeEventView {
 export interface FillView {
   order_id: string; qty: number; price: string; costs_total: string;
   symbol_id?: string;
+  // B206/C4①（服务端费用分项 additive——trade/advance fills 序列化随批）：
+  // 回执卡逐层展示（佣金/印花税/过户费）；缺省（旧响应）⇒ 前端退 costs_total 单行如实降级。
+  commission?: string; stamp_tax?: string; transfer_fee?: string;
 }
 export interface RejectView {
   order_id: string; reason: string; attempted_qty: number;

@@ -616,3 +616,25 @@ body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补�
 .spotlight-bubble .spotlight-bubble-t { color: var(--ink-1); }
 .spotlight-bubble .actions { display: flex; justify-content: flex-end; margin-top: 9px; }
 .spotlight-bubble .actions .btn { padding: 5px 14px; font-size: 12.5px; }
+
+/* ---------- B206/C4①+W15 成交回执卡（首胜时刻正反馈——原 status-line 一行小灰字「成交：100股@11.76（费 5.27）」根除；
+   方向色块买红卖绿 A 股惯例——btn-buy/btn-sell 同源 --ch-up/--ch-down） ---------- */
+.fill-receipt { margin-top: 12px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 10px 14px; animation: fill-receipt-in .3s ease; }
+.fill-receipt[hidden] { display: none; }   /* 同 #spotlight-root[hidden]——显式防压 */
+.fill-receipt-buy { border-color: color-mix(in srgb, var(--ch-up) 45%, transparent); background: color-mix(in srgb, var(--ch-up) 7%, var(--bg-2)); }
+.fill-receipt-sell { border-color: color-mix(in srgb, var(--ch-down) 45%, transparent); background: color-mix(in srgb, var(--ch-down) 7%, var(--bg-2)); }
+.fill-receipt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fill-dir { padding: 2px 10px; border-radius: 6px; font-weight: 700; font-size: 13px; border: 1px solid var(--line-2); }
+.fill-receipt-buy .fill-dir { color: var(--ch-up); border-color: color-mix(in srgb, var(--ch-up) 45%, transparent); background: color-mix(in srgb, var(--ch-up) 14%, transparent); }
+.fill-receipt-sell .fill-dir { color: var(--ch-down); border-color: color-mix(in srgb, var(--ch-down) 45%, transparent); background: color-mix(in srgb, var(--ch-down) 14%, transparent); }
+.fill-receipt-title { font-weight: 700; }
+.fill-receipt-body { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.fill-fees { color: var(--ink-1); }
+.fill-reject { color: var(--danger); }
+.fill-pending { color: var(--warn); }
+.fill-event { color: var(--warn); }
+.fill-receipt-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-1); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fill-goto { border: 1px solid var(--accent); color: var(--accent); background: var(--accent-dim); border-radius: 8px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+.fill-goto:hover { filter: brightness(1.15); }
+@keyframes fill-receipt-in { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fill-receipt { animation: none; } }

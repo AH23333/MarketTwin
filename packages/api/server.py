@@ -2304,9 +2304,15 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 return self._json(200, {
                     "season_id": sid, "action": action, "symbol_id": symbol_id,
                     "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
+                    # B206/C4①（费用分项 additive）：回执卡逐层展示（佣金/印花税/
+                    # 过户费）——costs_total 权威合计不变（前端分项仅展示派生）。
                     "fills": [{"order_id": f.order_id, "qty": f.qty,
                                "price": str(f.price),
-                               "costs_total": str(f.costs.total)} for f in res.fills],
+                               "costs_total": str(f.costs.total),
+                               "commission": str(f.costs.commission),
+                               "stamp_tax": str(f.costs.stamp_tax),
+                               "transfer_fee": str(f.costs.transfer_fee)}
+                              for f in res.fills],
                     "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
                                  "attempted_qty": rj.attempted_qty}
                                 for rj in res.rejects],
@@ -2405,9 +2411,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     res = kernel_step(st, bar, (), _profile_for(sym), segment,
                                       profile_for=_profile_for)   # D157 账户级保证金合并
                     st = res.new_state
+                    # B206/C4①（费用分项 additive——同 trade 端点）：advance 撮合
+                    # 成交同出三键（回执卡消费）。
                     fills_all.extend({"order_id": f.order_id, "qty": f.qty,
                                       "price": str(f.price),
                                       "costs_total": str(f.costs.total),
+                                      "commission": str(f.costs.commission),
+                                      "stamp_tax": str(f.costs.stamp_tax),
+                                      "transfer_fee": str(f.costs.transfer_fee),
                                       "symbol_id": sym} for f in res.fills)
                     rejects_all.extend({"order_id": rj.order_id,
                                         "reason": rj.reason.value,

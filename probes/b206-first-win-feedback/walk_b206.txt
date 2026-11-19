@@ -1,0 +1,22 @@
+PASS boot_trade_tab
+PASS buy_dir_class
+PASS buy_dir_badge
+PASS buy_title
+PASS buy_fill_line
+PASS buy_fee_breakdown | 费用分项：佣金 5.00 · 印花税 0.00 · 过户费 0.01（合计 5.01）
+PASS buy_foot | 现金 998,894.99 → 净值 999,994.99
+PASS buy_goto_link
+PASS goto_positions_anchor | y=443.21875 vh=960
+PASS sell_dir_class
+PASS sell_dir_badge
+PASS sell_fill_line | 100 股 @ 13.00　成交额 1,300.00
+PASS sell_stamp_tax | 费用分项：佣金 5.00 · 印花税 0.65 · 过户费 0.01（合计 5.66）
+PASS sell_foot | 现金 1,000,189.33 → 净值 1,000,189.33
+PASS advance_dir_badge
+PASS advance_noop_honest
+PASS auth_logged_in
+PASS join_confirm_card | ✅ 入季成功 / walkb206 已入季 S2026Q1——初始资金 1000000 已到账 / 去交易台开第一单 →
+PASS join_confirm_cta
+PASS join_cta_switch_tab | aria-selected=true
+PASS join_idempotent_card
+PASS zero_pageerror
