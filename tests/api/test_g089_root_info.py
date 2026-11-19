@@ -43,7 +43,7 @@ def test_g089_root_info_public_200(srv):
     # /season/default /season/<sid>——B195/D200 缺省赛季端点随入样例）
     assert body["routes_sample"] == ["GET /health", "GET /data/health",
                                      "GET /seasons", "GET /season/default",
-                                     "GET /season/<sid>"]
+                                     "GET /season/<sid>", "GET /data/index/<board>/<days>"]
 
 
 def test_g089_root_health_service_consistent(srv):

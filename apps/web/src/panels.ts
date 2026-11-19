@@ -5,7 +5,7 @@
 
 import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
 import { errText } from "./copy.js";
-import { renderKline, renderLine, type CandleDatum, type LinePoint } from "./chart.js";
+import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
 import {
@@ -265,6 +265,15 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
     el("div", { className: "twin-sub hint", text: gapRet === null ? "两侧数据齐了才可对照" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
   );
+
+  // ====== 二区·五 三盘对照曲线（B215/C26②——等权指数基 100，x = 对照日序号） ======
+  const triCard = el("div", { className: "card" });
+  triCard.append(el("div", { className: "card-k", text: "三盘对照曲线（等权指数 · 基 100 · 展示派生——同一天数窗内看三盘走势分离）" }));
+  const triLegend = el("div", { className: "ov-legend hint" });
+  const triHost = el("div", { className: "ov-chart-host" });
+  triCard.append(triLegend, triHost);
+  host.append(triCard);
+  void loadTriCurve(triLegend, triHost);
 
   // ====== 三区 · 行动：当前任务 + 快捷入口 ======
   const actCard = el("div", { className: "card" });
@@ -1050,6 +1059,44 @@ function blindEqualWeight(bars: BlindBar[]): { ret: number | null; nSyms: number
     n += 1;
   }
   return { ret: n ? (sum / n) * 100 : null, nSyms: n, days: days.size };
+}
+
+// B215/C26②：三盘对照曲线——LIVE/SYNTH/BLIND 等权指数各自归一基 100，x = 对照日序号
+// （三盘日期轴不同构——LIVE 真实日期 / BLIND 混淆序号 / SYNTH 合成日——按序号对齐是
+// 「对照 N 日」的诚实形态 ⛔ 假装同轴日期）。各源独立容错——缺席盘图例注明 ⛔ 假线。
+async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<void> {
+  const boards: Array<{ board: "LIVE" | "SYNTH" | "BLIND"; label: string; colorVar: string }> = [
+    { board: "LIVE", label: "真实盘 LIVE", colorVar: "--ch-line" },
+    { board: "SYNTH", label: "合成盘 SYNTH", colorVar: "--info" },
+    { board: "BLIND", label: "盲盘 BLIND", colorVar: "--warn" },
+  ];
+  const css = getComputedStyle(document.documentElement);
+  const series: Array<{ label: string; points: LinePoint[]; color: string }> = [];
+  const notes: string[] = [];
+  for (const b of boards) {
+    try {
+      const r = await api.dataIndex(b.board, 60);
+      if (!r.points.length) { notes.push(`${b.label} 无数据`); continue; }
+      const basePx = parseFloat(r.points[0].avg_close);
+      if (!(basePx > 0)) { notes.push(`${b.label} 基价异常`); continue; }
+      series.push({
+        label: b.label,
+        color: css.getPropertyValue(b.colorVar).trim() || "#888",
+        points: r.points.map((p, i) => ({ t: p.ts, y: (parseFloat(p.avg_close) / basePx) * 100 })),
+      });
+    } catch { notes.push(`${b.label} 不可得`); }
+  }
+  legend.textContent = "";
+  if (!series.length) {
+    hostEl.append(el("div", { className: "empty", text: "三盘曲线不可得——行情/快照未生成（跑数据管道后 ⟳ 刷新）" }));
+    legend.append(el("span", { className: "hint", text: notes.join(" · ") }));
+    return;
+  }
+  for (const s of series) {
+    legend.append(el("span", { className: "ov-legend-item", attrs: { style: `color:${s.color}` }, text: `● ${s.label}` }));
+  }
+  if (notes.length) legend.append(el("span", { className: "hint", text: `（${notes.join(" · ")}）` }));
+  mountChart("overview-tri", hostEl, () => renderMultiLine(hostEl, series));
 }
 
 // B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:acct-changed 随动共用单点）

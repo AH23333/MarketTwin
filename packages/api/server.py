@@ -1043,7 +1043,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                 " apps/web/index.html?src=api&port=<本端口>",
                         "routes_sample": ["GET /health", "GET /data/health",
                                           "GET /seasons", "GET /season/default",
-                                          "GET /season/<sid>"],
+                                          "GET /season/<sid>", "GET /data/index/<board>/<days>"],
                         "routes_doc": "work/01-产品技术文档.md §5（全路由现读口径）",
                     })
                 if parts == ["health"]:
@@ -1128,6 +1128,30 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                                 _bdt.timezone.utc).isoformat(),
                                             "symbol_id": sym, "days": int(parts[3]),
                                             "bars": bars})
+                if (len(parts) == 4 and parts[0] == "data" and parts[1] == "index"):
+                    # B215/D222（三盘叠图）：board 全标的每日等权均价公开读面（总览落差区
+                    # 三盘对照曲线实底——C26②「三盘对照乐趣」第一刀）。days 纯路径段
+                    # 1-250（bars 同款）；⛔ secret（公开只读语义——data/quotes 同族）；
+                    # board 三值白名单；BLIND 等权均价 = 全池聚合统计（与盲盘揭示面全池
+                    # 聚均线同族——⛔ 单标的身份信息，I6 不泄）；空盘 ⇒ 200 空列表
+                    # （诚实——盘存在只是无数据，⛔ 404 假面）。
+                    if live_store is None:
+                        return self._json(503, {"error": "live_store ⛔ 未注入"
+                                                 "（三盘叠图需要）"})
+                    board = parts[2].upper()
+                    if board not in ("LIVE", "SYNTH", "BLIND"):
+                        return self._json(400, {"error": "board ⛔ 非法"
+                                                 "（LIVE/SYNTH/BLIND 三值）"})
+                    if not parts[3].isdigit() or not 1 <= int(parts[3]) <= 250:
+                        return self._json(400, {"error": "天数 ⛔ 非法"
+                                                 "（1-250 整数）"})
+                    import datetime as _bdt
+                    pts = live_store.equal_weight_index(board, int(parts[3]))
+                    return self._json(200, {"ok": True, "service": "markettwin-api",
+                                            "generated_at": _bdt.datetime.now(
+                                                _bdt.timezone.utc).isoformat(),
+                                            "board": board, "days": int(parts[3]),
+                                            "points": pts})
                 if parts == ["probes", "teaching-demo"]:
                     # B041/D68：教学关演示审计只读端点（摘要口径——⛔ 真数据；先跑 pipelines/teaching_demo.py）
                     audit_p = Path(probes_root) / "b037-teaching-demo" / "audit.json"

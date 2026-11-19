@@ -484,6 +484,16 @@ export interface LiveBarView {
   volume: number;
 }
 
+export interface DataIndexPoint {
+  ts: string;
+  avg_close: string;    // Decimal 字符串（服务端 AVG CAST——展示派生原料）
+  symbols: number;
+}
+export interface DataIndexView {
+  ok: boolean; board: string; days: number;
+  points: DataIndexPoint[];
+}
+
 export interface BarsView {
   ok: boolean;
   service: string;

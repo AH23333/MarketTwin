@@ -294,6 +294,91 @@ export function renderKline(host: HTMLElement, all: CandleDatum[]): ChartHandle 
   return { destroy: base.destroy, redraw: () => base.redraw() };
 }
 
+/** 多序列叠线（B215/C26② 三盘对照——x = 对照日序号；基 100 归一化由调用方完成）。
+ *  系列各自等长或参差（短序列钳在其自身长度内绘制）；hover 显示全部系列读数。 */
+export function renderMultiLine(
+  host: HTMLElement,
+  series: Array<{ label: string; points: LinePoint[]; color: string }>,
+): ChartHandle {
+  const n = series.reduce((m, s) => Math.max(m, s.points.length), 0);
+  const base = makeBase(host, () => n);
+  base.dataLen = n;
+  base.view = { i0: 0, count: Math.max(2, n) };
+  const pal = readPalette(host);
+  if (n === 0 || series.length === 0) return { destroy: base.destroy, redraw: () => base.redraw() };
+
+  const geom = (): { x0: number; y0: number; w: number; h: number; cw: number; ch: number } => {
+    const cw = base.canvas.clientWidth, ch = base.canvas.clientHeight;
+    return { x0: PAD_L, y0: PAD_T + 4, w: cw - PAD_L - PAD_R, h: ch - PAD_T - PAD_B - 8, cw, ch };
+  };
+  const draw = (): void => {
+    const s = base.canvas.width / Math.max(1, base.canvas.clientWidth);
+    base.ctx.setTransform(s, 0, 0, s, 0, 0);
+    base.ctx.clearRect(0, 0, base.canvas.clientWidth, base.canvas.clientHeight);
+    const g = geom();
+    if (g.w < 10 || g.h < 10) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const ser of series) for (const p of ser.points) { if (p.y < lo) lo = p.y; if (p.y > hi) hi = p.y; }
+    const span = hi - lo || Math.abs(hi) || 1;
+    lo -= span * 0.08; hi += span * 0.08;
+    const xOf = (i: number): number => g.x0 + (i / Math.max(1, n - 1)) * g.w;
+    const yOf = (v: number): number => g.y0 + (1 - (v - lo) / (hi - lo)) * g.h;
+    const ctx = base.ctx;
+
+    ctx.strokeStyle = pal.grid; ctx.fillStyle = pal.text;
+    ctx.font = "11px ui-monospace, Consolas, monospace"; ctx.textAlign = "left";
+    for (let k = 0; k <= 4; k++) {
+      const y = g.y0 + (g.h * k) / 4;
+      ctx.beginPath(); ctx.moveTo(g.x0, y + 0.5); ctx.lineTo(g.x0 + g.w, y + 0.5); ctx.stroke();
+      ctx.fillText(fmtNum(hi - ((hi - lo) * k) / 4, 2), g.x0 + g.w + 8, y + 3);
+    }
+    for (const ser of series) {
+      ctx.beginPath();
+      ctx.moveTo(xOf(0), yOf(ser.points[0].y));
+      for (let i = 1; i < ser.points.length; i++) ctx.lineTo(xOf(i), yOf(ser.points[i].y));
+      ctx.strokeStyle = ser.color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+
+    const step = Math.max(1, Math.ceil(n / 7));
+    ctx.fillStyle = pal.text; ctx.textAlign = "center";
+    for (let i = 0; i < n; i += step) ctx.fillText(`第 ${i + 1} 日`, xOf(i), g.ch - 9);
+
+    if (base.hover !== null && base.hover >= 0 && base.hover < n) {
+      const i = base.hover;
+      const x = xOf(i);
+      ctx.strokeStyle = pal.crosshair; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(x + 0.5, g.y0); ctx.lineTo(x + 0.5, g.y0 + g.h); ctx.stroke();
+      ctx.setLineDash([]);
+      let tt = `<div class="tt-t">第 ${i + 1} 对照日</div><div class="tt-grid">`;
+      for (const ser of series) {
+        const p = ser.points[Math.min(i, ser.points.length - 1)];
+        tt += `<span>${ser.label}</span><b style="color:${ser.color}">${fmtNum(p.y, 2)}</b><br>`;
+      }
+      tt += `</div>`;
+      base.tooltip.innerHTML = tt;
+      base.tooltip.style.display = "block";
+      const tw = base.tooltip.offsetWidth;
+      const anyPts = series.map((ser) => ser.points[Math.min(i, ser.points.length - 1)].y);
+      const yMid = yOf(anyPts.reduce((a, b2) => a + b2, 0) / anyPts.length);
+      base.tooltip.style.left = `${Math.max(6, Math.min(base.canvas.clientWidth - tw - 6, x + 14))}px`;
+      base.tooltip.style.top = `${Math.max(6, yMid - 46)}px`;
+    } else {
+      base.tooltip.style.display = "none";
+    }
+  };
+  base.redraw = draw;
+  base.canvas.addEventListener("mousemove", (ev) => {
+    const r = base.canvas.getBoundingClientRect();
+    const g = geom();
+    const i = Math.round(((ev.clientX - r.left - g.x0) / Math.max(1, g.w)) * (n - 1));
+    base.hover = (i >= 0 && i < n) ? i : null;
+    draw();
+  });
+  draw();
+  return { destroy: base.destroy, redraw: () => base.redraw() };
+}
+
 /** 收盘折线（渐变面积）。 */
 export function renderLine(host: HTMLElement, points: LinePoint[], opts?: { label?: string }): ChartHandle {
   const base = makeBase(host, () => points.length);

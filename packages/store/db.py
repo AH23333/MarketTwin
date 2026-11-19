@@ -72,6 +72,22 @@ class Store:
                 "ORDER BY column_index").fetchall()]
         return [dict(zip(cols, r)) for r in rows]
 
+    def equal_weight_index(self, board: str, days: int):
+        """每日等权均价（B215/D222——三盘叠图原料）：board 全标的当日 close 等权平均。
+        展示派生原料（客户端归一化基 100 ⛔ 服务端代算口径——I5 注记义务在 web 层）；
+        窗口 = 最近 N 个交易日（倒序 LIMIT 再正序外排——recent_bars 同族 ⛔「头 N」）；
+        board 隔离；空盘 ⇒ 空列表（诚实 ⛔ 假数据）。"""
+        assert board in BOARD_VALUES
+        n = int(days)
+        if n <= 0:
+            raise ValueError("days 须为正整数")
+        rows = self.con.execute(
+            "SELECT * FROM ("
+            "  SELECT ts, AVG(close) AS avg_close, COUNT(DISTINCT symbol_id) AS syms"
+            "  FROM bars WHERE board=? GROUP BY ts ORDER BY ts DESC LIMIT ?)"
+            " ORDER BY ts", [board, n]).fetchall()
+        return [{"ts": str(r[0]), "avg_close": str(r[1]), "symbols": int(r[2])} for r in rows]
+
     def source_health(self) -> list[dict]:
         """B166（差距③序二刀一）：每源数据健康聚合（只读 ⛔ 写）——数据面 =
         bars.source_id × board 现读（每源条数/标的数/min-max ts + freshness

@@ -14,7 +14,7 @@ import type {
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
-  MlDatasetView, MlWeight, MlExperimentResultView, QuotesView, BarsView,
+  MlDatasetView, MlWeight, MlExperimentResultView, QuotesView, BarsView, DataIndexView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -179,6 +179,9 @@ export const api = {
   // 路径段（⛔ query）；file 模式 ⛔ JSON 映射——renderTrade api-only 纪律延续）。
   dataBars(symbolId: string, days: number): Promise<BarsView> {
     return getJSON(`/data/bars/${encodeURIComponent(symbolId)}/${days}`);
+  },
+  dataIndex(board: "LIVE" | "SYNTH" | "BLIND", days: number): Promise<DataIndexView> {
+    return getJSON(`/data/index/${board}/${days}`);
   },
   snapshot(): Promise<Snapshot> {
     return getJSON(`/season/${SEASON}/snapshot`);
