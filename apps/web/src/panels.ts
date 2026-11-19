@@ -19,13 +19,16 @@ import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, Gene
 let quotesCache: { map: Map<string, LiveQuote>; err: string } | null = null;
 
 async function ensureQuotes(): Promise<{ map: Map<string, LiveQuote>; err: string }> {
-  if (!quotesCache) {
-    const map = new Map<string, LiveQuote>();
-    let err = "";
-    try { for (const q of (await api.dataQuotes()).quotes) map.set(q.symbol_id, q); }
-    catch (e) { err = errText(e); }
-    quotesCache = { map, err };
+  if (quotesCache) return quotesCache;
+  const map = new Map<string, LiveQuote>();
+  try {
+    for (const q of (await api.dataQuotes()).quotes) map.set(q.symbol_id, q);
+  } catch (e) {
+    // ⛔ 失败入缓存——单次 500/锁竞争瞬时抖动不该把三列永久钉死"—"（B205 UI 目检咬出）：
+    // 失败即返回当次降级，下次调用重试。
+    return { map: new Map<string, LiveQuote>(), err: errText(e) };
   }
+  quotesCache = { map, err: "" };
   return quotesCache;
 }
 
@@ -680,7 +683,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
       if (r.fills.length) window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
       acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
-      renderSide();
+      await renderSide();
     } catch (e) {
       status.textContent = `下单失败：${errText(e)}`;
     }
@@ -709,14 +712,16 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       tradeReceipt(status, r);
       toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
       acct = await api.account();
-      renderSide();
+      await renderSide();
     } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
     advBtn.textContent = "推进挂单";
   }
   advBtn.addEventListener("click", () => void adv());
 
-  // 右侧：账户快照 + 持仓速览
-  function renderSide(): void {
+  // 右侧：账户快照 + 持仓速览（B205/D211① 目检咬出：act/adv/首渲三调用点均
+  // posPnl 消费前喂缓存——原只靠 renderTrade 首喂，失败后本表无重试路径恒「—」）。
+  async function renderSide(): Promise<void> {
+    await ensureQuotes();   // 喂缓存（成功缓存化/失败不入——下次调用重试）
     sideCard.textContent = "";
     if (!acct) return;
     const cards = el("div", { className: "cards" });
@@ -792,7 +797,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     ph.append(el("h2", { text: `挂单（${acct.pending_orders.length}）` }));
     sideCard.append(ph, pendWrap);
   }
-  renderSide();
+  await renderSide();
 }
 
 function tradeReceipt(status: HTMLElement, r: TradeResult): void {
@@ -940,6 +945,9 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     cards.append(card("赛季", s.season_id, `盲窗口 ${s.reveal_schedule.length} 交易日 · ${symSeries.size} 只`));
     host.append(cards);
 
+    // B205/D211①（目检咬出）：本表 posPnl 消费前必喂缓存——原不喂 ⇒ ⟳ 在账户页
+    // 后缓存空转，三列恒「—」（与交易台 renderSide 同族缺口，两表渲染路径共建单源）。
+    await ensureQuotes();
     // 持仓表 + 挂单表复用交易台逻辑（简化：直接内联表）
     const wrap = el("div", { className: "tbl-wrap", style: "margin-top:18px" });
     const tb = el("table");

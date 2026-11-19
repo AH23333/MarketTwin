@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import threading
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,19 +16,26 @@ _BAR_PLACEHOLDERS = ", ".join(["?"] * len(BARS_COLUMNS))
 
 
 class Store:
-    """单文件 DuckDB。三盘 + 回测 + data 层全部经本类读写规范存储（G007/G010 语义延伸）。"""
+    """单文件 DuckDB。三盘 + 回测 + data 层全部经本类读写规范存储（G007/G010 语义延伸）。
+
+    线程安全（D212/B205 目检咬出）：ThreadingHTTPServer 每请求一线程共享本实例，
+    单 DuckDB 连接跨线程 execute→fetchall 交错 ⇒ 结果失效 500（并发锤 6/6 复现）。
+    全方法 RLock 串行化——锁内查询+取行原子；pipelines 单线程批（store.con 直用）
+    不受影响。"""
 
     def __init__(self, path: str | Path):
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self.con = duckdb.connect(self.path)
         self.init_schema()
 
     def init_schema(self) -> None:
-        self.con.execute(BARS_DDL)
-        self.con.execute(CORPORATE_ACTIONS_DDL)
-        self.con.execute(TRADE_DATES_DDL)
-        self.con.execute(ST_STATUS_DDL)
+        with self._lock:
+            self.con.execute(BARS_DDL)
+            self.con.execute(CORPORATE_ACTIONS_DDL)
+            self.con.execute(TRADE_DATES_DDL)
+            self.con.execute(ST_STATUS_DDL)
 
     # ---------- bars ----------
     def upsert_bars(self, rows) -> int:
@@ -45,21 +53,23 @@ class Store:
                 raise ValueError(f"非法 freshness：{r['freshness']}")
             batch.append(tuple(r[c] for c in BARS_COLUMNS))
             n += 1
-        if batch:
-            self.con.executemany(
-                f"INSERT OR REPLACE INTO bars ({', '.join(BARS_COLUMNS)}) "
-                f"VALUES ({_BAR_PLACEHOLDERS})", batch)
+        with self._lock:
+            if batch:
+                self.con.executemany(
+                    f"INSERT OR REPLACE INTO bars ({', '.join(BARS_COLUMNS)}) "
+                    f"VALUES ({_BAR_PLACEHOLDERS})", batch)
         return n
 
     def read_bars(self, board: str, symbol_id: str, start: str, end: str):
         assert board in BOARD_VALUES
-        rows = self.con.execute(
-            "SELECT * FROM bars WHERE board=? AND symbol_id=? AND ts BETWEEN ? AND ? "
-            "ORDER BY ts", [board, symbol_id, dt.date.fromisoformat(start),
-                            dt.date.fromisoformat(end)]).fetchall()
-        cols = [d[0] for d in self.con.execute(
-            "SELECT column_name FROM duckdb_columns() WHERE table_name='bars' "
-            "ORDER BY column_index").fetchall()]
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT * FROM bars WHERE board=? AND symbol_id=? AND ts BETWEEN ? AND ? "
+                "ORDER BY ts", [board, symbol_id, dt.date.fromisoformat(start),
+                                dt.date.fromisoformat(end)]).fetchall()
+            cols = [d[0] for d in self.con.execute(
+                "SELECT column_name FROM duckdb_columns() WHERE table_name='bars' "
+                "ORDER BY column_index").fetchall()]
         return [dict(zip(cols, r)) for r in rows]
 
     def source_health(self) -> list[dict]:
@@ -67,26 +77,28 @@ class Store:
         bars.source_id × board 现读（每源条数/标的数/min-max ts + freshness
         三值分布（FRESH/DELAYED/STALE——I5 列现读））——「每源状态灯/新鲜度」
         实底；配额余量/故障转移日志 ⛔ 本表面（数据未持久化——诚实缺省 D10）。"""
-        rows = self.con.execute(
-            "SELECT source_id, board, COUNT(*), COUNT(DISTINCT symbol_id),"
-            " CAST(MIN(ts) AS VARCHAR), CAST(MAX(ts) AS VARCHAR),"
-            " SUM(CASE WHEN freshness = 'FRESH' THEN 1 ELSE 0 END),"
-            " SUM(CASE WHEN freshness = 'DELAYED' THEN 1 ELSE 0 END),"
-            " SUM(CASE WHEN freshness = 'STALE' THEN 1 ELSE 0 END)"
-            " FROM bars GROUP BY source_id, board"
-            " ORDER BY source_id, board").fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT source_id, board, COUNT(*), COUNT(DISTINCT symbol_id),"
+                " CAST(MIN(ts) AS VARCHAR), CAST(MAX(ts) AS VARCHAR),"
+                " SUM(CASE WHEN freshness = 'FRESH' THEN 1 ELSE 0 END),"
+                " SUM(CASE WHEN freshness = 'DELAYED' THEN 1 ELSE 0 END),"
+                " SUM(CASE WHEN freshness = 'STALE' THEN 1 ELSE 0 END)"
+                " FROM bars GROUP BY source_id, board"
+                " ORDER BY source_id, board").fetchall()
         return [{"source_id": r[0], "board": r[1], "bars": r[2], "symbols": r[3],
                  "min_ts": r[4], "max_ts": r[5],
                  "freshness": {"FRESH": r[6], "DELAYED": r[7], "STALE": r[8]}}
-                for r in rows]
+                 for r in rows]
 
     def list_symbols(self, board: str) -> list[str]:
         """B170（D181 游戏系统续期序一）：universe 读面——DISTINCT symbol_id
         字典序（bot spawn 缺省 universe 现读；只读 ⛔ 写）。"""
         assert board in BOARD_VALUES
-        rows = self.con.execute(
-            "SELECT DISTINCT symbol_id FROM bars WHERE board=? "
-            "ORDER BY symbol_id", [board]).fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT DISTINCT symbol_id FROM bars WHERE board=? "
+                "ORDER BY symbol_id", [board]).fetchall()
         return [str(r[0]) for r in rows]
 
     def latest_quotes(self, board: str) -> list[dict]:
@@ -96,13 +108,14 @@ class Store:
         B191/LF3-04 随动：prev_ts = 次新 bar 日期（次新 ≠ 上一交易日——长停牌
         标的间隔可达数月，涨跌失真的判定原料交 web 层 dayPct 间隔降级）。"""
         assert board in BOARD_VALUES
-        rows = self.con.execute(
-            "SELECT symbol_id, CAST(ts AS VARCHAR), CAST(close AS VARCHAR),"
-            " CAST(volume AS BIGINT) FROM ("
-            "  SELECT symbol_id, ts, close, volume,"
-            "         ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY ts DESC) AS rn"
-            "  FROM bars WHERE board=?) WHERE rn <= 2"
-            " ORDER BY symbol_id, ts DESC", [board]).fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT symbol_id, CAST(ts AS VARCHAR), CAST(close AS VARCHAR),"
+                " CAST(volume AS BIGINT) FROM ("
+                "  SELECT symbol_id, ts, close, volume,"
+                "         ROW_NUMBER() OVER (PARTITION BY symbol_id ORDER BY ts DESC) AS rn"
+                "  FROM bars WHERE board=?) WHERE rn <= 2"
+                " ORDER BY symbol_id, ts DESC", [board]).fetchall()
         out: dict[str, dict] = {}
         for sym, ts, close, volume in rows:
             q = out.get(str(sym))
@@ -123,13 +136,14 @@ class Store:
         ⛔ 泄）；数值列 CAST VARCHAR（字符串 Decimal——latest_quotes 同款口径，
         web 展示派生 ⛔ 服务端代算）。"""
         assert board in BOARD_VALUES
-        rows = self.con.execute(
-            "SELECT CAST(ts AS VARCHAR), CAST(open AS VARCHAR),"
-            " CAST(high AS VARCHAR), CAST(low AS VARCHAR),"
-            " CAST(close AS VARCHAR), CAST(volume AS BIGINT) FROM ("
-            "  SELECT ts, open, high, low, close, volume FROM bars"
-            "  WHERE board=? AND symbol_id=? ORDER BY ts DESC LIMIT ?)"
-            " ORDER BY ts", [board, symbol_id, int(n)]).fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT CAST(ts AS VARCHAR), CAST(open AS VARCHAR),"
+                " CAST(high AS VARCHAR), CAST(low AS VARCHAR),"
+                " CAST(close AS VARCHAR), CAST(volume AS BIGINT) FROM ("
+                "  SELECT ts, open, high, low, close, volume FROM bars"
+                "  WHERE board=? AND symbol_id=? ORDER BY ts DESC LIMIT ?)"
+                " ORDER BY ts", [board, symbol_id, int(n)]).fetchall()
         return [{"ts": str(r[0]), "open": str(r[1]), "high": str(r[2]),
                  "low": str(r[3]), "close": str(r[4]), "volume": int(r[5])}
                 for r in rows]
@@ -140,18 +154,20 @@ class Store:
                   r["type"], r.get("per_share_cash"), r.get("split_ratio"),
                   r["source_id"], r.get("ingested_at", dt.datetime.now(dt.timezone.utc)))
                  for r in rows]
-        if batch:
-            self.con.executemany(
-                "INSERT OR REPLACE INTO corporate_actions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                batch)
+        with self._lock:
+            if batch:
+                self.con.executemany(
+                    "INSERT OR REPLACE INTO corporate_actions VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    batch)
         return len(batch)
 
     def read_actions(self, board: str, symbol_id: str, start: str, end: str):
-        return self.con.execute(
-            "SELECT * FROM corporate_actions WHERE board=? AND symbol_id=? "
-            "AND ts BETWEEN ? AND ? ORDER BY ts",
-            [board, symbol_id, dt.date.fromisoformat(start),
-             dt.date.fromisoformat(end)]).fetchall()
+        with self._lock:
+            return self.con.execute(
+                "SELECT * FROM corporate_actions WHERE board=? AND symbol_id=? "
+                "AND ts BETWEEN ? AND ? ORDER BY ts",
+                [board, symbol_id, dt.date.fromisoformat(start),
+                 dt.date.fromisoformat(end)]).fetchall()
 
     def read_action_dates(self, board: str, symbols, start: str, end: str) -> set[tuple[str, str]]:
         """已知公司行动除权日集 {(symbol_id, ts)}——批量读（D125 gate 除权感知接线面）。
@@ -162,26 +178,29 @@ class Store:
         if not syms:
             return set()
         qs = ", ".join(["?"] * len(syms))
-        rows = self.con.execute(
-            f"SELECT symbol_id, ts FROM corporate_actions WHERE board=? "
-            f"AND symbol_id IN ({qs}) AND type IN ('DIVIDEND', 'SPLIT') "
-            f"AND ts BETWEEN ? AND ?",
-            [board, *syms, dt.date.fromisoformat(start),
-             dt.date.fromisoformat(end)]).fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                f"SELECT symbol_id, ts FROM corporate_actions WHERE board=? "
+                f"AND symbol_id IN ({qs}) AND type IN ('DIVIDEND', 'SPLIT') "
+                f"AND ts BETWEEN ? AND ?",
+                [board, *syms, dt.date.fromisoformat(start),
+                 dt.date.fromisoformat(end)]).fetchall()
         return {(str(r[0]), str(r[1])) for r in rows}
 
     # ---------- 日历 ----------
     def upsert_trade_dates(self, market: str, rows, source_id: str) -> int:
         batch = [(market, d, bool(t), source_id) for d, t in rows]
-        if batch:
-            self.con.executemany(
-                "INSERT OR REPLACE INTO trade_dates VALUES (?, ?, ?, ?)", batch)
+        with self._lock:
+            if batch:
+                self.con.executemany(
+                    "INSERT OR REPLACE INTO trade_dates VALUES (?, ?, ?, ?)", batch)
         return len(batch)
 
     def is_trading_day(self, market: str, d: str) -> bool | None:
-        r = self.con.execute(
-            "SELECT is_trading FROM trade_dates WHERE market=? AND d=?",
-            [market, dt.date.fromisoformat(d)]).fetchone()
+        with self._lock:
+            r = self.con.execute(
+                "SELECT is_trading FROM trade_dates WHERE market=? AND d=?",
+                [market, dt.date.fromisoformat(d)]).fetchone()
         return None if r is None else bool(r[0])
 
     # ---------- ST 风险警示状态（D155：正行存储——缺行 ⇒ 非 ST） ----------
@@ -192,27 +211,30 @@ class Store:
                   bool(r["is_st"]), r["source_id"],
                   r.get("ingested_at", dt.datetime.now(dt.timezone.utc)))
                  for r in rows]
-        if batch:
-            self.con.executemany(
-                "INSERT OR REPLACE INTO st_status VALUES (?, ?, ?, ?, ?, ?)", batch)
+        with self._lock:
+            if batch:
+                self.con.executemany(
+                    "INSERT OR REPLACE INTO st_status VALUES (?, ?, ?, ?, ?, ?)", batch)
         return len(batch)
 
     def read_st_status(self, board: str, symbol_id: str, start: str, end: str) -> list[dict]:
-        cols = [d[0] for d in self.con.execute(
-            "SELECT column_name FROM duckdb_columns() WHERE table_name='st_status' "
-            "ORDER BY column_index").fetchall()]
-        rows = self.con.execute(
-            "SELECT * FROM st_status WHERE board=? AND symbol_id=? "
-            "AND ts BETWEEN ? AND ? ORDER BY ts",
-            [board, symbol_id, dt.date.fromisoformat(start),
-             dt.date.fromisoformat(end)]).fetchall()
+        with self._lock:
+            cols = [d[0] for d in self.con.execute(
+                "SELECT column_name FROM duckdb_columns() WHERE table_name='st_status' "
+                "ORDER BY column_index").fetchall()]
+            rows = self.con.execute(
+                "SELECT * FROM st_status WHERE board=? AND symbol_id=? "
+                "AND ts BETWEEN ? AND ? ORDER BY ts",
+                [board, symbol_id, dt.date.fromisoformat(start),
+                 dt.date.fromisoformat(end)]).fetchall()
         return [dict(zip(cols, r)) for r in rows]
 
     def is_st(self, board: str, symbol_id: str, d: str) -> bool:
         """单日 ST 状态；缺行/空表 ⇒ False（保守缺省零误封——D155）。"""
-        r = self.con.execute(
-            "SELECT is_st FROM st_status WHERE board=? AND symbol_id=? AND ts=?",
-            [board, symbol_id, dt.date.fromisoformat(d)]).fetchone()
+        with self._lock:
+            r = self.con.execute(
+                "SELECT is_st FROM st_status WHERE board=? AND symbol_id=? AND ts=?",
+                [board, symbol_id, dt.date.fromisoformat(d)]).fetchone()
         return bool(r[0]) if r is not None else False
 
     # ---------- Parquet 导出/导入（duckdb 原生，⛔ pyarrow） ----------
@@ -220,11 +242,13 @@ class Store:
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         written = []
-        for table in ("bars", "corporate_actions", "trade_dates", "st_status"):
-            p = out / f"{table}.parquet"
-            self.con.execute(f"COPY {table} TO '{p.as_posix()}' (FORMAT PARQUET)")
-            written.append(str(p))
+        with self._lock:
+            for table in ("bars", "corporate_actions", "trade_dates", "st_status"):
+                p = out / f"{table}.parquet"
+                self.con.execute(f"COPY {table} TO '{p.as_posix()}' (FORMAT PARQUET)")
+                written.append(str(p))
         return written
 
     def close(self):
-        self.con.close()
+        with self._lock:
+            self.con.close()
