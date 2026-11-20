@@ -139,7 +139,7 @@ function entryGate(): void {
   const box = el("div", { className: "entry-box" });
   box.append(
     el("div", { className: "entry-brand mono", text: "◤ MarketTwin" }),
-    el("h1", { className: "entry-title", text: "双盘对照投资游戏" }),
+    el("h1", { className: "entry-title", text: "三盘对照投资游戏" }),   // B227/H-01：双盘→三盘命名裁决（四处同改——title/brand-sub/开局页/帮助首句 B211 已清）
     el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照，量的是盘间落差——先玩后注册，战绩随时保留" }),
   );
 
@@ -330,10 +330,12 @@ async function refreshGuide(): Promise<void> {
       if (!guestFilled) {
         // B213：总览在屏 ⇒ 亮快捷去交易（同一步骤、就地 affordance——页签亮着但模态挡
         // 快捷钮反而自断直达路径）；在交易页 ⇒ 亮下单卡
+        // B227/G-08：tip 指位化——引导轨（常驻）已说「做什么」，spotlight 只说「哪里」，
+        // ⛔ 复读全量指令文案（走查实锤：轨 + 气泡同屏双份「买第一单」= 信息重复 + 视觉噪音）。
         syncSpotlight("guest-first", curTab === "p-overview" ? "p-overview" : "p-trade",
-          "买第一单（游客就能玩）——选代码、填数量、点买入，次日开盘自动成交");
+          "买第一单的入口");
       } else {
-        syncSpotlight("guest-reg", "p-auth", "注册一个账号——战绩才保留得下来");
+        syncSpotlight("guest-reg", "p-auth", "去注册的入口");
       }
     } else {
       const st = await api.tutorialQuest(SEASON, pid);
@@ -346,7 +348,8 @@ async function refreshGuide(): Promise<void> {
         return;
       }
       renderQuestGuide(rail, cur);
-      if (cur.target) syncSpotlight(`quest-${cur.no}`, cur.target, cur.task);
+      // B227/G-08：任务链 spotlight 同款指位化——轨（常驻）载任务文案，此处只指「哪里」。
+      if (cur.target) syncSpotlight(`quest-${cur.no}`, cur.target, `「${cur.title}」的入口`);
       else spotlightClear();
     }
   } catch {
@@ -461,6 +464,7 @@ const PANEL_KEY_CTRL: Record<string, string[]> = {
 
 let spotKey = "";
 const spotDismissedKeys = new Set<string>();
+let spotAutoTimer = 0;   // B227/G-08：一次性指位自动收计时——轨常驻唯一，spotlight 亮一下即让屏
 // B225/卷12 G-03：成交回执可见期（首胜 3 秒保障）——first-fill 后 spotlight 新步骤的
 // scrollIntoView(center) 会在 15ms 内把窗口抢滚回页签、回执卡顶出视口（走查实锤）；
 // 窗内 syncSpotlight 让位（mask 同撤——回执不被压暗），窗尽由延迟 refreshGuide 接力亮。
@@ -486,6 +490,13 @@ function syncSpotlight(key: string, panelId: string, tip: string): void {
   const t = document.querySelector(sel);
   if (!t) { spotlightClear(); return; }
   spotlightShow(t, text, { onDismiss: () => spotDismissedKeys.add(key) });
+  // B227/G-08：一次性指位——7.5s 自动收并记步骤（复亮 = 噪音回潮；手动「我知道了」同记）。
+  // 计时先清后挂：同步骤重进（切页去抖）重亮不叠加；新步骤由上方 key 切换路径接管。
+  window.clearTimeout(spotAutoTimer);
+  spotAutoTimer = window.setTimeout(() => {
+    spotDismissedKeys.add(key);
+    spotlightClear();
+  }, 7500);
 }
 
 function clearSpotlightStep(): void {

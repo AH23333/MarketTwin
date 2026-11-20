@@ -22,7 +22,7 @@ import {
 // ============================================================
 export async function renderSettle(host: HTMLElement): Promise<void> {
   host.textContent = "";
-  host.append(panelShell("赛季结算与盲池分位", "结算 = 赛季收口：服务端重算净值 + 结清负债利息 + 触发强平时自动变现。结算后不可撤销"));
+  host.append(panelShell("赛季结算与盲池分位", "结算 = 赛季收口：平台重算净值 + 结清负债利息 + 触发强平时自动变现。结算后不可撤销"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("p", { className: "hint", text: "本地文件模式不支持结算交互——以 ?src=api&port=NNNN 打开后使用。" }));
@@ -37,10 +37,10 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     host.append(c);
   }
   const row = el("div", { className: "row", style: "margin-top:12px" });
-  const rankBtn = el("button", { text: "查询盲池分位（服务端重算）", className: "btn" });
+  const rankBtn = el("button", { text: "查询盲池分位", className: "btn" });
   const settleBtn = el("button", { text: "赛季结算（终态定版 + 强平自动变现）", className: "btn btn-danger" });
   const adv = el("details", { className: "adv-claim" });
-  adv.append(el("summary", { text: "高级申报（可选）——报你自己的收益率，看服务端重算认不认" }));
+  adv.append(el("summary", { text: "高级申报（可选）——报你自己的收益率，看平台重算认不认" }));
   const claimIn = el("input", { attrs: { value: "{}", placeholder: 'JSON，例 {"cum_ret":"0.05"}，留空 {} 即不申报', style: "max-width:280px" } }) as HTMLInputElement;
   adv.append(claimIn);
   row.append(rankBtn, settleBtn);
@@ -94,7 +94,7 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
     dc.append(el("div", { className: "card-k", text: "申报对拍" }));
     if (r.diverged) {
       const keys = Object.keys(r.divergence);
-      dc.append(el("p", { className: "status-err", text: "申报与官方口径失配（服务端不采纳自报）：" + keys.join("、") }));
+      dc.append(el("p", { className: "status-err", text: "申报与官方口径失配（以官方重算为准）：" + keys.join("、") }));
       for (const k of keys) {
         const dv = r.divergence[k];
         dc.append(el("p", { className: "hint mono", text: k + "：client=" + String(dv.client ?? "未报") + " vs server=" + String(dv.server) }));
@@ -122,10 +122,10 @@ export async function renderSettle(host: HTMLElement): Promise<void> {
       out.textContent = "";
       out.append(cards, el("div", { className: "hint", text: r.recompute }));
       toast(r.cache_hit === true
-        ? "分位秒出（服务端按季缓存——分位与玩家无关，全季同值）"
+        ? "分位秒出（按季缓存——全季同值）"
         : "分位算好了（首次全量计算——本季度之后再查秒出）", "ok", 4200);
     } catch (e) { toast(`查询分位失败（多为缺合成盘注册快照，或未登录且无管理口令）：${errText(e)}`, "err"); }
-    rankBtn.textContent = "查询盲池分位（服务端重算）";
+    rankBtn.textContent = "查询盲池分位";
   });
   settleBtn.addEventListener("click", async () => {
     if (!getSecret()) {     toast("未输入管理口令——管理操作需口令，请到「游戏主控台」输入", "err", 4200); return; }
@@ -899,7 +899,7 @@ export function helpHTML(): string {
   <b>盲盘 BLIND</b>：真实历史行情换上随机代号和马甲（B-0001 这类）——你看不出它是哪只股票，排行榜分位只认它的成绩。<br>
   <b>等权指数 / 对照日</b>：把一个盘里所有股票当天收盘价平均，再把第一天定为 100——三条曲线放一起看三盘走势分离（展示派生，不进成绩）。<br>
   <b>维持担保比例 / 强平线</b>：净值 ÷ 负债。跌破 <b>0.30</b> 触发强平报警，赛季结算时自动卖出持仓还债。<br>
-  <b>盲池分位</b>：你的策略成绩在全体盲盘随机策略池里排第几（服务端重算，非自报）。<br>
+  <b>盲池分位</b>：你的策略成绩在全体盲盘随机策略池里排第几（平台重算，非自报）。<br>
   <b>试验计数 N / Deflated Sharpe / PBO</b>：平台偷偷记账你试了几次模型（N），试得越多、正式成绩的「运气成分」扣得越狠——防过拟合三件套。<br>
   <b>揭示日程</b>：盲盘 K 线按交易日逐日解锁——到日子才能「开箱」看当天真容（确定性调度——提前偷看不可能）。<br>
   <b>管理口令</b>：开赛/结算/归档这类管理员操作的密码——在「管理区 · 游戏主控台」输入；玩家日常游玩不需要它。

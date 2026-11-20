@@ -27,7 +27,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     host.append(fileOnlyBadge());
     const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     g.append(el("div", { className: "card-k", text: "账户为 api 交互面" }),
-      el("p", { className: "hint", text: "本地文件模式无账户数据拷贝——从服务端打开（?src=api&port=NNNN）后可读（服务端权威）。" }));
+      el("p", { className: "hint", text: "本地文件模式无账户数据拷贝——从服务端打开（?src=api&port=NNNN）后可读。" }));
     host.append(g);
     return;
   }

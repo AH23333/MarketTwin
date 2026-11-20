@@ -1,6 +1,6 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext, ApiError } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
@@ -36,7 +36,9 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
 
   // —— 数据面（独立容错） ——
   let season: SeasonDefaultView | null = null;
-  try { season = await api.seasonDefault(); } catch { /* 服务端不可得——英雄块如实降级 */ }
+  let seasonNone = false;   // B227/G-06：/season/default 404 = 空表设计内诚实（G099 臂 3）——⛔ 误诊「服务端未启动」
+  try { season = await api.seasonDefault(); }
+  catch (e) { seasonNone = e instanceof ApiError && e.code === 404; }
   const pid = getPlayerId();
   let prof: PlayerProfileView | null = null;
   if (pid) { try { prof = await api.player(pid); } catch { /* 档案不可得——如实 */ } }
@@ -60,7 +62,11 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   heroMain.append(el("div", { className: "ov-season mono", text: season ? season.season_id : SEASON }));
   heroMain.append(el("div", { className: "hint", text: season
     ? `状态 ${statusBadge(season.status)}${season.source === "latest" ? "（最新历史季——续玩历史面）" : ""}`
-    : "赛季状态不可得（服务端未启动？）——⟳ 刷新或检查服务端" }));
+    // B227/G-06：404 空表 ≠ 服务没开——分因文案（走查实锤：新库无赛季行被误诊成「检查服务端」）；
+    // 真不可得（超时/5xx/网络）才提服务端，且 ⛔ （服务端…）括注（G-09 禁词族）。
+    : seasonNone
+      ? "还没有开赛的赛季——管理员开赛后自动出现"
+      : "赛季状态不可得——服务端可能未启动或正忙，⟳ 刷新重试" }));
   const heroSide = el("div", { className: "ov-hero-side" });
   if (pid && prof) {
     const cur = prof.seasons.find((s) => s.season_id === (season?.season_id ?? SEASON));
@@ -223,12 +229,12 @@ async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<v
   }
   legend.textContent = "";
   if (!series.length) {
-    // B225/卷12 G-02：终文分因——全忙（重试过仍忙）/全空（盘还没数据）/混合（跑管道后刷新）
+    // B225/卷12 G-02：终文分因——全忙（重试过仍忙）/全空（盘还没数据）/混合（行情生成后刷新）
     hostEl.append(el("div", { className: "empty", text: busyN > 0
       ? "三盘行情暂时拉不到——服务正忙（已自动重试一次）：稍后点 ⟳ 刷新再试"
       : emptyN === boards.length
-        ? "三盘还没数据——开赛（或跑数据管道）生成行情后出现在这里"
-        : "三盘曲线不可得——行情/快照未生成（跑数据管道后 ⟳ 刷新）" }));
+        ? "三盘还没数据——开赛生成行情后出现在这里"
+        : "三盘曲线不可得——行情/快照未生成（生成后 ⟳ 刷新）" }));
     legend.append(el("span", { className: "hint", text: notes.join(" · ") }));
     return;
   }

@@ -39,7 +39,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
   const cards = el("div", { className: "cards" });
   cards.append(
     card("赛季", m.season_id, `盲盘与说明书面共用 season_id（混淆面在揭示期后可验证）`),
-    card("生成器家族", m.generator_family, "家族命名由服务端现读"),
+    card("生成器家族", m.generator_family, "家族命名由平台登记"),
   );
   if (m.noise_floor === null) {
     cards.append(card("噪声底", "未评估", "暂未评估（如实缺省，不虚构读数）"));
@@ -144,7 +144,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "本地文件模式不支持回测" }),
-      el("p", { className: "hint", text: "回测需注册账户登录或管理口令（服务端记账）——以 ?src=api&port=NNNN 打开后操作。" }));
+      el("p", { className: "hint", text: "回测需注册账户登录或管理口令（成绩由平台记账）——以 ?src=api&port=NNNN 打开后操作。" }));
     host.append(c);
     return;
   }
@@ -192,8 +192,8 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       const m = el("div", { className: "cards" });
       m.append(
         card("sharpe", r.metrics.sharpe, "服务端单源口径（非年化）", true),
-        card("cum_ret", r.metrics.cum_ret, "全窗累计收益（服务端原样数值）"),
-        card("max_dd", r.metrics.max_dd, "最大回撤（服务端原样数值）"),
+    card("cum_ret", r.metrics.cum_ret, "全窗累计收益（原样数值）"),
+    card("max_dd", r.metrics.max_dd, "最大回撤（原样数值）"),
       );
       out.append(m);
       const s = el("div", { className: "cards", style: "margin-top:12px" });

@@ -36,8 +36,12 @@ BANNED_SUB = [
     "幂等", "⛔", "account_states", "RUNNING 视图", "契约无",
     "sessionStorage", "localStorage", "Decimal 字符串", "红臂", "棘轮",
     "闸门", "opened_at", "archived_at", "settled_at",
+    "跑数据管道",   # B227/G-09：运维话术 ⛔ 玩家面（玩家语 = 开赛生成行情）
 ]
-BANNED_RE = [re.compile(r"[DBGKQE]\d{3}")]   # 账本内部编号（D103 类）⛔ 上屏
+BANNED_RE = [re.compile(r"[DBGKQE]\d{3}"),   # 账本内部编号（D103 类）⛔ 上屏
+             # B227/G-09 升级：括号内技术词括注 ⛔ 上屏——（服务端重算/现读/缓存/记账/原样/权威…）
+             # 权威口径人话化 = 平台/官方（玩家不知道也不需要知道「服务端」是什么机器）。
+             re.compile(r"（服务端[^）]*(?:重算|现读|缓存|记账|原样|权威)[^）]*）")]
 
 
 def _extract() -> list[tuple[str, int, str]]:

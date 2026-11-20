@@ -48,8 +48,8 @@ def test_g101_2_main_wiring() -> None:
     assert 'import { spotlightShow, spotlightClear }' in text
     assert 'syncSpotlight("guest-first", curTab === "p-overview" ? "p-overview" : "p-trade"' in text,         "游客步①总览在屏亮快捷去交易（B213）⧸在交易页亮下单卡"
     assert "syncSpotlight(\"guest-reg\", \"p-auth\"" in text, "游客步②亮账号"
-    assert re.search(r"syncSpotlight\(`quest-\$\{cur\.no\}`, cur\.target, cur\.task\)", text), \
-        "任务链亮 quest target"
+    assert re.search(r"syncSpotlight\(`quest-\$\{cur\.no\}`, cur\.target, `「\$\{cur\.title\}」的入口`\)", text), \
+        "任务链亮 quest target（B227/G-08 指位化——轨载任务文案，spotlight 只指哪里）"
     assert text.count("spotlightClear()") >= 4, "收轨/毕业/数据不可得/入口开着——撤径须齐"
     assert "spotDismissedKeys" in text and "spotDismissedKeys.add(key)" in text, \
         "「我知道了」按步骤记忆（同步骤不重弹）"

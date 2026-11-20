@@ -1,0 +1,22 @@
+PASS | H-01 entry-title | 三盘对照投资游戏
+PASS | H-01 document.title | MarketTwin · 三盘对照
+PASS | H-01 brand-sub | 三盘对照投资游戏
+PASS | G-08 rail visible | 
+PASS | G-08 rail step① | 
+PASS | G-08 spotlight shown | bubble=买第一单的入口
+PASS | G-08 tip 指位化 | 买第一单的入口
+PASS | G-08 tip ⛔ 复读全量 | 
+PASS | G-08 spotlight auto-dismiss | 7.5s 一次性自动收
+PASS | G-08 rail 常驻唯一 | 
+PASS | G-06 hero 空季人话 | 还没有开赛的赛季——管理员开赛后自动出现
+PASS | G-06 hero ⛔ 误诊面 | 
+PASS | G-05 前置：买入成交回执 | 买入 成交回执 3000001 · 2026-01-06 100 股 @ 12.00　成交额 1,200.00 费用分项：佣金 5.00 ·
+PASS | G-05 回执语境行 | 推进撮合 成交回执 2026-01-07 你的市价单已在下单当时成交——推进只处理挂单（GTC/限价/止损） 本回合无事发生：无挂单撮合、无拒单 现金 997,589.98 → 净值 999,989.98 去持仓看 ↓
+PASS | G-05 无事发生行 | 
+PASS | G-05 toast 分叉 | 推进完成：无挂单撮合（市价单在下单时已成交）
+PASS | G-09 rankBtn 去括注 | 
+PASS | G-09 panelShell 平台重算 | 
+PASS | G-09 help 术语 平台重算 | 
+PASS | H-01 help ⛔ 双盘对照 | 
+PASS | 全局零 pageerror | 
+== 21/21 ==

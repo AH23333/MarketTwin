@@ -71,7 +71,7 @@ def test_g127_2_tri_curve_retry() -> None:
     assert "for (let attempt = 0; attempt < 2 && r === null; attempt++)" in seg, "首败重试 1 次结构"
     assert "setTimeout(res, 2000)" in seg, "重试窗 ~2s（锁竞争 ~1s 自愈实测）"
     assert "服务正忙（已自动重试）" in seg, "忙类分因文案"
-    assert "三盘还没数据——开赛（或跑数据管道）生成行情后出现在这里" in seg, "200 空盘玩家话文案"
+    assert "三盘还没数据——开赛生成行情后出现在这里" in seg, "200 空盘玩家话文案（B227/G-09 随动——跑数据管道 ⛔ 上屏）"
     assert "已自动重试一次" in seg, "全忙终文（重试过仍忙如实说）"
     assert "b.label} 不可得" not in seg, "旧「一律不可得」归一吞错面 ⛔ 复辟"
 

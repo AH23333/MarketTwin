@@ -171,7 +171,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       return;
     }
     if (!quotes.length) {
-      symHint.append(el("span", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码，下单以服务端校验为准" }));
+      symHint.append(el("span", { className: "hint", text: "LIVE 盘暂无可交易标的（行情生成后出现）——可手填代码，下单以平台校验为准" }));
       return;
     }
     const v = sym.value.trim();
@@ -214,7 +214,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       return;
     }
     if (!quotes.length) {
-      mkList.append(el("div", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码下单" }));
+      mkList.append(el("div", { className: "hint", text: "LIVE 盘暂无可交易标的（行情生成后出现）——可手填代码下单" }));
       return;
     }
     for (const q of ranked.slice(0, 8)) {
@@ -380,7 +380,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       const r = await api.advance(advDay.value);
       tradeReceipt(receipt, status, r);
       receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：推进成交回执同滚进视口
-      toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
+      // B227/G-05：0 成交 0 拒单时裸「成交 0 / 拒单 0」= 玩家误读「刚才没买上」（走查实锤：
+      // 市价单在下单时已即时成交，推进只处理挂单）——toast 分叉给语境。
+      toast(r.fills.length || r.rejects.length
+        ? `推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`
+        : "推进完成：无挂单撮合（市价单在下单时已成交）", r.rejects.length ? "info" : "ok");
       if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
       void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）
       S.acct = await api.account();
@@ -416,7 +420,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     // B224/D154：空头保证金占用仪表（服务端现读——⛔ 前端重算；旧响应无键 ⇒ 跳过降级）
     if (S.acct.short_margin_used !== undefined) {
       const smu = Number(S.acct.short_margin_used);
-      cards.append(card("空头保证金占用", Number.isFinite(smu) ? fmt.money(smu) : "—", "融券做空占用的保证金（服务端现读）"));
+      cards.append(card("空头保证金占用", Number.isFinite(smu) ? fmt.money(smu) : "—", "融券做空占用的保证金"));
     }
     sideCard.append(cards);
 
@@ -483,7 +487,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       const shHead = el("div", { className: "panel-head" });
       shHead.append(el("h2", { text: `融券空头（${shorts.length}）` }));
       sideCard.append(shHead, swWrap);
-      sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "空头浮盈亏 =（开仓均价 − 现价）× 数量（展示派生——净值以服务端为准）；现价不可得时显「—」。融券费逐日计提（服务端权威），保证金占用见上方仪表。" }));
+      sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "空头浮盈亏 =（开仓均价 − 现价）× 数量（展示派生——净值以平台为准）；现价不可得时显「—」。融券费逐日计提，保证金占用见上方仪表。" }));
     }
 
     const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
@@ -599,6 +603,11 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
         : "观望";
       body.append(el("div", { className: "fill-bot mono", text: `🤖 ${b.bot_id}（${b.strategy}）：${acts}——净值 ${fmt.money(b.nav)}` }));
     }
+  }
+  // B227/G-05：推进回执语境行——市价单在下单当时已成交（回执即时），推进只处理挂单；
+  // 0 成交 0 拒单若无此句，玩家把「无事可撮合」误读成「刚才没买上」（卷 12 走查实锤）。
+  if (!r.fills.length && !r.rejects.length && dir === "推进撮合") {
+    body.append(el("div", { className: "hint", text: "你的市价单已在下单当时成交——推进只处理挂单（GTC/限价/止损）" }));
   }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。
