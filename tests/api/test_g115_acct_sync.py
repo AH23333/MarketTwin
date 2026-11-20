@@ -22,9 +22,18 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g115_1_dispatch_points() -> None:
     """① 派发面——四类账户变异点全接线。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "function mtAcctChanged(): void" in panels, "单点派发 helper"
     assert panels.count("mtAcctChanged();") >= 6, \
         f"派发点 ≥6（act/adv/doLoan/单结算/批量结算/主控台收口——实际 {panels.count('mtAcctChanged();')}）"
@@ -48,7 +57,7 @@ def test_g115_2_listener() -> None:
 
 def test_g115_3_twin_channel() -> None:
     """③ twin 刷新通道——重绘单点 + 悬挂引用防。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "export async function refreshTwin" in panels
     assert "function paintTwinMy" in panels and "function paintTwinGap" in panels, "重绘单点"
     assert panels.count("paintTwinGap();") >= 2, "首绘+等权落位双径统一出口"

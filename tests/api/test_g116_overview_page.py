@@ -17,6 +17,15 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g116_1_route_and_landing() -> None:
     """① 路由与落地。"""
     html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -32,7 +41,7 @@ def test_g116_1_route_and_landing() -> None:
 
 def test_g116_2_three_zones() -> None:
     """② 三区结构。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "export async function renderOverview" in panels
     assert "一区 · 英雄：赛季身份 + 你的档案" in panels, "英雄区"
     assert "二区 · 落差：对照三数（展示派生——同交易台对照卡口径）" in panels, "落差区"
@@ -45,7 +54,7 @@ def test_g116_2_three_zones() -> None:
 
 def test_g116_3_independent_faults() -> None:
     """③ 五源独立容错。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     seg = panels.split("export async function renderOverview", 1)[1].split("// P1 双盘行情", 1)[0]
     for call in ("await api.seasonDefault()", "await api.player(pid)",
                  "await api.tutorialQuest(SEASON, pid)", "await api.account()"):

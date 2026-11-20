@@ -18,6 +18,15 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g102_1_toast_styles() -> None:
     """① toast 通知通道样式——通知必须可见（W1 根除）。"""
     text = (WEB / "styles.css").read_text(encoding="utf-8")
@@ -43,7 +52,7 @@ def test_g102_2_identity_refresh() -> None:
     assert "tabWire.clear()" in body and "renderActive(true)" in body and "refreshGuide()" in body
     # 派发点：main（开局登录 + 开局登出）≥2；panels（auth 登录 + auth 登出 + 主控台注册 + 主控台切换）≥4
     assert main.count('dispatchEvent(new CustomEvent("mt:identity-changed"))') >= 2
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     n = panels.count('dispatchEvent(new CustomEvent("mt:identity-changed"))')
     assert n >= 4, f"panels 派发点应 ≥4（实际 {n}）"
 
@@ -57,7 +66,7 @@ def test_g102_3_code0_copy() -> None:
 
 def test_g102_4_persistence_copy() -> None:
     """④ C13 持久化矛盾文案清（player_id = localStorage 持久——D196）。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "刷新后重新选择" not in panels, "主控台玩家段 hint 矛盾清"
     assert "本会话态——刷新回缺省" not in panels, "切换 toast 矛盾清"
     assert "本机记住" in panels, "诚实持久化文案在位"

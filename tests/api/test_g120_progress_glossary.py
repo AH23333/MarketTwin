@@ -15,9 +15,18 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g120_1_overview_progress() -> None:
     """① 总览进度行——任务完成数服务端现读。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "本季进度：任务 ${passedN ?? \"—\"}/${questN ?? \"—\"} 完成 · 成就 ${prof.achievements.length} 枚" in panels, \
         "进度行在位（任务 X/N + 成就）"
     seg = panels.split("const passedN = quest ?", 1)[1].split(";", 1)[0]
@@ -26,7 +35,7 @@ def test_g120_1_overview_progress() -> None:
 
 def test_g120_2_glossary() -> None:
     """② 术语速查 details——八条高频术语人话稿。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "术语速查（路人友好——看不懂的词都在这）" in panels
     for term in ("信号日 / 次日成交", "盲盘 BLIND", "等权指数 / 对照日",
                  "维持担保比例 / 强平线", "盲池分位", "试验计数 N / Deflated Sharpe / PBO",
@@ -37,7 +46,7 @@ def test_g120_2_glossary() -> None:
 
 def test_g120_3_no_governance_marks() -> None:
     """③ 治理记号出玩家面（新增术语稿自查锚——G097 同族）。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     seg = panels.split("术语速查（路人友好", 1)[1].split("</details>", 1)[0]
     assert "⛔" not in seg, "术语稿 ⛔ 治理记号 = 0（玩家面纪律）"
     assert "提前偷看不可能" in panels, "确定性调度人话在位"

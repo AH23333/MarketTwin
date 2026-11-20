@@ -1,0 +1,212 @@
+// src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
+
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
+import { sfx } from "./audio.js";
+import { checkAchievements, notifyAchievements } from "./awards.js";
+import {
+  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
+  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
+} from "./ui.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import {
+  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
+  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
+  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
+  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
+} from "./panels-core.js";
+
+// ============================================================
+// P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）
+// 每次进页全量现读（新鲜度 = B212 mt:S.acct-changed 失效 + 页重进渲染）；各源独立容错
+// ——⛔ 一源炸全屏炸（诚实缺省逐块标注）；落差区复用 twin 展示派生口径 ⛔ 语义计算。
+// ============================================================
+export async function renderOverview(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("赛季总览", "一屏看清：赛季到哪了 · 你打得怎么样 · 下一步做什么"));
+  if (SRC !== "api") {
+    host.append(fileOnlyBadge());
+    const g = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    g.append(el("div", { className: "card-k", text: "总览为 api 交互面" }),
+      el("p", { className: "hint", text: "本地文件模式可看「双盘行情」「盲盘揭示」（页内二级页签切换）；实盘面从服务端打开（?src=api&port=NNNN）。" }));
+    host.append(g);
+    return;
+  }
+
+  // —— 数据面（独立容错） ——
+  let season: SeasonDefaultView | null = null;
+  try { season = await api.seasonDefault(); } catch { /* 服务端不可得——英雄块如实降级 */ }
+  const pid = getPlayerId();
+  let prof: PlayerProfileView | null = null;
+  if (pid) { try { prof = await api.player(pid); } catch { /* 档案不可得——如实 */ } }
+  let quest: TutorialQuestStatus | null = null;
+  if (pid) { try { quest = await api.tutorialQuest(SEASON, pid); } catch { /* 未入季——任务卡指引 */ } }
+  let acctNow: AccountStateView | null = null;
+  try { acctNow = await api.account(); } catch { /* 账户不可得——落差块如实 */ }
+  let blind = { ret: null as number | null, nSyms: 0, days: 0 };
+  try {
+    const s = await ensureSnapshot();
+    blind = blindEqualWeight(s.blind_bars);
+  } catch { /* 快照不可得——盲盘块如实 */ }
+
+  const goto = (panel: string): void => {
+    window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel } }));
+  };
+
+  // ====== 一区 · 英雄：赛季身份 + 你的档案 ======
+  const hero = el("div", { className: "card ov-hero" });
+  const heroMain = el("div", { className: "ov-hero-main" });
+  heroMain.append(el("div", { className: "ov-season mono", text: season ? season.season_id : SEASON }));
+  heroMain.append(el("div", { className: "hint", text: season
+    ? `状态 ${statusBadge(season.status)}${season.source === "latest" ? "（最新历史季——续玩历史面）" : ""}`
+    : "赛季状态不可得（服务端未启动？）——⟳ 刷新或检查服务端" }));
+  const heroSide = el("div", { className: "ov-hero-side" });
+  if (pid && prof) {
+    const cur = prof.seasons.find((s) => s.season_id === (season?.season_id ?? SEASON));
+    heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
+    heroSide.append(el("div", { className: "ov-line", text: cur?.tier
+      ? `段位 ${tierLabel(cur.tier)}${cur.medal ? ` · ${medalLabel(cur.medal)}` : ""}${cur.rank !== undefined ? ` · 名次 #${cur.rank}` : ""}`
+      : "本季暂无段位（赛季结算定版后上榜）" }));
+    // B217/D224：进度可见（C8 演进）——任务完成 X/N（服务端 quest 现读——完成 =
+    // 事实的函数 ⛔ 本地打卡）+ 成就枚数（服务端注册表授予面现读）。
+    const passedN = quest ? quest.quests.filter((q) => q.passed).length : null;
+    const questN = quest ? quest.quests.length : null;
+    heroSide.append(el("div", { className: "ov-line", text: `本季进度：任务 ${passedN ?? "—"}/${questN ?? "—"} 完成 · 成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}` }));
+  } else {
+    heroSide.append(el("div", { className: "ov-line", text: "游客模式（公共演示账户）" }));
+    heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——随时可注，先玩不亏" }));
+    const regBtn = el("button", { text: "去注册 →", className: "btn btn-accent", attrs: { style: "margin-top:6px" } });
+    regBtn.addEventListener("click", () => goto("p-auth"));
+    heroSide.append(regBtn);
+  }
+  hero.append(heroMain, heroSide);
+  host.append(hero);
+
+  // ====== 二区 · 落差：对照三数（展示派生——同交易台对照卡口径） ======
+  const gapCard = el("div", { className: "card" });
+  gapCard.append(el("div", { className: "card-k", text: "盘间落差——你的成绩 vs 盲盘市场平均（展示派生）" }));
+  const gapBody = el("div", { className: "twin-body" });
+  const gbMy = el("div", { className: "twin-block" });
+  const gbBlind = el("div", { className: "twin-block" });
+  const gbGap = el("div", { className: "twin-block twin-gap" });
+  gapBody.append(gbMy, gbBlind, gbGap);
+  gapCard.append(gapBody);
+  host.append(gapCard);
+  const myRet = acctNow ? (() => {
+    const navNum = parseFloat(acctNow.nav);
+    return Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
+  })() : null;
+  if (acctNow && myRet !== null) {
+    gbMy.append(
+      el("div", { className: `twin-k${myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
+      el("div", { className: `twin-num mono${myRet >= 0 ? " up" : " down"}`, text: arrowTxt(myRet, fmt.pct(myRet)) }),
+      el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acctNow.nav)}` }),
+    );
+  } else {
+    gbMy.append(el("div", { className: "twin-k", text: "你的盈亏（较入季初始 100 万）" }),
+      el("div", { className: "twin-num mono hint", text: "不可得" }),
+      el("div", { className: "twin-sub hint", text: "账户数据不可得——⟳ 刷新" }));
+  }
+  if (blind.ret !== null) {
+    gbBlind.append(
+      el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: `twin-num mono${blind.ret >= 0 ? " up" : " down"}`, text: arrowTxt(blind.ret, fmt.pct(blind.ret)) }),
+      el("div", { className: "twin-sub hint", text: `${blind.nSyms} 标的 × ${blind.days} 个对照日` }),
+    );
+  } else {
+    gbBlind.append(el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: "twin-num mono hint", text: "不可得" }),
+      el("div", { className: "twin-sub hint", text: "盲盘快照未生成——跑 season_e2e 后 ⟳" }));
+  }
+  const gapRet = myRet !== null && blind.ret !== null ? myRet - blind.ret : null;
+  gbGap.append(
+    el("div", { className: "twin-k", text: "差值" }),
+    el("div", { className: `twin-num mono${gapRet === null ? " hint" : gapRet >= 0 ? " up" : " down"}`,
+      text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
+    el("div", { className: "twin-sub hint", text: gapRet === null ? "两侧数据齐了才可对照" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
+  );
+
+  // ====== 二区·五 三盘对照曲线（B215/C26②——等权指数基 100，x = 对照日序号） ======
+  const triCard = el("div", { className: "card" });
+  triCard.append(el("div", { className: "card-k", text: "三盘对照曲线（等权指数 · 基 100 · 展示派生——同一天数窗内看三盘走势分离）" }));
+  const triLegend = el("div", { className: "ov-legend hint" });
+  const triHost = el("div", { className: "ov-chart-host" });
+  triCard.append(triLegend, triHost);
+  host.append(triCard);
+  void loadTriCurve(triLegend, triHost);
+
+  // ====== 三区 · 行动：当前任务 + 快捷入口 ======
+  const actCard = el("div", { className: "card" });
+  actCard.append(el("div", { className: "card-k", text: "下一步" }));
+  if (pid && quest) {
+    const cur = quest.quests.find((q) => !q.passed && !q.optional);
+    if (cur) {
+      actCard.append(el("div", { className: "ov-quest", text: `任务 ${cur.no} · ${cur.title}` }));
+      actCard.append(el("div", { className: "hint", text: cur.task }));
+      if (cur.target) {
+        const go = el("button", { text: "去做 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
+        go.addEventListener("click", () => goto(cur.target));
+        actCard.append(go);
+      }
+    } else {
+      actCard.append(el("div", { className: "ov-quest", text: "任务链已毕业 🎓" }));
+      actCard.append(el("div", { className: "hint", text: "继续冲段位，或去「排行」看对手们——下一季见。" }));
+    }
+  } else if (!pid) {
+    actCard.append(el("div", { className: "ov-quest", text: "先玩后注册（战绩随时保留）" }));
+    actCard.append(el("div", { className: "hint", text: "① 交易页买第一单（游客就能玩）→ ② 注册账号 → ③ 入季领 100 万初始资金。" }));
+    const goBtn = el("button", { text: "去交易 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
+    goBtn.addEventListener("click", () => goto("p-trade"));
+    actCard.append(goBtn);
+  } else {
+    actCard.append(el("div", { className: "hint", text: "任务状态不可得（未入季？）——到「管理区 · 游戏主控台」入季，或先交易热身。" }));
+  }
+  const quick = el("div", { className: "ov-quick" });
+  for (const [label, panel, anchor] of [["⚡ 去交易", "p-trade", "ov-go-trade"], ["🏆 看排行", "p-settle", ""], ["🎭 盲盘揭示", "p-reveal", ""], ["🏦 两融借款", "p-S.loan", ""]] as const) {
+    const qb = el("button", { text: label, className: "btn", attrs: anchor ? { id: anchor } : {} });
+    qb.addEventListener("click", () => goto(panel));
+    quick.append(qb);
+  }   // B213：去交易锚 id——总览在屏时 spotlight 亮快捷钮（模态不再挡直达路径）
+  actCard.append(quick);
+  host.append(actCard);
+}
+
+
+// B215/C26②：三盘对照曲线——LIVE/SYNTH/BLIND 等权指数各自归一基 100，x = 对照日序号
+// （三盘日期轴不同构——LIVE 真实日期 / BLIND 混淆序号 / SYNTH 合成日——按序号对齐是
+// 「对照 N 日」的诚实形态 ⛔ 假装同轴日期）。各源独立容错——缺席盘图例注明 ⛔ 假线。
+async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<void> {
+  const boards: Array<{ board: "LIVE" | "SYNTH" | "BLIND"; label: string; colorVar: string }> = [
+    { board: "LIVE", label: "真实盘 LIVE", colorVar: "--ch-line" },
+    { board: "SYNTH", label: "合成盘 SYNTH", colorVar: "--info" },
+    { board: "BLIND", label: "盲盘 BLIND", colorVar: "--warn" },
+  ];
+  const css = getComputedStyle(document.documentElement);
+  const series: Array<{ label: string; points: LinePoint[]; color: string }> = [];
+  const notes: string[] = [];
+  for (const b of boards) {
+    try {
+      const r = await api.dataIndex(b.board, 60);
+      if (!r.points.length) { notes.push(`${b.label} 无数据`); continue; }
+      const basePx = parseFloat(r.points[0].avg_close);
+      if (!(basePx > 0)) { notes.push(`${b.label} 基价异常`); continue; }
+      series.push({
+        label: b.label,
+        color: css.getPropertyValue(b.colorVar).trim() || "#888",
+        points: r.points.map((p, i) => ({ t: p.ts, y: (parseFloat(p.avg_close) / basePx) * 100 })),
+      });
+    } catch { notes.push(`${b.label} 不可得`); }
+  }
+  legend.textContent = "";
+  if (!series.length) {
+    hostEl.append(el("div", { className: "empty", text: "三盘曲线不可得——行情/快照未生成（跑数据管道后 ⟳ 刷新）" }));
+    legend.append(el("span", { className: "hint", text: notes.join(" · ") }));
+    return;
+  }
+  for (const s of series) {
+    legend.append(el("span", { className: "ov-legend-item", attrs: { style: `color:${s.color}` }, text: `● ${s.label}` }));
+  }
+  if (notes.length) legend.append(el("span", { className: "hint", text: `（${notes.join(" · ")}）` }));
+  mountChart("overview-tri", hostEl, () => renderMultiLine(hostEl, series));
+}
+

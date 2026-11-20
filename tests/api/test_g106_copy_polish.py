@@ -18,6 +18,15 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 
+
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (WEB / "src" / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
 BANNED_PANELS = [
     "client_claim JSON", "additive：", '"verdict"', "text: \"verdict\"",
     "提交实验（POST", "本会话态——", "逐项对拍一致", "T1 工作台",
@@ -44,7 +53,7 @@ def _literals(text: str) -> list[str]:
 
 
 def test_g106_1_display_banned_zero() -> None:
-    src = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    src = _panels_family()
     lits = _literals(src)
     joined = "\n".join(lits)
     for w in BANNED_PANELS:
@@ -54,13 +63,13 @@ def test_g106_1_display_banned_zero() -> None:
 def test_g106_2_time_formatter_positive() -> None:
     ui = (WEB / "src" / "ui.ts").read_text(encoding="utf-8")
     assert "day(iso" in ui and "dateTime(iso" in ui, "fmt.day/dateTime 导出缺位"
-    src = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    src = _panels_family()
     n = len(re.findall(r"fmt\.(day|dateTime)\(", src))
     assert n >= 5, f"时间格式化调用点不足：{n} < 5"
 
 
 def test_g106_3_adv_claim_fold_present() -> None:
-    src = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    src = _panels_family()
     assert 'className: "adv-claim"' in src, "高级申报折叠结构缺位"
     assert "高级申报（可选）" in src
 
@@ -73,5 +82,5 @@ def test_g106_4_tab_renamed() -> None:
     main = (WEB / "src" / "main.ts").read_text(encoding="utf-8")
     assert "T1 工作台" not in main, "C20-6：main.ts 玩家面标签残留黑话「T1 工作台」"
     assert '"p-backtest": "策略工作台"' in main, "二级页签名应「策略工作台」（C20-6）"
-    panels = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert 'panelShell("策略工作台"' in panels, "面板头应「策略工作台」（F4 黑话清账）"

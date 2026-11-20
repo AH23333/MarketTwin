@@ -1,0 +1,597 @@
+// src/panels-trade.ts —— P2 交易台（核心循环一屏）+ 对照卡 twin 机器（B212/D219 刷新通道）——B219 拆分批自 panels.ts 迁出。
+
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { errText } from "./copy.js";
+import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
+import { sfx } from "./audio.js";
+import { checkAchievements, notifyAchievements } from "./awards.js";
+import {
+  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
+  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
+} from "./ui.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import {
+  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
+  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
+  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
+  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
+} from "./panels-core.js";
+
+// ============================================================
+// P2 交易台
+// ============================================================
+export async function renderTrade(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("交易台", "下单后于信号日次日开盘价撮合（成交价与费用由服务端计算，不以你填写为准）"));
+  if (SRC !== "api") {
+    const lock = el("div", { className: "card", style: "border-color:var(--warn)" });
+    lock.append(el("div", { className: "card-k", text: "交互锁定" }));
+    lock.append(el("p", { className: "hint", text: `本地文件模式为只读快照。启动后端后以 ?src=api&port=NNNN 打开即可实盘：\npython packages/api/server.py（env MARKETTWIN_SERVER_SECRET —— 起服打印端口）` }));
+    host.append(lock);
+    return;
+  }
+  host.append(playerBadge());   // D178（B157）：玩家上下文贯穿徽章
+  try {
+    S.acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
+  } catch (e) { toast(`账户读取失败：${errText(e)}`, "err"); return; }
+  // B183（D191 序三）：缺省信号日 = LIVE 库内最大交易日 − 1 天（dataHealth 现读——
+  // 公开面 ⛔ secret）；不可达 ⇒ recentTradeDate() 日历昨日兜底（原缺省全量降级路径）。
+  let sigDefault = recentTradeDate().toISOString().slice(0, 10);
+  try {
+    const dh = await api.dataHealth();
+    const liveMax = dh.sources
+      .filter((s) => s.board === "LIVE" && /^\d{4}-\d{2}-\d{2}/.test(s.max_ts))
+      .map((s) => s.max_ts.slice(0, 10))
+      .sort();
+    if (liveMax.length) {
+      // UTC 锚（Z 后缀）：本地时区锚 + toISOString 会在 UTC+8 回退一天（B183 走查
+      // 实锤：max 11-13 算出 11-11——本地 00:00 = UTC 前日 16:00）。日期纯串面 ⛔ 时区。
+      const d = new Date(liveMax[liveMax.length - 1] + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - 1);
+      sigDefault = d.toISOString().slice(0, 10);
+    }
+  } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
+
+  // B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的最新行情——
+  // 「股票代码还要自己找，来回切换麻烦」痛点收口（点选 ⛔ 手填黑箱）。
+  // 不可得 ⇒ 如实降级（列表空 + 原因显式——手填仍可，服务端 D103 权威校验兜底）。
+  const qc = await ensureQuotes();   // B205：并入模块级共享缓存（posPnl 与本页点选器同源）
+  const quotes: LiveQuote[] = [...qc.map.values()];   // 服务端字典序保持（picker 榜首序不变）
+  const quotesErr = qc.err;
+
+  // B201/C1：对照一眼卡——产品灵魂上屏（落差归因第一步）：你的盈亏 | 盲盘等权同期 | 差值。
+  // 我方数字同步（S.acct 现读）；盲盘等权异步（snapshot 大载荷不挡面板——到了再填）；
+  // 不可得 ⇒ 如实降级（⛔ 假数据）；全部前端展示派生（⛔ 语义计算口径——标注在卡头）。
+  const twin = el("div", { className: "card twin-card" });
+  twin.append(el("div", { className: "card-k", text: "对照一眼——你的成绩 vs 盲盘市场平均（展示派生）" }));
+  const twinBody = el("div", { className: "twin-body" });
+  const twinMy = el("div", { className: "twin-block" });
+  const twinBlind = el("div", { className: "twin-block" });
+  const twinGap = el("div", { className: "twin-block twin-gap" });
+  twin.append(twinBody);
+  host.append(twin);
+  S.twinRefs = { my: twinMy, gap: twinGap };   // B212/D219：刷新通道挂点
+  S.twinBlindRet = null;
+  twinBlind.append(
+    el("div", { className: "twin-k", text: "盲盘等权同期" }),
+    el("div", { className: "twin-num mono", text: "计算中…" }),
+    el("div", { className: "twin-sub hint", text: "盲盘 = 真实历史换马甲（排名只认它）" }),
+  );
+  twinBody.append(twinMy, twinBlind, twinGap);
+  const navNum = parseFloat(S.acct.nav);
+  paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.nav);
+  void fillTwinBlind(twinBlind);
+
+  // B193/D198（游戏外壳批三·核心循环一屏）：行情速览卡——涨跌榜 + 迷你 K 线
+  // （「来回切换麻烦的要死」痛点收口：行情/下单/持仓/推进同屏闭环——B186-B5
+  // 交易台零行情归此）。涨跌榜 = |日涨跌| 降序（dayPct null 排尾——诚实缺省）；
+  // 点行 = 选入下单代码 + 图切（⛔ 代填数量/价格——B190 点选 ⛔ 代决策先例）；
+  // 入场自动挂载榜首图（仅展示 ⛔ 代选代码——sym 留空待玩家）；行情/图不可得
+  // ⇒ 如实降级（手填仍可，服务端 D103 权威校验兜底）。
+  const mkCard = el("div", { className: "card" });
+  mkCard.append(el("div", { className: "card-k", text: "行情速览（LIVE——点行选入下单代码）" }));
+  const mkBody = el("div", { className: "mk-body" });
+  const mkList = el("div", { className: "mk-list" });
+  const mkChartCol = el("div", { className: "mk-chart" });
+  const mkTitle = el("div", { className: "mk-title hint" });
+  const mkChartHost = el("div", { className: "mk-chart-host" });
+  mkChartCol.append(mkTitle, mkChartHost);
+  mkBody.append(mkList, mkChartCol);
+  mkCard.append(mkBody);
+  host.append(mkCard);
+
+  // W7（B209 口令卡迁移批）：管理口令卡迁「游戏主控台」（管理操作聚集地——
+  // 开赛/结算/归档/种 AI 对手全在那）；交易台回归纯玩家面（下单/持仓/速览）。
+
+  const grid = el("div", { className: "grid-32" });
+  const formCard = el("div", { className: "card", attrs: { id: "trade-form-card" } });
+  const sideCard = el("div", { className: "col" });
+  grid.append(formCard, sideCard);
+  host.append(grid);
+
+  formCard.append(el("div", { className: "card-k", text: "下单（买入/卖出——市价/限价/止损/止损限价 × 四种有效期）" }));
+  const fg = el("div", { className: "form-grid", attrs: { style: "margin-top:10px" } });
+  formCard.append(fg);
+
+  const mkField = (label: string, node: HTMLElement): HTMLElement => {
+    const f = el("div", { className: "field" });
+    f.append(el("label", { text: label }));
+    f.append(node);
+    return f;
+  };
+  // B190/D195（游戏外壳批二）：股票代码点选器——输入框 + 下拉列表
+  // （代码/最新价/涨跌——涨跌 web 派生：prev_close null ⇒ 不显（诚实缺省 ⛔ 假 0）；
+  // 行选中 pointerdown preventDefault ⛔ blur 竞态——市场页表格行点选先例）。
+  const symPick = el("div", { className: "sym-pick" }) as HTMLDivElement;
+  const sym = el("input", { attrs: { placeholder: "输入或点选股票代码，例 600165", autocomplete: "off", id: "trade-sym" } }) as HTMLInputElement;
+  const symDrop = el("div", { className: "sym-drop" }) as HTMLDivElement;
+  symDrop.hidden = true;
+  const symHint = el("div", { className: "sym-hint" });
+  symPick.append(sym, symDrop, symHint);
+  function dayPct(q: LiveQuote): number | null {
+    if (q.prev_close === null) return null;
+    // LF3-04（B191）：prev_close = 次新 bar 非"上一交易日"——长停牌标的（如 920305
+    // 隔 71 天复牌）会显示 ±80% 失真"日涨跌"。间隔 > 10 自然日 ⇒ 不显涨跌（"—"）。
+    if (q.prev_ts !== null) {
+      const gap = Date.parse(q.ts + "T00:00:00Z") - Date.parse(q.prev_ts + "T00:00:00Z");
+      if (Number.isFinite(gap) && gap > 10 * 86400000) return null;
+    }
+    const prev = parseFloat(q.prev_close);
+    if (!(prev > 0)) return null;
+    return ((parseFloat(q.close) - prev) / prev) * 100;
+  }
+  function renderDrop(): void {
+    symDrop.textContent = "";
+    if (!quotes.length) return;
+    const kw = sym.value.trim().toLowerCase();
+    const rows = quotes.filter((q) => !kw || q.symbol_id.toLowerCase().includes(kw)).slice(0, 60);
+    if (!rows.length) return;
+    for (const q of rows) {
+      const row = el("button", { className: "sym-row" }) as HTMLButtonElement;
+      row.type = "button";
+      row.append(el("span", { className: "mono sym-code", text: q.symbol_id }));
+      row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+      const d1 = dayPct(q);
+      row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
+        text: d1 === null ? "—" : arrowTxt(d1, fmt.pct(d1)) }));
+      row.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();              // ⛔ 先 blur 后 click 竞态
+        sym.value = q.symbol_id;
+        symDrop.hidden = true;
+        renderSymHint();
+      });
+      symDrop.append(row);
+    }
+    symDrop.hidden = false;
+  }
+  function renderSymHint(): void {
+    symHint.textContent = "";
+    if (quotesErr) {
+      symHint.append(el("span", { className: "hint", text: `行情列表不可得（${quotesErr}）——仍可手填代码，下单以服务端校验为准` }));
+      return;
+    }
+    if (!quotes.length) {
+      symHint.append(el("span", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码，下单以服务端校验为准" }));
+      return;
+    }
+    const v = sym.value.trim();
+    if (!v) {
+      symHint.append(el("span", { className: "hint", text: `可交易标的 ${quotes.length} 只——点击代码框选择` }));
+      return;
+    }
+    const q = quotes.find((x) => x.symbol_id === v);
+    if (!q) {
+      symHint.append(el("span", { className: "hint", text: "该代码不在可交易列表——下单以服务端校验为准" }));
+      return;
+    }
+    symHint.append(el("span", { text: "最新" }),
+      el("b", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+    const d1 = dayPct(q);
+    if (d1 !== null) symHint.append(el("span", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: arrowTxt(d1, fmt.pct(d1)) }));
+    symHint.append(el("span", { className: "hint", text: `${q.ts} · 量 ${fmt.big(q.volume)}` }));
+  }
+  sym.addEventListener("focus", renderDrop);
+  sym.addEventListener("input", () => { renderDrop(); renderSymHint(); });
+  sym.addEventListener("blur", () => { symDrop.hidden = true; });
+  sym.addEventListener("keydown", (ev) => { if (ev.key === "Escape") symDrop.hidden = true; });
+  renderSymHint();
+
+  // B193/D198：速览卡接线（sym/renderSymHint 就绪后——TDZ 秩序；行点击闭包晚绑）。
+  const mkBars = new Map<string, CandleDatum[]>();
+  function rankQuotes(): LiveQuote[] {
+    // |日涨跌| 降序；dayPct null（单根/长停牌——LF3-04 降级）排尾 ⛔ 假 0
+    return [...quotes].sort((a, b) => {
+      const da = dayPct(a), db = dayPct(b);
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return Math.abs(db) - Math.abs(da);
+    });
+  }
+  function buildMkList(ranked: LiveQuote[]): void {
+    mkList.textContent = "";
+    if (quotesErr) {
+      mkList.append(el("div", { className: "hint", text: `行情列表不可得（${quotesErr}）——仍可手填代码下单，以服务端校验为准` }));
+      return;
+    }
+    if (!quotes.length) {
+      mkList.append(el("div", { className: "hint", text: "LIVE 盘暂无可交易标的（先跑数据管道）——可手填代码下单" }));
+      return;
+    }
+    for (const q of ranked.slice(0, 8)) {
+      const row = el("button", { className: "mk-row" }) as HTMLButtonElement;
+      row.type = "button";
+      const d1 = dayPct(q);
+      row.append(el("span", { className: "mono mk-sym", text: q.symbol_id }));
+      row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
+      row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
+        text: d1 === null ? "—" : arrowTxt(d1, fmt.pct(d1)) }));
+      row.addEventListener("click", () => pickMover(q));
+      mkList.append(row);
+    }
+  }
+  function pickMover(q: LiveQuote): void {
+    sym.value = q.symbol_id;
+    renderSymHint();
+    void loadMkChart(q.symbol_id);
+  }
+  async function loadMkChart(symId: string): Promise<void> {
+    let arr = mkBars.get(symId);
+    if (!arr) {
+      mkTitle.textContent = "";
+      mkChartHost.textContent = "";
+      mkChartHost.append(el("div", { className: "hint", text: "…（加载行情图）" }));
+      try {
+        const bv = await api.dataBars(symId, 60);
+        arr = bv.bars.map((b) => ({ t: b.ts, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: b.volume }));
+        mkBars.set(symId, arr);
+      } catch (e) {
+        mkChartHost.textContent = "";
+        mkChartHost.append(el("div", { className: "hint", text: `行情图不可得（${errText(e)}）` }));
+        return;
+      }
+    }
+    if (!arr.length) {
+      mkTitle.textContent = "";
+      mkChartHost.textContent = "";
+      mkChartHost.append(el("div", { className: "hint", text: "该标的暂无 K 线数据" }));
+      return;
+    }
+    const first = arr[0], last = arr[arr.length - 1];
+    const rangePct = first && first.c > 0 ? ((last.c - first.c) / first.c) * 100 : null;
+    mkTitle.textContent = "";
+    mkTitle.append(el("b", { className: "mono", text: symId }),
+      el("span", { text: ` 近 ${arr.length} 日` }),
+      el("span", { className: `mono ${rangePct === null ? "hint" : rangePct >= 0 ? "up" : "down"}`,
+        text: rangePct === null ? "—" : `累计 ${fmt.pct(rangePct)}` }));
+    mkChartHost.textContent = "";
+    mountChart("trade-mk", mkChartHost, () => renderKline(mkChartHost, arr));
+  }
+  const mkRanked = rankQuotes();
+  buildMkList(mkRanked);
+  if (mkRanked.length) void loadMkChart(mkRanked[0].symbol_id);   // 入场挂榜首图（仅展示 ⛔ 代选代码）
+  const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric", id: "trade-qty" } }) as HTMLInputElement;
+  const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
+  const otype = el("select") as HTMLSelectElement;
+  const OTYPE_LABEL: Record<string, string> = { MARKET: "市价", LIMIT: "限价", STOP: "止损", STOP_LIMIT: "止损限价" };
+  for (const t of ["MARKET", "LIMIT", "STOP", "STOP_LIMIT"]) {
+    const o = document.createElement("option"); o.value = t; o.textContent = OTYPE_LABEL[t]; otype.append(o);
+  }
+  const tif = el("select") as HTMLSelectElement;
+  const TIF_LABEL: Record<string, string> = { DAY: "当日有效", GTC: "撤单前有效", IOC: "立即成交否则取消", FOK: "全部成交否则取消" };
+  for (const t of ["DAY", "GTC", "IOC", "FOK"]) {
+    const o = document.createElement("option"); o.value = t; o.textContent = TIF_LABEL[t]; tif.append(o);
+  }
+  const limitIn = el("input", { attrs: { placeholder: "限价（元）", inputmode: "decimal" } }) as HTMLInputElement;
+  const stopIn = el("input", { attrs: { placeholder: "触发价（元）", inputmode: "decimal" } }) as HTMLInputElement;
+  fg.append(mkField("股票代码（点选）", symPick), mkField("数量（股）", qty),
+    mkField("信号日（次日成交）", day), mkField("订单类型", otype),
+    mkField("有效期", tif), mkField("限价", limitIn), mkField("触发价", stopIn));
+
+  // 语义必填提示（服务端显式 400 防线——前端只做条件显隐 ⛔ 拦截语义）
+  const semHint = el("div", { className: "hint", text: "限价/止损限价单需填「限价」；止损/止损限价单需填「触发价」；市价单无需价格。IOC/FOK 在部分成交场景可能只成交一部分或整单取消。" });
+  formCard.append(semHint);
+  otype.addEventListener("change", () => {
+    const t = otype.value;
+    limitIn.parentElement?.style.setProperty("display", (t === "LIMIT" || t === "STOP_LIMIT") ? "" : "none");
+    stopIn.parentElement?.style.setProperty("display", (t === "STOP" || t === "STOP_LIMIT") ? "" : "none");
+  });
+  // 初始隐显
+  limitIn.parentElement?.style.setProperty("display", "none");
+  stopIn.parentElement?.style.setProperty("display", "none");
+
+  const actions = el("div", { className: "row", style: "margin-top:14px" });
+  formCard.append(actions);
+  // B206/C4①+W15（首胜反馈批）：成交回执卡——第一笔成交是游戏最重的正反馈时刻，
+  // 原实现只有按钮下方一行小灰字「成交：100股@11.76（费 5.27）」，滚离表单/页面
+  // 顶部即失联。升级为回执卡：方向色块（买红卖绿 A 股惯例——btn-buy/btn-sell 同源）
+  // + 逐笔成交明细 + 费用分项（服务端 B206 additive 三键）+「去持仓看」锚链。
+  // status-line 保留错误/预检通道（本卡只承载成功回执）。
+  const receipt = el("div", { className: "fill-receipt", attrs: { id: "fill-receipt", hidden: "" } });
+  formCard.append(receipt);
+  const status = el("div", { className: "status-line", attrs: { id: "trade-status" } });
+  formCard.append(status);
+
+  function currentBody(): Record<string, string> {
+    const b: Record<string, string> = { symbol_id: sym.value.trim(), qty: qty.value.trim(), trade_date: day.value };
+    const curPid = getPlayerId();
+    if (curPid) b["player_id"] = curPid;   // D178（B157）：玩家上下文贯穿（D173 body 可选键——空 = MVP 缺省）
+    if (otype.value !== "MARKET") b["type"] = otype.value;
+    if (tif.value !== "DAY") b["tif"] = tif.value;
+    if (limitIn.value.trim()) b["limit_price"] = limitIn.value.trim();
+    if (stopIn.value.trim()) b["stop_price"] = stopIn.value.trim();
+    return b;
+  }
+  async function act(kind: "buy" | "sell"): Promise<void> {
+    // B196/D202：空表单预检（游客第一视角走查实锤：空表单回「下单失败：qty 非整数」不可解）；
+    // 只拦明显空/非法——服务端校验权威维持
+    const pre = currentBody();
+    if (!pre["symbol_id"]) { status.textContent = "请先点选或输入股票代码"; return; }
+    if (!/^\d+$/.test(pre["qty"]) || parseInt(pre["qty"], 10) <= 0) { status.textContent = "请输入数量（正整数股——例 100）"; return; }
+    status.textContent = "…";
+    try {
+      const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());
+      tradeReceipt(receipt, status, r);
+      toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
+      if (r.fills.length) {
+        window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
+        sfx("fill");   // B210/C10：成交确认音（🔇 静音闸在 audio.ts 内）
+      }
+      void checkAchievements();   // B210/C11：首笔交易成就检测（事件驱动现读 diff——G87 名称单源）
+      S.acct = await api.account();          // 成交后账户真值回刷（旧版 loadTrade 语义——B087 找回）
+      await renderSide();
+      mtAcctChanged();   // B212/D219：账户变动 → HUD/twin/数据面板失效随动
+    } catch (e) {
+      status.textContent = `下单失败：${errText(e)}`;
+    }
+  }
+  const buyBtn = el("button", { text: "买入", className: "btn btn-buy" });
+  const sellBtn = el("button", { text: "卖出", className: "btn btn-sell" });
+  buyBtn.addEventListener("click", () => void act("buy"));
+  sellBtn.addEventListener("click", () => void act("sell"));
+  actions.append(buyBtn, sellBtn);
+
+  // 挂单推进
+  // B187（D11）：推进缺省日 = 信号日 + 1 天（UTC 锚——日期纯串面 ⛔ 时区，B183 同款）；
+  // 原缺省 = 信号日本日 ⇒ 首次推进目标日早于成交日，空转无任何说明（隐性游戏钟）。
+  const advDefault = new Date(sigDefault + "T00:00:00Z");
+  advDefault.setUTCDate(advDefault.getUTCDate() + 1);
+  const advRow = el("div", { className: "row", style: "margin-top:12px;padding-top:12px;border-top:1px solid var(--line-1)" });
+  const advDay = el("input", { attrs: { type: "date", value: advDefault.toISOString().slice(0, 10), "aria-label": "推进目标日" } }) as HTMLInputElement;
+  const advBtn = el("button", { text: "推进挂单", className: "btn" });
+  advRow.append(el("span", { className: "hint", text: "推进目标日（时间随推进前进——挂单按交易日逐日撮合）：" }), advDay, advBtn);
+  formCard.append(advRow);
+
+  async function adv(): Promise<void> {
+    advBtn.textContent = "…";
+    try {
+      const r = await api.advance(advDay.value);
+      tradeReceipt(receipt, status, r);
+      toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
+      if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
+      void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）
+      S.acct = await api.account();
+      await renderSide();
+      mtAcctChanged();   // B212/D219：推进后净值/持仓/利息可能变——HUD/twin/数据面板随动
+    } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
+    advBtn.textContent = "推进挂单";
+  }
+  advBtn.addEventListener("click", () => void adv());
+
+  // 右侧：账户快照 + 持仓速览（B205/D211① 目检咬出：act/adv/首渲三调用点均
+  // posPnl 消费前喂缓存——原只靠 renderTrade 首喂，失败后本表无重试路径恒「—」）。
+  async function renderSide(): Promise<void> {
+    await ensureQuotes();   // 喂缓存（成功缓存化/失败不入——下次调用重试）
+    sideCard.textContent = "";
+    if (!S.acct) return;
+    const cards = el("div", { className: "cards" });
+    cards.append(
+      numCard("现金", +S.acct.cash),
+      numCard("净值", +S.acct.nav),
+    );
+    const ratio = S.acct.margin_ratio === null ? null : Number(S.acct.margin_ratio);
+    if (ratio === null) {
+      cards.append(card("强平线", "无负债", "当前无借款"));
+    } else {
+      const danger = ratio < MARGIN_CALL_RATIO_FRONTEND;
+      const c = card("维持担保比例", ratio.toFixed(2),
+        danger ? `⚠ 低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}——settle 将自动强平` : `强平线 ${MARGIN_CALL_RATIO_FRONTEND}`);
+      const vEl = c.querySelector(".card-v") as HTMLElement;
+      vEl.style.color = danger ? "var(--danger)" : "var(--ok)";
+      cards.append(c);
+    }
+    sideCard.append(cards);
+
+    const posWrap = el("div", { className: "tbl-wrap", attrs: { style: "max-height:340px" } });
+    const tb = el("table");
+    const h = el("tr");
+    for (const t of ["股票代码", "持仓", "可卖（T+1 锁定）", "成本", "成本合计", "现价", "市值", "盈亏"]) h.append(el("th", { text: t }));
+    const thead = el("thead"); const tbody = el("tbody");
+    thead.append(h);
+    for (const p of S.acct.positions) {
+      const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
+      const locked = avail < p.qty;
+      const tr = el("tr");
+      const pn = posPnl(p);   // B205/C15：现价×数量——展示派生（服务端 nav 口径为准）
+      const pnlCls = pn === null || !Number.isFinite(pn.pnl) ? "" : pn.pnl >= 0 ? " up" : " down";
+      tr.append(el("td", { className: "mono", text: p.symbol_id }),
+        el("td", { className: "mono", text: fmt.int(p.qty) }),
+        el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? "（锁定）" : ""}` }),
+        el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
+        el("td", { className: "mono", text: fmt.money(p.qty * +p.cost_basis) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.price) }),
+        el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.mv) }),
+        el("td", { className: `mono${pnlCls}`, text: pn !== null && Number.isFinite(pn.pnl) ? (pn.pnl >= 0 ? "+" : "") + fmt.money(pn.pnl) : "—" }));
+      tbody.append(tr);
+    }
+    if (S.acct.positions.length === 0) tbody.append(emptyRow("当前零持仓"));
+    tb.append(thead, tbody);
+    posWrap.append(tb);
+    const head = el("div", { className: "panel-head", attrs: { id: "trade-positions" } });   // B206/C4①：回执卡「去持仓看」锚
+    head.append(el("h2", { text: "持仓与挂单" }));
+    sideCard.append(head, posWrap);
+    sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖数量为当前可卖出部分；当日买入的股票 T+1 锁定，次日可卖。现价/市值/盈亏按最新收盘快照派生（展示派生——净值以服务端为准）；行情不可得时三列显「—」。" }));
+
+    const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
+    const ptb = el("table");
+    const ptRow = el("tr");
+    for (const t of ["id", "标的", "方向", "类型", "量", "TIF", "限价", "止损"]) ptRow.append(el("th", { text: t }));
+    const pthead = el("thead"); pthead.append(ptRow);
+    const ptbody = el("tbody");
+    for (const o of S.acct.pending_orders) {
+      const tr = el("tr");
+      tr.append(el("td", { className: "mono", text: o.order_id.slice(-10) }),
+        el("td", { className: "mono", text: o.symbol_id }),
+        el("td", { text: o.side }), el("td", { text: o.type }),
+        el("td", { className: "mono", text: fmt.int(o.qty) }),
+        el("td", { text: o.tif }),
+        el("td", { className: "mono", text: o.limit_price ?? "—" }),
+        el("td", { className: "mono", text: o.stop_price ?? "—"}));
+      tr.title = o.order_id;
+      ptbody.append(tr);
+    }
+    if (S.acct.pending_orders.length === 0) ptbody.append(emptyRow("零挂单（GTC 挂单在此列，用上方「推进」逐日撮合）"));
+    ptb.append(pthead, ptbody);
+    pendWrap.append(ptb);
+    const ph = el("div", { className: "panel-head" });
+    ph.append(el("h2", { text: `挂单（${S.acct.pending_orders.length}）` }));
+    sideCard.append(ph, pendWrap);
+  }
+  await renderSide();
+}
+
+
+// B206/C4①+W15（首胜反馈批）：tradeReceipt 从 status-line 一行字升级为回执卡——
+// 方向色块（买红卖绿 A 股惯例——btn-buy/btn-sell 同源）+ 逐笔成交明细 + 费用分项
+// （服务端 B206 additive：commission/stamp_tax/transfer_fee——costs_total 权威合计
+// 不变；旧响应缺键 ⇒ costs_total 单行如实降级）+ 拒单/挂单/事件/无事发生面保留
+// （G103 ⚡ 事件行 + events 判据 ⛔ 漂移）+「去持仓看」锚链（#trade-positions——
+// renderSide 持仓表头）。status-line 仅余错误/预检通道。
+function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult): void {
+  status.textContent = "";   // 成功路径清忙碌「…」（错误/预检路径 ⛔ 走本函数）
+  receipt.textContent = "";
+  receipt.removeAttribute("hidden");
+  receipt.className = `fill-receipt${r.action === "buy" ? " fill-receipt-buy" : r.action === "sell" ? " fill-receipt-sell" : ""}`;
+  const dir = r.action === "buy" ? "买入" : r.action === "sell" ? "卖出" : "推进撮合";
+  const head = el("div", { className: "fill-receipt-head" });
+  head.append(
+    el("span", { className: "fill-dir", text: dir }),
+    el("span", { className: "fill-receipt-title", text: "成交回执" }),
+    el("span", { className: "hint", text: `${r.symbol_id ? r.symbol_id + " · " : ""}${r.trade_date}` }),
+  );
+  receipt.append(head);
+  const body = el("div", { className: "fill-receipt-body" });
+  receipt.append(body);
+  for (const f of r.fills) {
+    const line = el("div", { className: "fill-line" });
+    line.append(
+      el("span", { className: "mono", text: `${fmt.int(f.qty)} 股 @ ` }),
+      el("b", { className: "mono", text: fmt.money(f.price) }),
+      el("span", { className: "hint", text: `　成交额 ${fmt.money(f.qty * +f.price)}${f.symbol_id ? ` · ${f.symbol_id}` : ""}` }),
+    );
+    body.append(line);
+  }
+  if (r.fills.length) {
+    // 费用分项：三键全在场才逐层（任一缺 ⇒ costs_total 单行如实降级 ⛔ 假分项）
+    const hasBreak = r.fills.every((f) => f.commission !== undefined && f.stamp_tax !== undefined && f.transfer_fee !== undefined);
+    const total = r.fills.reduce((s, f) => s + Number(f.costs_total), 0);
+    body.append(hasBreak
+      ? el("div", { className: "fill-fees mono", text: `费用分项：佣金 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.commission), 0).toFixed(2))} · 印花税 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.stamp_tax), 0).toFixed(2))} · 过户费 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.transfer_fee), 0).toFixed(2))}（合计 ${fmt.money(total.toFixed(2))}）` })
+      : el("div", { className: "fill-fees mono", text: `费用合计：${fmt.money(total.toFixed(2))}` }));
+  }
+  if (r.rejects.length) body.append(el("div", { className: "fill-reject mono", text: `拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，") }));
+  if (r.pending.length) body.append(el("div", { className: "fill-pending mono", text: `挂单中 ${r.pending.length} 单` }));
+  // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）——「每次推进可能爆出
+  // 市场事件」留存钩子上屏；因子/波及面纯展示（定价已由服务端 EventStore 权威算毕）。
+  if (r.events?.length) {
+    for (const ev of r.events) {
+      const scope = ev.symbols ? `波及 ${ev.symbols.length} 标的` : "波及全场";
+      body.append(el("div", { className: "fill-event mono", text: `⚡ 市场事件：${ev.name}——${ev.description}（行情 ×${ev.factor}，${scope}）` }));
+    }
+    toast(`⚡ 市场事件：${r.events.map((e) => e.name).join("、")}——见回执`, "info", 6200);
+  }
+  // B216/D223：AI 对手动向（D181 bots 键上屏——推进 = 全场回合，bot 行动让世界可见：
+  // 「我推进了一日，对手们也没闲着」）。行动只读展示（bot 账户服务端权威 ⛔ 前端复算）。
+  if (r.bots?.length) {
+    for (const b of r.bots) {
+      const acts = b.fills.length
+        ? b.fills.map((f) => `${f.symbol_id ?? "?"} ${fmt.int(f.qty)}股@${fmt.money(f.price)}`).join("、")
+        : "观望";
+      body.append(el("div", { className: "fill-bot mono", text: `🤖 ${b.bot_id}（${b.strategy}）：${acts}——净值 ${fmt.money(b.nav)}` }));
+    }
+  }
+  // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
+  // 「操作成功但无事件」与「操作未生效」。
+  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length && !r.bots?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
+  const foot = el("div", { className: "fill-receipt-foot" });
+  foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}` }));
+  const goto = el("button", { text: "去持仓看 ↓", className: "fill-goto" });
+  goto.addEventListener("click", () => {
+    document.getElementById("trade-positions")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  foot.append(goto);
+  receipt.append(foot);
+}
+
+
+// B212/D219：账户变动随动——对照卡我方盈亏重算（盲盘块静态不重算——快照会话内不变）
+export async function refreshTwin(): Promise<void> {
+  if (!S.twinRefs) return;
+  try {
+    S.acct = await api.account();
+    const navNum = parseFloat(S.acct.nav);
+    paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.nav);
+  } catch { /* 现读失败——保旧值（下次账户事件再试） */ }
+}
+
+
+// B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:S.acct-changed 随动共用单点）
+function paintTwinMy(myRet: number | null, nav: string): void {
+  S.twinLastMyRet = myRet;
+  if (!S.twinRefs) return;
+  S.twinRefs.my.textContent = "";
+  S.twinRefs.my.append(
+    el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
+    el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : arrowTxt(myRet, fmt.pct(myRet)) }),
+    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(nav)}` }),
+  );
+  paintTwinGap();
+}
+
+
+function paintTwinGap(): void {
+  if (!S.twinRefs) return;
+  const myRet = S.twinLastMyRet;
+  const gapRet = myRet === null || S.twinBlindRet === null ? null : myRet - S.twinBlindRet;
+  S.twinRefs.gap.textContent = "";
+  S.twinRefs.gap.append(
+    el("div", { className: "twin-k", text: "差值" }),
+    el("div", { className: `twin-num mono${gapRet === null ? "" : gapRet >= 0 ? " up" : " down"}`,
+      text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
+    el("div", { className: "twin-sub hint", text: gapRet === null ? "等你的盈亏与盲盘等权都就绪" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
+  );
+}
+
+
+async function fillTwinBlind(block: HTMLElement): Promise<void> {
+  try {
+    if (!S.snap) S.snap = await api.snapshot();   // 模块缓存复用——⟳/resetPanelsCache 复位语义一致
+    const { ret, nSyms, days } = blindEqualWeight(S.snap.blind_bars);
+    if (ret === null) throw new Error("空盲盘池");
+    S.twinBlindRet = ret;   // B212/D219：等权落位——差值块由 paintTwinGap 统一绘
+    block.textContent = "";
+    block.append(
+      el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: arrowTxt(ret, fmt.pct(ret)) }),
+      el("div", { className: "twin-sub hint", text: `${nSyms} 标的 × ${days} 个对照日` }),
+    );
+    paintTwinGap();
+  } catch (e) {
+    block.textContent = "";
+    block.append(
+      el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: "twin-num mono hint", text: "不可得" }),
+      el("div", { className: "twin-sub hint", text: `快照未生成（${errText(e)}）——跑 season_e2e 后 ⟳ 刷新` }),
+    );
+  }
+}
+

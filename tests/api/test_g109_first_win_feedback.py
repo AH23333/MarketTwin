@@ -22,9 +22,9 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PANELS = ROOT / "apps" / "web" / "src" / "panels.ts"
-MAIN = ROOT / "apps" / "web" / "src" / "main.ts"
-TYPES = ROOT / "apps" / "web" / "src" / "types.ts"
+_SRC = ROOT / "apps" / "web" / "src"
+MAIN = _SRC / "main.ts"
+TYPES = _SRC / "types.ts"
 STYLES = ROOT / "apps" / "web" / "styles.css"
 SERVER = ROOT / "packages" / "api" / "server.py"
 
@@ -33,8 +33,17 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
+def _panels() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (_SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g109_1_receipt_card_wiring() -> None:
-    panels = _read(PANELS)
+    panels = _panels()
     styles = _read(STYLES)
     assert 'attrs: { id: "fill-receipt", hidden: "" }' in panels, "回执卡容器在位"
     assert "function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)" in panels, "新签名（卡+状态线分通道）"
@@ -51,7 +60,7 @@ def test_g109_1_receipt_card_wiring() -> None:
 def test_g109_2_fee_breakdown_additive() -> None:
     server = _read(SERVER)
     types = _read(TYPES)
-    panels = _read(PANELS)
+    panels = _panels()
     for key in ("commission", "stamp_tax", "transfer_fee"):
         n = server.count(f'"{key}": str(f.costs.{key})')
         assert n == 2, f"server.py 两处 fills 序列化应含 {key}：{n}"
@@ -61,9 +70,10 @@ def test_g109_2_fee_breakdown_additive() -> None:
 
 
 def test_g109_3_join_confirm_visible() -> None:
-    panels = _read(PANELS)
+    panels = _panels()
     main = _read(MAIN)
-    assert "let joinConfirm: { sid: string; pid: string; cash: string | null; idempotent: boolean } | null = null;" in panels, "确认态模块变量"
+    assert "joinConfirm: null as { sid: string; pid: string; cash: string | null; idempotent: boolean } | null" in panels, \
+        "确认态模块变量（B219/D225 拆分随动：迁 S hub 单点——panels-core S.joinConfirm）"
     assert panels.count("renderJoinCard()") >= 2, "渲染点 ≥2（join 手柄 + renderConsole 起手复渲——mt:joined 重建吞反馈防线）"
     assert "✅ 入季成功" in panels, "卡题在位"
     assert "已到账" in panels and "初始资金未重复发放" in panels, "到账/幂等双态文案"
@@ -72,14 +82,14 @@ def test_g109_3_join_confirm_visible() -> None:
 
 
 def test_g109_4_positions_anchor() -> None:
-    panels = _read(PANELS)
+    panels = _panels()
     assert 'attrs: { id: "trade-positions" }' in panels, "持仓表头锚在位"
     assert panels.count('"去持仓看 ↓"') == 1, "回执卡链接文案"
     assert 'document.getElementById("trade-positions")?.scrollIntoView' in panels, "锚引用（改名即红——链接指空防线）"
 
 
 def test_g109_5_status_error_channel_kept() -> None:
-    panels = _read(PANELS)
+    panels = _panels()
     assert "现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}" in panels, "回执脚现金/净值在卡内"
     assert "下单失败：" in panels and "推进失败：" in panels, "status 错误通道保留"
     assert 'status.textContent = "";' in panels, "成功路径清忙碌面（错误/成功分通道）"

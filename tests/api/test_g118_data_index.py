@@ -145,7 +145,12 @@ def test_g118_6_client_wiring() -> None:
     chart = (web / "src" / "chart.ts").read_text(encoding="utf-8")
     assert "export function renderMultiLine" in chart, "叠线渲染器在位"
     assert "第 ${i + 1} 对照日" in chart, "x 轴对照日语义（三盘异构轴按序号对齐——⛔ 假装同轴日期）"
-    panels = (web / "src" / "panels.ts").read_text(encoding="utf-8")
+    # B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读
+    panels = "\n".join(
+        (web / "src" / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
     assert "async function loadTriCurve" in panels, "总览三盘曲线装配"
     assert 'mountChart("overview-tri", hostEl, () => renderMultiLine(hostEl, series))' in panels, \
         "图表生命周期挂册（⟳/换肤销毁重建通道）"

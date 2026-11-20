@@ -17,6 +17,15 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g103_1_default_tab() -> None:
     """① api 模式落地 = 赛季总览（B213/D220——C3 演进）。"""
     main = (SRC / "main.ts").read_text(encoding="utf-8")
@@ -26,7 +35,7 @@ def test_g103_1_default_tab() -> None:
 
 def test_g103_2_twin_card() -> None:
     """② 对照一眼卡 + events 回执（C1/C24）。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "对照一眼——你的成绩 vs 盲盘市场平均（展示派生）" in panels, "卡头在位（展示派生标注）"
     assert "function blindEqualWeight" in panels, "等权计算在位"
     assert "async function fillTwinBlind" in panels, "异步填充在位"

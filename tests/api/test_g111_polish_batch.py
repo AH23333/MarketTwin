@@ -22,7 +22,12 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 
 
 def _panels() -> str:
-    return (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (WEB / "src" / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
 
 
 def _main() -> str:

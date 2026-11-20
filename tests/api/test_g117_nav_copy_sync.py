@@ -18,6 +18,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
 SRC = WEB / "src"
+PANELS_MODULES = ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")   # B219/D225 拆分域模块
+
+
+def _panels_family() -> str:
+    """B219/D225 拆分随动：域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join((SRC / f).read_text(encoding="utf-8") for f in PANELS_MODULES)
 
 
 def test_g117_1_server_quests() -> None:
@@ -33,7 +40,7 @@ def test_g117_1_server_quests() -> None:
 
 def test_g117_2_web_stale_zero() -> None:
     """② web 玩家面旧指路清零（panels/main/copy）。"""
-    for fname in ("panels.ts", "main.ts", "copy.ts"):
+    for fname in ("panels.ts", "main.ts", "copy.ts", *PANELS_MODULES):   # B219：拆分模块入扫（barrel 无内容亦扫）
         text = (SRC / fname).read_text(encoding="utf-8")
         for stale in ("「账号」tab", "「账号」页", "「交易台」顶部", "去「结算排名」"):
             assert stale not in text, f"{fname} 旧指路残留：{stale}"
@@ -41,7 +48,7 @@ def test_g117_2_web_stale_zero() -> None:
 
 def test_g117_3_fresh_paths() -> None:
     """③ 新指路在位。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert panels.count("「我的·账号」") >= 7, "panels 我的·账号 指路 ≥7"
     main = (SRC / "main.ts").read_text(encoding="utf-8")
     assert "去「排行」看排行榜" in main, "grad 毕业指路随 B211 页签名"

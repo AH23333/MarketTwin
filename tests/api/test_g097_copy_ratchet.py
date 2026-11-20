@@ -24,8 +24,12 @@ import re
 from pathlib import Path
 
 WEB_SRC = Path(__file__).resolve().parents[2] / "apps" / "web" / "src"
-FILES = ["panels.ts", "main.ts", "api.ts", "copy.ts", "spotlight.ts"]   # B199：spotlight 上屏面入棘轮
-DISPLAY_FILES = ["panels.ts", "main.ts"]
+FILES = ["panels.ts", "main.ts", "api.ts", "copy.ts", "spotlight.ts",   # B199：spotlight 上屏面入棘轮
+         "panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+         "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts"]   # B219/D225：拆分域模块入棘轮
+DISPLAY_FILES = ["panels.ts", "main.ts",
+                 "panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                 "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts"]
 
 # 禁词表（字面量内容级——治理词 ⛔ 玩家面；卷 05 LF-文案-01/02/03 + 卷 11 回潮注记）
 BANNED_SUB = [
@@ -81,11 +85,14 @@ def test_g097_2_banned_literals_zero() -> None:
 
 
 def test_g097_3_copy_layer_wired() -> None:
-    """③ 文案层接线在位：panels/main import errText + copy.ts 导出。"""
+    """③ 文案层接线在位：用到 errText 的显示文件必 import + copy.ts 导出（B219 拆分随动——模块级接线义务）。"""
     for fname in DISPLAY_FILES:
         text = (WEB_SRC / fname).read_text(encoding="utf-8")
+        if "errText(" not in text:
+            continue   # 零错误显示路径的文件可零调用（接线义务 = 用到必接）
         assert 'from "./copy.js"' in text, f"{fname} 缺 errText import（文案层断链）"
-        assert "errText(" in text, f"{fname} errText 未调用"
+    main = (WEB_SRC / "main.ts").read_text(encoding="utf-8")
+    assert "errText(" in main, "main.ts errText 未调用"
     cts = (WEB_SRC / "copy.ts").read_text(encoding="utf-8")
     assert "export function errText" in cts, "copy.ts 缺 errText 导出"
 

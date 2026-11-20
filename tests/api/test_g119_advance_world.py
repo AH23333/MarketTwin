@@ -17,6 +17,15 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g119_1_types() -> None:
     """① BotTurnView 投影形 + TradeResult.bots? additive。"""
     types = (SRC / "types.ts").read_text(encoding="utf-8")
@@ -29,7 +38,7 @@ def test_g119_1_types() -> None:
 
 def test_g119_2_receipt_bots() -> None:
     """② 回执 AI 对手动向 + 无事发生判据。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert "🤖 ${b.bot_id}（${b.strategy}）" in panels, "bot 行动行在位"
     assert "r.bots?.length" in panels
     assert "!r.bots?.length" in panels, "无事发生判据含 bots（对手动了 ⛔ 说无事）"
@@ -38,7 +47,7 @@ def test_g119_2_receipt_bots() -> None:
 
 def test_g119_3_open_events_toggle() -> None:
     """③ 开赛卡事件开关。"""
-    panels = (SRC / "panels.ts").read_text(encoding="utf-8")
+    panels = _panels_family()
     assert 'id: "open-events"' in panels, "checkbox 挂点"
     assert 'for: "open-events"' in panels, "label for 关联"
     assert "启用市场事件" in panels, "开关人话标签"

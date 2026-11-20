@@ -21,6 +21,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
 
+
+def _panels() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (WEB / "src" / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
 # 13 路由键全集（p-help 撤 tab 除名——B211 终态）
 PANEL_KEYS = {
     "p-overview", "p-market", "p-reveal", "p-trade", "p-settle", "p-account", "p-loan",
@@ -72,8 +81,8 @@ def test_g114_3_cross_module_contracts() -> None:
     assert targets <= PANEL_KEYS, f"③服务端 target 越界：{targets - PANEL_KEYS}——路由键契约断"
     awards = (WEB / "src" / "awards.ts").read_text(encoding="utf-8")
     assert '"p-console"' in awards and "mt:goto-tab" in awards, "③awards.ts 成就横幅 goto 契约断"
-    panels = (WEB / "src" / "panels.ts").read_text(encoding="utf-8")
-    assert 'detail: { panel: "p-trade" }' in panels, "③panels.ts 入季卡 p-trade goto 断"
+    panels = _panels()
+    assert 'detail: { panel: "p-trade" }' in panels, "③panels 入季卡 p-trade goto 断"
     assert 'detail: { panel: q.target }' in panels, "③教学任务卡 q.target 应走 mt:goto-tab 事件"
     assert "#tabs button[data-panel" not in panels, "③panels.ts 残留旧 tab 死选择器（data-panel 已撤顶级）"
     main = _main()

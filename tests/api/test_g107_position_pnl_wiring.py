@@ -16,11 +16,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PANELS = (Path(__file__).resolve().parents[2] / "apps" / "web" / "src" / "panels.ts")
+_SRC_DIR = Path(__file__).resolve().parents[2] / "apps" / "web" / "src"
 
 
 def _src() -> str:
-    return PANELS.read_text(encoding="utf-8")
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（夹逼/计数语义保持）。"""
+    return "\n".join(
+        (_SRC_DIR / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
 
 
 def test_g107_1_three_columns_both_tables() -> None:

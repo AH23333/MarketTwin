@@ -20,6 +20,15 @@ WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 SRC = WEB / "src"
 
 
+def _panels_family() -> str:
+    """B219/D225 拆分随动：panels.ts → barrel + 8 域模块——域序拼接读（barrel 不入拼——防 re-export 行首现夹逼漂移）。"""
+    return "\n".join(
+        (SRC / f).read_text(encoding="utf-8")
+        for f in ("panels-core.ts", "panels-overview.ts", "panels-market.ts", "panels-trade.ts",
+                  "panels-me.ts", "panels-teach.ts", "panels-lab.ts", "panels-admin.ts")
+    )
+
+
 def test_g101_1_spotlight_module() -> None:
     """① spotlight.ts 本体在位——导出面 + evenodd 挖孔 + 点击穿透语义。"""
     text = (SRC / "spotlight.ts").read_text(encoding="utf-8")
@@ -66,7 +75,7 @@ def test_g101_3_styles() -> None:
 
 def test_g101_4_anchor_ids() -> None:
     """④ 指位锚点 id 在位——PANEL_KEY_CTRL 引用的控件必须有稳定 id。"""
-    text = (SRC / "panels.ts").read_text(encoding="utf-8")
+    text = _panels_family()
     for anchor in ("trade-sym", "trade-qty", "loan-amt", "auth-reg-u", "console-join", "auth-join",
                    "trade-form-card", "auth-join-row", "auth-reg-card", "loan-row"):
         assert f'id: "{anchor}"' in text, f"缺锚点 id: {anchor}"
@@ -77,4 +86,4 @@ def test_g101_4_anchor_ids() -> None:
         # B213：总览快捷钮锚经元组批量构建（["⚡ 去交易", "p-trade", "ov-go-trade"]）——
         # 接受「显式 id: 形」或「元组形 + attrs 应用点」两种在位形态
         ok = f'id: "{ref[1:]}"' in text or (f'"{ref[1:]}"' in text and "anchor ? { id: anchor }" in text)
-        assert ok, f"PANEL_KEY_CTRL 引用 {ref} 但 panels.ts 无此锚（两形态皆缺）"
+        assert ok, f"PANEL_KEY_CTRL 引用 {ref} 但 panels 家族无此锚（两形态皆缺）"
