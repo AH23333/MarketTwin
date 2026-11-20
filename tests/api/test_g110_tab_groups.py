@@ -32,11 +32,11 @@ def test_g110_1_page_tab_labels_in_order() -> None:
 def test_g110_2_sections_match_grouped_panels() -> None:
     html = (WEB / "index.html").read_text(encoding="utf-8")
     sections = re.findall(r'<section id="(p-[^"]+)"', html)
-    assert len(sections) == 14, f"main section 应恰 14 个（p-help 撤后 + B213 p-overview），现 {len(sections)}"
+    assert len(sections) == 15, f"main section 应恰 15 个（p-help 撤后 + B213 p-overview + B225 p-leaderboard），现 {len(sections)}"
     main = (WEB / "src" / "main.ts").read_text(encoding="utf-8")
     block = main[main.index("const PAGES: readonly PageDef[] = ["):main.index("const PAGE_OF_PANEL")]
     panels = re.findall(r'"(p-[a-z-]+)"', block)
-    assert len(panels) == 14, f"PAGES 归组面板应恰 14 个（B213 +p-overview），现 {len(panels)}"
+    assert len(panels) == 15, f"PAGES 归组面板应恰 15 个（B213 +p-overview / B225 +p-leaderboard），现 {len(panels)}"
     assert set(panels) == set(sections), "section 与 PAGES 归组面板不一一对应（渲染宿主漂移）"
     assert "p-help" not in set(panels) | set(sections), "p-help 应撤 tab（帮助浮层形态）"
 

@@ -336,6 +336,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
         : kind === "short" ? await api.short(currentBody())
         : await api.cover(currentBody());
       tradeReceipt(receipt, status, r);
+      receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：首胜 3 秒——回执卡滚进视口（成交即见 ⛔ 靠用户回头找）
       const ACT_TXT: Record<string, string> = { buy: "买入", sell: "卖出", short: "融券做空", cover: "买券还券" };
       toast(`${ACT_TXT[kind]}回执已入账户`, "ok");
       if (r.fills.length) {
@@ -378,6 +379,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     try {
       const r = await api.advance(advDay.value);
       tradeReceipt(receipt, status, r);
+      receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：推进成交回执同滚进视口
       toast(`推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`, r.rejects.length ? "info" : "ok");
       if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
       void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）

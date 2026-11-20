@@ -185,6 +185,7 @@ a { color: var(--accent); text-decoration: none; }
 .topbar {
   position: sticky; top: 0; z-index: 60;
   display: flex; align-items: center; gap: 14px;
+  flex-wrap: wrap; row-gap: 8px;   /* B225/卷13 M-01：窄屏顶栏溢出修——390px 实测整页横拖 837px；换行让位 ⛔ 压缩折字 */
   padding: 10px 18px;
   background: var(--glass);
   backdrop-filter: blur(14px) saturate(1.3);
@@ -588,6 +589,17 @@ body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补�
 }
 .hud-chip[hidden] { display: none; }   /* 显式防压（B194 同款坑防） */
 .hud-chip b { color: var(--ink-0); font-weight: 600; }
+/* B225/卷13 M-01：HUD 双格式——宽屏全量段（hud-long），≤760px 换紧凑段（hud-short：净值 X.X万） */
+.hud-long { display: inline-flex; gap: 10px; align-items: baseline; }
+.hud-short { display: none; }
+@media (max-width: 760px) {
+  .hud-long { display: none; }
+  .hud-short { display: inline-flex; gap: 10px; align-items: baseline; }
+}
+
+/* B225/卷12 G-01：排行榜当前玩家行高亮（我的名次在表内一眼可寻） */
+.tbl-wrap tr.lb-me { background: var(--bg-hover); }
+.tbl-wrap tr.lb-me td { font-weight: 600; }
 
 /* ---------- B213/D220 赛季总览（英雄区/落差区/行动区——游戏性主屏） ---------- */
 .ov-hero { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; }

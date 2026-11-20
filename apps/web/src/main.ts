@@ -17,7 +17,7 @@ import { isMuted, toggleMuted } from "./audio.js";
 import { seedAchievements } from "./awards.js";
 import {
   renderMarket, renderTrade, renderAccount, renderLoan, refreshTwin, renderOverview,
-  renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
+  renderReveal, renderTeaching, renderSettle, renderLeaderboard, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
 import { SEASON_RE_FRONTEND } from "./panels-core.js";   // B221/C5：季号校验单源（⛔ 第二套正则）
@@ -69,13 +69,15 @@ function maybeCoach(): void {
   // 首单成交 → 注册引导（先玩后注册：panels.ts 成功回执派 mt:first-fill，此处一次性接）
   window.addEventListener("mt:first-fill", () => {
     guestFilled = true;   // B196/D201：本会话服务端成交回执（游客步①点亮——服务端事实）
+    receiptGraceUntil = performance.now() + 3200;   // G-03：回执 3 秒独占窗开（窗内 spotlight 让位）
     // B197/F2：reg-nudge 受众 = 游客（先玩后注册）——已登录玩家本就保有档案战绩，
     // 再弹「去注册」即受众错（B197 注册玩家走查实锤）；其毕业指路由 refreshGuide 毕业分支承接。
     if (!getAuthToken()) {
       coachMark("reg-nudge",
         "第一单成交！想保留战绩：到「我的·账号」注册（开局页也能注册）——档案自动就绪，再入季领 100 万初始资金", 7000);
     }
-    void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）
+    void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）——轨文本即时、spotlight 由 grace 拦
+    window.setTimeout(() => { if (!guideDismissed) void refreshGuide(); }, 3300);   // G-03：回执独占期尽——注册步骤 spotlight 接力亮
     void refreshHud();     // B202/C16：成交后现金/净值即变——HUD 随动
   });
   // B197/F1（B194 开放项③入季臂）：入季成功（panels.ts 两 join 点派 mt:joined）——
@@ -115,7 +117,7 @@ function tabCoach(panelId: string): void {
       "本面板含管理操作（开赛/结算/归档——需管理口令，本面板上方输入）；玩家注册/入季可凭「账号」登录态操作", 6400);
   } else if (panelId === "p-settle") {
     coachMark("settle",
-      "赛季结算与排行榜在这里——申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
+      "盲池分位查询与赛季结算在这里——排行榜在「排行」首页签；申报值与官方重算对拍会告诉你手抖在哪；结算由管理端发起");
   } else if (panelId === "p-ml") {
     coachMark("ml",
       "在浏览器里写 Python 训模型：模型只交信号（目标仓位），正式成绩只认服务端重跑；数据集里埋了中性名陷阱列——误用即未来信息、成绩作废", 7000);
@@ -401,7 +403,6 @@ async function refreshHud(): Promise<void> {
     } catch { /* 行情日缺省——只显现金/净值（⛔ 假数据） */ }
     if (seq !== hudSeq) return;   // 慢回包竞态防（guideSeq 同族）
     chip.innerHTML = "";
-    const row = document.createDocumentFragment();
     const seg = (k: string, v: string): HTMLElement => {
       const s = document.createElement("span");
       const kb = document.createElement("span");
@@ -411,19 +412,27 @@ async function refreshHud(): Promise<void> {
       s.append(kb, vb);
       return s;
     };
-    row.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.nav)));
-    if (liveMax) row.append(seg("行情至 ", liveMax));
+    // B225/卷13 M-01：HUD 双格式——宽屏全量段（现金/净值/行情日/赛季余），
+    // ≤760px 换紧凑段（净值 X.X万 · 余 N 天）；两段同源同刷（⛔ 第二套数据口径）。
+    const long = el("span", { className: "hud-long" });
+    long.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.nav)));
+    if (liveMax) long.append(seg("行情至 ", liveMax));
     // B221/C5：赛季余量刻度——季末 − 行情至（世界今天）；行情日不可得 ⇒ 无刻度
     //（与「行情至」同降级 ⛔ 半真半假）；过季 ⇒ 如实「季末已过」。
     const qEnd = seasonQuarterEnd(SEASON);
+    let daysLeft: number | null = null;
     if (liveMax && qEnd) {
-      const daysLeft = Math.round((Date.parse(qEnd + "T00:00:00Z")
+      daysLeft = Math.round((Date.parse(qEnd + "T00:00:00Z")
         - Date.parse(liveMax + "T00:00:00Z")) / 86400000);
       const q = seg("赛季余 ", daysLeft >= 0 ? `${daysLeft} 天` : "季末已过");
       q.title = `${SEASON} 季末 ${qEnd}（日历天 · 展示派生）`;
-      row.append(q);
+      long.append(q);
     }
-    chip.append(row);
+    const navNum = parseFloat(a.nav);
+    const shortParts = [`净值 ${Number.isFinite(navNum) ? `${(navNum / 10000).toFixed(1)}万` : "—"}`];
+    if (daysLeft !== null) shortParts.push(daysLeft >= 0 ? `余 ${daysLeft} 天` : "季末已过");
+    const short = el("span", { className: "hud-short", text: shortParts.join(" · ") });
+    chip.append(long, short);
     chip.hidden = false;
   } catch {
     if (seq !== hudSeq) return;
@@ -437,9 +446,9 @@ async function refreshHud(): Promise<void> {
 const PANEL_LABEL: Record<string, string> = {
   "p-overview": "赛季总览", "p-market": "双盘行情", "p-trade": "交易", "p-health": "数据健康",
   "p-account": "我的·账户", "p-loan": "我的·两融", "p-reveal": "盲盘揭示", "p-teach": "我的·教学关",
-  "p-settle": "排行", "p-manual": "生成器说明书", "p-backtest": "策略工作台", "p-ml": "ML 实验室",
+  "p-leaderboard": "排行榜", "p-settle": "盲池分位 · 结算", "p-manual": "生成器说明书", "p-backtest": "策略工作台", "p-ml": "ML 实验室",
   "p-console": "游戏主控台", "p-auth": "我的·账号",
-};   // B213：总览入表 + B211 页签名对齐
+};   // B213：总览入表 + B211 页签名对齐；B225/卷12 G-01：排行页门面 = 排行榜（p-leaderboard），p-settle 让位门面改实名
 // 各面板「该步骤的关键控件」——玩家落进面板后 spotlight 从 tab 收拢到控件；
 // 数组按序取第一个存在者（账号页登录态=入季钮 / 未登录态=注册框——两态各有其锚）
 const PANEL_KEY_CTRL: Record<string, string[]> = {
@@ -452,8 +461,13 @@ const PANEL_KEY_CTRL: Record<string, string[]> = {
 
 let spotKey = "";
 const spotDismissedKeys = new Set<string>();
+// B225/卷12 G-03：成交回执可见期（首胜 3 秒保障）——first-fill 后 spotlight 新步骤的
+// scrollIntoView(center) 会在 15ms 内把窗口抢滚回页签、回执卡顶出视口（走查实锤）；
+// 窗内 syncSpotlight 让位（mask 同撤——回执不被压暗），窗尽由延迟 refreshGuide 接力亮。
+let receiptGraceUntil = 0;
 
 function syncSpotlight(key: string, panelId: string, tip: string): void {
+  if (performance.now() < receiptGraceUntil) { spotlightClear(); return; }   // G-03 回执可见期——让位（mask 同撤）
   if (spotKey !== key) { spotKey = key; spotDismissedKeys.delete(key); }   // 新步骤——重置收起记忆
   if (spotDismissedKeys.has(key)) { spotlightClear(); return; }
   const page = PAGE_OF_PANEL.get(panelId);
@@ -590,6 +604,7 @@ const panels = new Map<string, (host: HTMLElement) => Promise<void> | void>([
   ["p-reveal", async (h) => { await renderReveal(h); }],
   ["p-teach", async (h) => { await renderTeaching(h); }],
   ["p-settle", async (h) => { await renderSettle(h); }],
+  ["p-leaderboard", async (h) => { await renderLeaderboard(h); }],   // B225/卷12 G-01：排行门面（自动加载 + 我的名次卡）
   ["p-manual", async (h) => { await renderManual(h); }],   // P9 生成器说明书（屏 9——B145/D166）
   ["p-backtest", async (h) => { await renderBacktest(h); }],   // P10 T1 策略工作台（屏 10——D169/D168/G077）
   ["p-ml", async (h) => { await renderML(h); }],   // P13 ML 实验室（B179 T2 Pyodide 档——浏览器训练/服务端重跑）
@@ -603,7 +618,7 @@ interface PageDef { readonly id: string; readonly label: string; readonly panels
 const PAGES: readonly PageDef[] = [
   { id: "page-home", label: "赛季总览", panels: ["p-overview", "p-market", "p-reveal"] },   // B213/D220：总览页为页首（英雄/落差/行动三区）
   { id: "page-trade", label: "交易", panels: ["p-trade"] },
-  { id: "page-rank", label: "排行", panels: ["p-settle"] },
+  { id: "page-rank", label: "排行", panels: ["p-leaderboard", "p-settle"] },   // B225/卷12 G-01：门面 = 排行榜（点「排行」即见名单 ⛔ 先见结算表单+红按钮）；分位/结算让位次级页签
   { id: "page-me", label: "我的", panels: ["p-account", "p-loan", "p-auth", "p-teach"] },
   { id: "page-lab", label: "实验室", panels: ["p-backtest", "p-ml"] },
   { id: "page-admin", label: "管理区", panels: ["p-console", "p-health", "p-manual"] },

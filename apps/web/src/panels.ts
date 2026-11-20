@@ -12,4 +12,4 @@ export { renderTrade, refreshTwin } from "./panels-trade.js";
 export { renderAccount, renderLoan, renderAuth } from "./panels-me.js";
 export { renderTeaching } from "./panels-teach.js";
 export { renderManual, renderBacktest, renderML } from "./panels-lab.js";
-export { renderSettle, renderGameConsole, renderHealth, helpHTML } from "./panels-admin.js";
+export { renderSettle, renderLeaderboard, renderGameConsole, renderHealth, helpHTML } from "./panels-admin.js";

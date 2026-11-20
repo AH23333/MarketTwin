@@ -161,6 +161,93 @@ function innerDiag(k: string, v: string): HTMLElement {
 }
 
 
+// ============================================================
+// P-排行门面（B225/卷12 G-01）：点「排行」即见名单——此前落地面板是
+// 「赛季结算」管理表单 + 红色结算按钮（全游戏最欺骗性一跳，走查实锤）。
+// 本面板 = 玩家门面：排行榜自动加载（公开读——游客可见）+「我的名次」
+// 卡（上榜/未入季/游客三分支诚实缺省）+ 当前玩家行高亮；管理面（结算/
+// 批量操作）仍在「盲池分位 · 结算」页签与管理区主控台。
+// ============================================================
+export async function renderLeaderboard(host: HTMLElement): Promise<void> {
+  host.textContent = "";
+  host.append(panelShell("排行榜", "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）"));
+  if (SRC !== "api") {
+    const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+    c.append(el("p", { className: "hint", text: "本地文件模式不支持排行榜——以 ?src=api&port=NNNN 打开后使用。" }));
+    host.append(c);
+    return;
+  }
+  host.append(playerBadge());
+  const bar = el("div", { className: "row", style: "margin-top:12px;gap:10px" });
+  const lbBtn = el("button", { text: "⟳ 刷新排行榜", className: "btn" });
+  bar.append(lbBtn);
+  host.append(bar);
+  const out = el("div", { className: "col", style: "margin-top:10px" });
+  host.append(out);
+
+  lbBtn.addEventListener("click", async () => {
+    lbBtn.textContent = "加载中…";
+    try {
+      const r = await api.leaderboard(SEASON);
+      out.textContent = "";
+      if (r.count === 0) {
+        out.append(el("div", { className: "empty", text: "暂无入季玩家——注册并入季（或管理员种 AI 对手）后上榜" }));
+        return;
+      }
+      // 「我的名次」卡：上榜 / 已登录未入季 / 游客 三分支（⛔ 假数据——诚实缺省）
+      const pid = getPlayerId();
+      const mine = pid ? r.entries.find((e) => e.player_id === pid) : undefined;
+      const myCard = el("div", { className: "card", attrs: { style: "border-color:var(--accent)" } });
+      if (pid && mine) {
+        myCard.append(
+          el("div", { className: "card-k", text: "我的名次" }),
+          el("div", { className: "card-v", style: "font-size:18px", text: `第 ${mine.rank} 名 / 共 ${r.count} 人` }),
+          el("div", { className: "hint", text: `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}` }),
+        );
+      } else if (pid) {
+        myCard.append(
+          el("div", { className: "card-k", text: "我的名次" }),
+          el("div", { className: "hint", text: "已登录但未入季——到「我的·账号」入季领 100 万初始资金，入季即上榜" }),
+        );
+      } else {
+        myCard.append(
+          el("div", { className: "card-k", text: "我的名次" }),
+          el("div", { className: "hint", text: "游客走公共演示账户（不入榜）——注册并入季后，这里亮出你的名次" }),
+        );
+      }
+      out.append(myCard);
+      const wrap = el("div", { className: "tbl-wrap" });
+      const t = el("table");
+      const thead = el("thead");
+      const th = el("tr");
+      for (const x of ["名次", "玩家 id", "显示名", "净值", "负债", "权益"]) th.append(el("th", { text: x }));
+      thead.append(th);
+      const tb = el("tbody");
+      for (const e of r.entries) {
+        const tr = el("tr");
+        if (pid && e.player_id === pid) tr.className = "lb-me";   // 当前玩家行高亮
+        tr.append(el("td", { className: "mono", text: String(e.rank) }),
+          el("td", { className: "mono", text: e.player_id }),
+          el("td", { text: pid && e.player_id === pid ? `${e.display_name}（你）` : e.display_name }),
+          el("td", { className: "mono", text: e.nav }),
+          el("td", { className: "mono", text: e.debt }),
+          el("td", { className: "mono", text: e.equity }));
+        tb.append(tr);
+      }
+      t.append(thead, tb);
+      wrap.append(t);
+      out.append(wrap);
+      out.append(el("div", { className: "hint", style: "margin-top:8px", text: r.pricing }));
+    } catch (e) {
+      out.textContent = "";
+      out.append(el("div", { className: "empty", text: `排行榜不可得：${errText(e)}` }));
+    }
+    lbBtn.textContent = "⟳ 刷新排行榜";
+  });
+  lbBtn.click();   // 进面板自动加载（门面语义——点「排行」即见名单 ⛔ 先见空表+按钮）
+}
+
+
 export async function renderGameConsole(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("游戏主控台",

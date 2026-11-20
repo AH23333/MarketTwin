@@ -57,7 +57,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
         c.append(el("div", { className: "mono", attrs: { style: "font-size:12px;margin-top:6px;color:var(--ink-2)" }, text: `当前状态：${q.evidence}` }));
         c.append(el("div", { className: "hint", attrs: { style: "font-size:11px;margin-top:6px" }, text: q.hint }));
         if (q.target) {
-          const goLabel: Record<string, string> = { "p-auth": "去账号 →", "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-S.loan": "去贷款 →" };
+          const goLabel: Record<string, string> = { "p-auth": "去账号 →", "p-console": "去主控台 →", "p-trade": "去交易台 →", "p-loan": "去贷款 →" };   // B225：B219 拆分迁移损伤修（p-S.loan 死键——标签恒落「去做 →」默认）
           const go = el("button", { text: goLabel[q.target] ?? "去做 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
           go.addEventListener("click", () => {
             // B211：顶级导航改页签（data-page）——跨模块切路由键走事件（mt:goto-tab——

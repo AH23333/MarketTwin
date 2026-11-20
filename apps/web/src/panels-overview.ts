@@ -1,6 +1,7 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
 import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
@@ -8,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 import {
   S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
@@ -162,7 +163,7 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     actCard.append(el("div", { className: "hint", text: "任务状态不可得（未入季？）——到「管理区 · 游戏主控台」入季，或先交易热身。" }));
   }
   const quick = el("div", { className: "ov-quick" });
-  for (const [label, panel, anchor] of [["⚡ 去交易", "p-trade", "ov-go-trade"], ["🏆 看排行", "p-settle", ""], ["🎭 盲盘揭示", "p-reveal", ""], ["🏦 两融借款", "p-S.loan", ""]] as const) {
+  for (const [label, panel, anchor] of [["⚡ 去交易", "p-trade", "ov-go-trade"], ["🏆 看排行", "p-leaderboard", ""], ["🎭 盲盘揭示", "p-reveal", ""], ["🏦 两融借款", "p-loan", ""]] as const) {
     const qb = el("button", { text: label, className: "btn", attrs: anchor ? { id: anchor } : {} });
     qb.addEventListener("click", () => goto(panel));
     quick.append(qb);
@@ -184,22 +185,50 @@ async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<v
   const css = getComputedStyle(document.documentElement);
   const series: Array<{ label: string; points: LinePoint[]; color: string }> = [];
   const notes: string[] = [];
+  // B225/卷12 G-02：失败分类计数（文案分因——全忙/全空/混合三态终文各归位）
+  let busyN = 0;
+  let emptyN = 0;
   for (const b of boards) {
-    try {
-      const r = await api.dataIndex(b.board, 60);
-      if (!r.points.length) { notes.push(`${b.label} 无数据`); continue; }
-      const basePx = parseFloat(r.points[0].avg_close);
-      if (!(basePx > 0)) { notes.push(`${b.label} 基价异常`); continue; }
-      series.push({
-        label: b.label,
-        color: css.getPropertyValue(b.colorVar).trim() || "#888",
-        points: r.points.map((p, i) => ({ t: p.ts, y: (parseFloat(p.avg_close) / basePx) * 100 })),
-      });
-    } catch { notes.push(`${b.label} 不可得`); }
+    // B225/卷12 G-02：瞬时失败自愈重试——首败等 2s 再试 1 次（500 锁竞争实测 ~1s 自愈、
+    // 网络抖动/超时同类——卷 12 补记双层根因之②：catch 归一「不可得」零重试吞错面）。
+    let r: DataIndexView | null = null;
+    let errLast: unknown = null;
+    for (let attempt = 0; attempt < 2 && r === null; attempt++) {
+      if (attempt > 0) await new Promise<void>((res) => setTimeout(res, 2000));
+      try { r = await api.dataIndex(b.board, 60); } catch (e) { errLast = e; }
+    }
+    if (r === null) {
+      // 分因（errText 人话面归类 ⛔ 码面直判）：正忙/超时 ⇒ 已重试提示；还没生成 ⇒ 空数据话术；
+      // 其余 ⇒ 原样人话（诚实归因）
+      const msg = errText(errLast);
+      if (/没能送达|正忙|出了点意外|暂时不可用/.test(msg)) {
+        notes.push(`${b.label} 服务正忙（已自动重试）`);
+        busyN++;
+      } else if (/还没生成/.test(msg)) {
+        notes.push(`${b.label} 还没数据`);
+        emptyN++;
+      } else {
+        notes.push(`${b.label} ${msg}`);
+      }
+      continue;
+    }
+    if (!r.points.length) { notes.push(`${b.label} 还没数据`); emptyN++; continue; }
+    const basePx = parseFloat(r.points[0].avg_close);
+    if (!(basePx > 0)) { notes.push(`${b.label} 基价异常`); continue; }
+    series.push({
+      label: b.label,
+      color: css.getPropertyValue(b.colorVar).trim() || "#888",
+      points: r.points.map((p, i) => ({ t: p.ts, y: (parseFloat(p.avg_close) / basePx) * 100 })),
+    });
   }
   legend.textContent = "";
   if (!series.length) {
-    hostEl.append(el("div", { className: "empty", text: "三盘曲线不可得——行情/快照未生成（跑数据管道后 ⟳ 刷新）" }));
+    // B225/卷12 G-02：终文分因——全忙（重试过仍忙）/全空（盘还没数据）/混合（跑管道后刷新）
+    hostEl.append(el("div", { className: "empty", text: busyN > 0
+      ? "三盘行情暂时拉不到——服务正忙（已自动重试一次）：稍后点 ⟳ 刷新再试"
+      : emptyN === boards.length
+        ? "三盘还没数据——开赛（或跑数据管道）生成行情后出现在这里"
+        : "三盘曲线不可得——行情/快照未生成（跑数据管道后 ⟳ 刷新）" }));
     legend.append(el("span", { className: "hint", text: notes.join(" · ") }));
     return;
   }
