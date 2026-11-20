@@ -906,7 +906,7 @@ export function helpHTML(): string {
   </div></details>
   <h3 style="font-size:15px">想上模型？两档工作台</h3>
   <p class="hint" style="font-size:13px;line-height:1.9;max-width:860px">
-  • <b>策略工作台</b>：不写代码——用白名单积木搭策略回测（确定性、防走私）。<br>
+  • <b>策略工作台</b>：不写代码——下拉选算子自动搭树（结构生成器）一键回测，也可直接编辑 JSON 算子树（15 个白名单算子，根必须 top_k——确定性、防走私）。<br>
   • <b>ML 实验室</b>：在浏览器里写 Python（numpy/sklearn 可用）训模型——模型只输出信号（目标仓位），<b>正式成绩只认服务端权威重跑</b>；数据集里埋了中性名陷阱列，误用即未来信息、成绩作废。配套问答见「教程」知识角（选修）。</p>
   <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">设计出处（工程文档索引）</summary>
   <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p></details>

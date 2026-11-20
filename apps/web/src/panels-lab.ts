@@ -140,7 +140,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
 export async function renderBacktest(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("策略工作台",
-    "积木回测：JSON 算子树（15 个白名单算子，根必须 top_k）→ 服务端执行（前视防线）→ 试验计数 N 递增；数据面 = 合成盘快照"));
+    "结构生成器搭树回测：下拉选算子自动生成策略树（也可直接编辑 JSON 算子树——15 个白名单算子，根必须 top_k）→ 服务端执行（前视防线）→ 试验计数 N 递增；数据面 = 合成盘快照"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "本地文件模式不支持回测" }),
@@ -166,11 +166,65 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
     },
   }) as HTMLTextAreaElement;
   ta.value = SAMPLE_DSL;
+
+  // ---- 结构生成器（L-01 名实不符收口：下拉选算子 → 自动填树——「不写代码」承诺兑现；JSON 编辑器留高级路径）----
+  const gen = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+  gen.append(el("div", { className: "card-k", text: "结构生成器（下拉选算子，自动搭树）" }),
+    el("p", { className: "hint", text: "选一个信号算子 → 自动生成 top_k 策略树填入下方编辑器；想搭更复杂的嵌套树（gt/and 等组合），直接改编辑器里的 JSON。" }));
+  const opSel = el("select", { attrs: { "aria-label": "选信号算子", style: "max-width:280px" } }) as HTMLSelectElement;
+  for (const g of GEN_OPS) {
+    const o = document.createElement("option");
+    o.value = g.op;
+    o.textContent = g.label;
+    opSel.append(o);
+  }
+  const opHint = el("span", { className: "hint", text: GEN_OPS[0].hint });
+  const paramIn = el("input", { attrs: { type: "number", min: "1", step: "1", value: GEN_OPS[0].paramDefault, "aria-label": "算子参数", style: "width:92px" } }) as HTMLInputElement;
+  const kIn = el("input", { attrs: { type: "number", min: "1", step: "1", value: "2", "aria-label": "持仓数 k", style: "width:92px" } }) as HTMLInputElement;
+  const rpIn = el("input", { attrs: { type: "number", min: "1", step: "1", value: "5", "aria-label": "调仓间隔", style: "width:92px" } }) as HTMLInputElement;
+  const genBtn = el("button", { text: "生成并填入", className: "btn" });
+  const genRow1 = el("div", { className: "row", style: "margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center" });
+  genRow1.append(el("span", { className: "hint", text: "信号算子：" }), opSel, opHint);
+  const genRow2 = el("div", { className: "row", style: "margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center" });
+  genRow2.append(el("span", { className: "hint", text: "参数：" }), paramIn,
+    el("span", { className: "hint", text: "持仓数 k：" }), kIn,
+    el("span", { className: "hint", text: "调仓间隔（bar）：" }), rpIn, genBtn);
+  gen.append(genRow1, genRow2);
+  const syncGen = (): void => {
+    const g = GEN_OPS.find(x => x.op === opSel.value);
+    if (!g) return;
+    opHint.textContent = g.hint;
+    paramIn.disabled = !g.paramKey;
+    paramIn.value = g.paramDefault;   // 切换算子回该算子缺省（参数语义随算子变——旧值不揣走）
+  };
+  opSel.addEventListener("change", syncGen);
+  genBtn.addEventListener("click", () => {
+    const g = GEN_OPS.find(x => x.op === opSel.value);
+    if (!g) { toast("未识别的算子", "err"); return; }
+    const k = Number(kIn.value);
+    const rp = Number(rpIn.value);
+    if (!Number.isInteger(k) || k < 1) { toast("持仓数 k 须为正整数", "err"); return; }
+    if (!Number.isInteger(rp) || rp < 1) { toast("调仓间隔须为正整数", "err"); return; }
+    let signal: DslNode;
+    if (!g.paramKey) {
+      signal = { op: g.op, args: g.op === "close" ? [] : [CLOSE_NODE], params: {} };
+    } else {
+      const p = Number(paramIn.value);
+      if (!Number.isInteger(p) || p < 1) { toast(`参数 ${g.paramKey} 须为正整数`, "err"); return; }
+      const params: Record<string, number> = {};
+      params[g.paramKey] = p;
+      signal = { op: g.op, args: [CLOSE_NODE], params };
+    }
+    const tree: DslNode = { op: "top_k", args: [signal], params: { k, rebalance_period: rp } };
+    ta.value = JSON.stringify(tree, null, 2);
+    toast(`已生成 top_k 策略树（信号 = ${g.op}）——可直接运行回测`, "ok");
+  });
+
   const sampleBtn = el("button", { text: "填入示例树（动量 top_k）", className: "btn" });
   const runBtn = el("button", { text: "运行回测", className: "btn btn-accent" });
   const row = el("div", { className: "row", style: "margin-top:10px;gap:10px" });
   row.append(sampleBtn, runBtn);
-  host.append(ta, row);
+  host.append(gen, ta, row);
   const out = el("div", { className: "col", style: "margin-top:16px" });
   host.append(out);
 
@@ -576,6 +630,37 @@ const SAMPLE_DSL: string = [
   '  "params": { "k": 2, "rebalance_period": 5 }',
   "}",
 ].join("\n");
+
+
+// ---- 结构生成器（L-01 收口）类型与算子元数据 ----
+
+// 三键树节点（本地生成 typing——服务端 dsl.py 白名单为唯一权威，前端只负责生成合法形态）
+interface DslNode {
+  op: string;
+  args: DslNode[];
+  params: Record<string, number>;
+}
+
+// close 叶节点原子（生成树的唯一叶子——三键完整）
+const CLOSE_NODE: DslNode = { op: "close", args: [], params: {} };
+
+interface GenOpDef {
+  op: string;            // DSL 算子名（与算子注册表 OPS_REF 同源白名单）
+  label: string;         // 下拉显示文本
+  paramKey: string;      // 参数键（"" = 无参数算子）
+  paramDefault: string;  // 参数缺省值
+  hint: string;          // 选中后的一句话解释
+}
+
+// 六信号算子下拉（生成的树 = top_k(信号(close), k, rp)——根恒 top_k；ops ⊆ OPS_REF 白名单）
+const GEN_OPS: GenOpDef[] = [
+  { op: "returns", label: "动量——近 n 日收益", paramKey: "n", paramDefault: "5", hint: "按近期涨幅截面排名——涨得越快越可能入选" },
+  { op: "sma", label: "简单滚动均值（n 日）", paramKey: "n", paramDefault: "5", hint: "均线信号的底料（比较类组合需编辑 JSON 用 gt/lt）" },
+  { op: "ema", label: "指数滚动均值（span）", paramKey: "span", paramDefault: "5", hint: "近价权重更大的均线" },
+  { op: "stdev", label: "波动率（n 日滚动标准差）", paramKey: "n", paramDefault: "5", hint: "数值越大波动越猛——选「最稳」需编辑 JSON 包一层 lt" },
+  { op: "cs_rank", label: "截面名次（当日降序名次）", paramKey: "", paramDefault: "", hint: "0 = 最强——直接按名次选" },
+  { op: "close", label: "收盘价（原始序列）", paramKey: "", paramDefault: "", hint: "不加工——价格本身当信号" },
+];
 
 
 // 示例模板（确定性 Ridge + 动量特征 + purged 切分——⛔ 引号内出现反引号/模板插值）

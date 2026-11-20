@@ -1,0 +1,21 @@
+PASS | L-01 生成器卡题头 | 
+PASS | L-01 副题生成器主路径 | 结构生成器搭树回测：下拉选算子自动生成策略树（也可直接编辑 JSON 算子树——15 个白名单算子，根必须 top_k）
+PASS | L-01 六算子下拉 | ['returns', 'sma', 'ema', 'stdev', 'cs_rank', 'close']
+PASS | L-01 下拉人话 label | ['动量——近 n 日收益', '简单滚动均值（n 日）', '指数滚动均值（span）', '波动率（n 日滚动标准差）', '截面名次（当日降序名次）', '收盘价（原始序列）']
+PASS | L-01 cs_rank 参数框禁用 | 
+PASS | L-01 ema 参数框恢复 | disabled=False value=5
+PASS | L-01 k=0 拒生成 toast | 持仓数 k 须为正整数
+PASS | L-01 生成树形态（top_k 根/close 叶/参数注入） | {   "op": "top_k",   "args": [     {       "op": "returns",       "args": [         {           "op"
+PASS | L-01 生成树缩进可读 | {
+  "op": "top_k",
+  "ar
+PASS | L-01 生成 toast | 已生成 top_k 策略树（信号 = returns）——可直接运行回测
+PASS | L-01 示例树按钮保留 | 
+PASS | L-01 cs_rank 无参生成 | {"op": "cs_rank", "args": [{"op": "close", "args": [], "params": {}}], "params": {}}
+PASS | L-01 回测指标卡 | 
+PASS | L-01 试验 N 记账卡 | 
+PASS | L-01 回测完成 toast | 回测完成——试验 N = 3（记账已落）
+PASS | L-01 帮助面「结构生成器」 | 
+PASS | L-01 帮助面 ⛔ 白名单积木 | 
+PASS | 全局零 pageerror | 
+== 18/18 ==
