@@ -20,6 +20,7 @@ import {
   renderReveal, renderTeaching, renderSettle, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
+import { SEASON_RE_FRONTEND } from "./panels-core.js";   // B221/C5：季号校验单源（⛔ 第二套正则）
 
 // ============================================================
 // boot：预检 + 装配
@@ -372,6 +373,17 @@ function refreshAfterIdentity(): void {
 // ---------- B202/C16 顶栏 HUD：现金 · 净值 · 行情日（资金锚常驻——切到任意页不失锚） ----------
 // 数据面 = account()（游客=演示账户）+ dataHealth LIVE max_ts；不可得 ⇒ 徽章隐藏（⛔ 假数据）。
 // 更新四面：boot / ⟳ 刷新 / 身份刷新（D207 单点）/ 首单成交（mt:first-fill）。
+
+// B221/C5（余量刻度收官——G123）：赛季余量纯派生——季末 = SYYYYQN 季度末日期
+// （Q1→3-31 / Q2→6-30 / Q3→9-30 / Q4→12-31——季号纯日历派生 ⛔ settle 口径）；
+// 世界今天 = 行情至（LIVE max）；差值 = 季末 − 今天（UTC 日期纯串面 ⛔ 时区——B183 同款）。
+function seasonQuarterEnd(sid: string): string | null {
+  if (!SEASON_RE_FRONTEND.test(sid)) return null;   // 非法季号 ⇒ 无刻度（⛔ 假数据）
+  const md = sid[6] === "1" ? "03-31" : sid[6] === "2" ? "06-30"
+    : sid[6] === "3" ? "09-30" : "12-31";
+  return `${sid.slice(1, 5)}-${md}`;
+}
+
 let hudSeq = 0;
 async function refreshHud(): Promise<void> {
   const chip = document.getElementById("hud-chip");
@@ -401,6 +413,16 @@ async function refreshHud(): Promise<void> {
     };
     row.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.nav)));
     if (liveMax) row.append(seg("行情至 ", liveMax));
+    // B221/C5：赛季余量刻度——季末 − 行情至（世界今天）；行情日不可得 ⇒ 无刻度
+    //（与「行情至」同降级 ⛔ 半真半假）；过季 ⇒ 如实「季末已过」。
+    const qEnd = seasonQuarterEnd(SEASON);
+    if (liveMax && qEnd) {
+      const daysLeft = Math.round((Date.parse(qEnd + "T00:00:00Z")
+        - Date.parse(liveMax + "T00:00:00Z")) / 86400000);
+      const q = seg("赛季余 ", daysLeft >= 0 ? `${daysLeft} 天` : "季末已过");
+      q.title = `${SEASON} 季末 ${qEnd}（日历天 · 展示派生）`;
+      row.append(q);
+    }
     chip.append(row);
     chip.hidden = false;
   } catch {
