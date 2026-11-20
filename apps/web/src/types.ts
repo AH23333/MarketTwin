@@ -94,16 +94,32 @@ export interface PositionView {
   symbol_id: string; qty: number; avail_qty?: number; cost_basis: string;
 }
 
+// B224/D154：融券空头视图（唯一出处 = server.py _shorts_view——trade 四动作/advance/
+// account 响应共用；金额 money 两位规范 Decimal 字符串）。fee_last_date = 最近计费日
+// （未计费 null——诚实缺省 ⛔ 假日期）。
+export interface ShortPositionView {
+  symbol_id: string;
+  qty: number;
+  avg_entry_price: string;
+  fee_paid: string;
+  fee_last_date: string | null;
+}
+
 export interface PendingOrderView {
   order_id: string; symbol_id: string; side: string; type: string; qty: number;
   tif: string; limit_price: string | null; stop_price: string | null;
 }
 
 // GET /season/{sid}/account —— 服务端权威（D106：⛔ 前端重算净值口径；margin 复用 ⛔ 第二套）
+// B224 接线（B223 审计实锤 additive 缺口）：player_id/shorts/short_margin_used 三键
+// 服务端已在（D173/D154）而前端零消费——本批补接线（可选 `?`：旧响应无键 ⇒ 降级）。
 export interface AccountStateView {
   season_id: string; account_id: string;
+  player_id?: string;
   cash: string;
   positions: PositionView[];
+  shorts?: ShortPositionView[];
+  short_margin_used?: string;
   loan_principal: string; loan_interest_accrued: string;
   pending_orders: PendingOrderView[];
   margin_ratio: string | null;

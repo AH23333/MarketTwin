@@ -1,0 +1,18 @@
+{
+ "season_id": "S2026Q4",
+ "snapshot": "b224-rollover-snapshot/snapshot.json",
+ "blind_bars": 24327,
+ "symbols": 901,
+ "rel_days": 27,
+ "settle": {
+  "sharpe": "-0.942306",
+  "cum_ret": "-0.070773",
+  "max_dd": "-0.102405",
+  "same_path_diverged": false,
+  "official_equals_server_rerun": true
+ },
+ "rank": {
+  "blind_percentile": 1.0,
+  "official_source": "BLIND"
+ }
+}

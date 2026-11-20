@@ -66,6 +66,22 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot",
     print(f"[2] extract: {len(symbols)} symbols, {len(raw_bars)} bars "
           f"(window [{b0}, {min(b1, settled_end)}])", flush=True)
 
+    # B224：完备 universe 过滤——停牌/次新缺日标的剔除（满格不变量：每 symbol×rel_day
+    # 必须齐——服务面 _recompute_metrics pivot 前提（D71「快照 ⛔ 缺格」同款约束上移
+    # 至提取面）；b028 时代数据天然满格 ⇒ 过滤零命中零漂移——既有证人不破坏）。
+    days_all = sorted({b["ts"] for b in raw_bars})
+    by_sym: dict = {}
+    for b in raw_bars:
+        by_sym.setdefault(b["symbol_id"], set()).add(b["ts"])
+    complete = {s for s, d in by_sym.items() if len(d) == len(days_all)}
+    raw_bars = [b for b in raw_bars if b["symbol_id"] in complete]
+    symbols = sorted(complete)
+    rep["steps"].append({"step": "complete_universe", "days": len(days_all),
+                         "symbols_kept": len(symbols),
+                         "sparse_dropped": len(by_sym) - len(complete)})
+    print(f"[2b] complete_universe: kept {len(symbols)}/{len(by_sym)} symbols "
+          f"({len(by_sym) - len(complete)} sparse dropped)", flush=True)
+
     # ③ 混淆（G032/D37——HMAC 派生 rand_id + rel_idx）
     blind_bars, secret_map = obfuscate(raw_bars, season_id=season_id, secret=SECRET)
     rep["steps"].append({"step": "obfuscate", "rand_ids": len(secret_map["symbols"]),

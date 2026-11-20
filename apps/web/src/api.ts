@@ -225,6 +225,14 @@ export const api = {
   sell(body: Record<string, string>): Promise<TradeResult> {
     return postJSON(`/season/${SEASON}/trade/sell`, body);
   },
+  // B224/D154：做空四动作后两动作（G059–G068 服务端全链路已就绪——本批前端接线）；
+  // body 形与 buy/sell 同构（symbol_id/qty/trade_date 必填 + 订单类型/有效期可选）。
+  short(body: Record<string, string>): Promise<TradeResult> {
+    return postJSON(`/season/${SEASON}/trade/short`, body);
+  },
+  cover(body: Record<string, string>): Promise<TradeResult> {
+    return postJSON(`/season/${SEASON}/trade/cover`, body);
+  },
   advance(tradeDate: string, pid: string = getPlayerId()): Promise<TradeResult> {
     const body: Record<string, string> = { trade_date: tradeDate };
     if (pid) body.player_id = pid;   // D178（B157）：玩家上下文贯穿（D173 body 可选键——空 = MVP 缺省）

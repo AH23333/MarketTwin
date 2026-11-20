@@ -1,0 +1,17 @@
+{
+ "season_id": "S2026Q4",
+ "synth_bars": 690,
+ "seed": "S2026Q4-alpha-scan",
+ "anchor_syms": 30,
+ "anchor_window": [
+  "2026-04-01",
+  "2026-06-30"
+ ],
+ "live_window": [
+  "2026-10-06",
+  "2026-11-13"
+ ],
+ "live_symbols": 901,
+ "sharpe_synth_audit": -0.709404,
+ "note": "B224 运营收口再生（alpha_scan 同构——S2026Q4 键）"
+}

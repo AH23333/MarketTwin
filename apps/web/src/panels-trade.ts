@@ -9,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, FillView, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, FillView, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, ShortPositionView } from "./types.js";
 import {
   S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
@@ -109,7 +109,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   grid.append(formCard, sideCard);
   host.append(grid);
 
-  formCard.append(el("div", { className: "card-k", text: "下单（买入/卖出——市价/限价/止损/止损限价 × 四种有效期）" }));
+  formCard.append(el("div", { className: "card-k", text: "下单（买入/卖出/融券做空/买券还券——市价/限价/止损/止损限价 × 四种有效期）" }));
   const fg = el("div", { className: "form-grid", attrs: { style: "margin-top:10px" } });
   formCard.append(fg);
 
@@ -321,7 +321,9 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     if (stopIn.value.trim()) b["stop_price"] = stopIn.value.trim();
     return b;
   }
-  async function act(kind: "buy" | "sell"): Promise<void> {
+  // B224/D154：四动作统一入口（buy/sell/short/cover——body 形同构；short/cover 为
+  // 做空面接线：融券卖出开空/买券还券平空，服务端 G059–G068 权威校验兜底）。
+  async function act(kind: "buy" | "sell" | "short" | "cover"): Promise<void> {
     // B196/D202：空表单预检（游客第一视角走查实锤：空表单回「下单失败：qty 非整数」不可解）；
     // 只拦明显空/非法——服务端校验权威维持
     const pre = currentBody();
@@ -329,9 +331,13 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     if (!/^\d+$/.test(pre["qty"]) || parseInt(pre["qty"], 10) <= 0) { status.textContent = "请输入数量（正整数股——例 100）"; return; }
     status.textContent = "…";
     try {
-      const r = kind === "buy" ? await api.buy(currentBody()) : await api.sell(currentBody());
+      const r = kind === "buy" ? await api.buy(currentBody())
+        : kind === "sell" ? await api.sell(currentBody())
+        : kind === "short" ? await api.short(currentBody())
+        : await api.cover(currentBody());
       tradeReceipt(receipt, status, r);
-      toast(kind === "buy" ? "买入回执已入账户" : "卖出回执已入账户", "ok");
+      const ACT_TXT: Record<string, string> = { buy: "买入", sell: "卖出", short: "融券做空", cover: "买券还券" };
+      toast(`${ACT_TXT[kind]}回执已入账户`, "ok");
       if (r.fills.length) {
         window.dispatchEvent(new CustomEvent("mt:first-fill"));   // B177 首单成交 → main 注册引导（先玩后注册）
         sfx("fill");   // B210/C10：成交确认音（🔇 静音闸在 audio.ts 内）
@@ -346,9 +352,15 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   }
   const buyBtn = el("button", { text: "买入", className: "btn btn-buy" });
   const sellBtn = el("button", { text: "卖出", className: "btn btn-sell" });
+  // B224/D154：做空双入口（A 股色惯例同源——开空 = 卖出方向绿、还券 = 买入方向红；
+  // 服务端 D154 融券费 checkpoint 计提/保证金占用权威在服务端——前端只做入口 ⛔ 校验拦截）
+  const shortBtn = el("button", { text: "融券做空", className: "btn btn-sell", attrs: { title: "融券卖出开空：先借券卖出，跌了赚差价；占用保证金并逐日计融券费" } });
+  const coverBtn = el("button", { text: "买券还券", className: "btn btn-buy", attrs: { title: "买券还券平空：买入等量券归还，了结空头" } });
   buyBtn.addEventListener("click", () => void act("buy"));
   sellBtn.addEventListener("click", () => void act("sell"));
-  actions.append(buyBtn, sellBtn);
+  shortBtn.addEventListener("click", () => void act("short"));
+  coverBtn.addEventListener("click", () => void act("cover"));
+  actions.append(buyBtn, sellBtn, shortBtn, coverBtn);
 
   // 挂单推进
   // B187（D11）：推进缺省日 = 信号日 + 1 天（UTC 锚——日期纯串面 ⛔ 时区，B183 同款）；
@@ -399,6 +411,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       vEl.style.color = danger ? "var(--danger)" : "var(--ok)";
       cards.append(c);
     }
+    // B224/D154：空头保证金占用仪表（服务端现读——⛔ 前端重算；旧响应无键 ⇒ 跳过降级）
+    if (S.acct.short_margin_used !== undefined) {
+      const smu = Number(S.acct.short_margin_used);
+      cards.append(card("空头保证金占用", Number.isFinite(smu) ? fmt.money(smu) : "—", "融券做空占用的保证金（服务端现读）"));
+    }
     sideCard.append(cards);
 
     const posWrap = el("div", { className: "tbl-wrap", attrs: { style: "max-height:340px" } });
@@ -430,6 +447,42 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     head.append(el("h2", { text: "持仓与挂单" }));
     sideCard.append(head, posWrap);
     sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "可卖数量为当前可卖出部分；当日买入的股票 T+1 锁定，次日可卖。现价/市值/盈亏按最新收盘快照派生（展示派生——净值以服务端为准）；行情不可得时三列显「—」。" }));
+
+    // B224/D154：融券空头台账（AccountStateView.shorts 键 additive——旧响应无键 ⇒ 跳过；
+    // 空数组 ⇒ 诚实空态行）。浮盈亏 =（开仓均价 − 现价）× 数量（空头跌了赚钱——方向与
+    // 多头相反）；现价 = quotes 共享缓存 join（posPnl 同源单点——行情不可得 ⇒ "—"
+    // 诚实缺省 ⛔ 假价）；融券费/计费日 = 服务端逐日 checkpoint 计提权威现读。
+    const shorts: ShortPositionView[] | undefined = S.acct.shorts;
+    if (shorts !== undefined) {
+      const swWrap = el("div", { className: "tbl-wrap", attrs: { style: "max-height:220px;margin-top:12px" } });
+      const stb = el("table");
+      const sh = el("tr");
+      for (const t of ["代码（空头）", "数量", "开仓均价", "融券费已计", "最近计费日", "现价", "浮盈亏"]) sh.append(el("th", { text: t }));
+      const sthead = el("thead"); const stbody = el("tbody");
+      sthead.append(sh);
+      for (const sv of shorts) {
+        const sp = posPnl({ symbol_id: sv.symbol_id, qty: sv.qty, cost_basis: sv.avg_entry_price });   // 共享缓存 join（现价单源——B205/D211① 同源纪律）
+        const entry = Number(sv.avg_entry_price);
+        const pnl = sp !== null && Number.isFinite(entry) ? (entry - sp.price) * sv.qty : null;
+        const tr = el("tr");
+        tr.append(
+          el("td", { className: "mono", text: sv.symbol_id }),
+          el("td", { className: "mono", text: fmt.int(sv.qty) }),
+          el("td", { className: "mono", text: fmt.money(sv.avg_entry_price) }),
+          el("td", { className: "mono", text: fmt.money(sv.fee_paid) }),
+          el("td", { className: "mono", text: sv.fee_last_date ?? "—" }),
+          el("td", { className: "mono", text: sp === null ? "—" : fmt.money(sp.price) }),
+          el("td", { className: `mono${pnl === null ? "" : pnl >= 0 ? " up" : " down"}`, text: pnl === null ? "—" : (pnl >= 0 ? "+" : "") + fmt.money(pnl) }));
+        stbody.append(tr);
+      }
+      if (shorts.length === 0) stbody.append(emptyRow("当前无融券空头（「融券做空」成交后在此列示）"));
+      stb.append(sthead, stbody);
+      swWrap.append(stb);
+      const shHead = el("div", { className: "panel-head" });
+      shHead.append(el("h2", { text: `融券空头（${shorts.length}）` }));
+      sideCard.append(shHead, swWrap);
+      sideCard.append(el("div", { className: "hint", attrs: { style: "margin-top:6px" }, text: "空头浮盈亏 =（开仓均价 − 现价）× 数量（展示派生——净值以服务端为准）；现价不可得时显「—」。融券费逐日计提（服务端权威），保证金占用见上方仪表。" }));
+    }
 
     const pendWrap = el("div", { className: "tbl-wrap", style: "margin-top:12px" });
     const ptb = el("table");
@@ -475,8 +528,10 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
   status.textContent = "";   // 成功路径清忙碌「…」（错误/预检路径 ⛔ 走本函数）
   receipt.textContent = "";
   receipt.removeAttribute("hidden");
-  receipt.className = `fill-receipt${r.action === "buy" ? " fill-receipt-buy" : r.action === "sell" ? " fill-receipt-sell" : ""}`;
-  const dir = r.action === "buy" ? "买入" : r.action === "sell" ? "卖出" : "推进撮合";
+  receipt.className = `fill-receipt${r.action === "buy" || r.action === "cover" ? " fill-receipt-buy" : r.action === "sell" || r.action === "short" ? " fill-receipt-sell" : ""}`;
+  // B224/D154：四动作方向文案（cover = 买入方向色、short = 卖出方向色——A 股惯例同源）
+  const dir = r.action === "buy" ? "买入" : r.action === "sell" ? "卖出"
+    : r.action === "short" ? "融券做空" : r.action === "cover" ? "买券还券" : "推进撮合";
   const head = el("div", { className: "fill-receipt-head" });
   head.append(
     el("span", { className: "fill-dir", text: dir }),
