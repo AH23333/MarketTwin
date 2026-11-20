@@ -719,7 +719,20 @@ export async function renderHealth(host: HTMLElement): Promise<void> {
   const t = el("table");
   const thead = el("thead");
   const th = el("tr");
-  for (const x of ["状态", "源", "盘", "条数", "标的数", "min ts", "max ts", "FRESH", "DELAYED", "STALE"]) th.append(el("th", { text: x }));
+  // B222/W14：十列列头 title 悬停人话（运维仪表盘→玩家可读——列名零变化，只加解释）
+  const headCells: Array<[string, string]> = [
+    ["状态", "灯 = 该源最新数据距读数时刻的新旧（天数规则见表下说明）"],
+    ["源", "数据源 id（pipeline 标识）"],
+    ["盘", "LIVE = 真实盘 / SYNTH = 模拟盘"],
+    ["条数", "该源该盘的 bar（K 线）总条数"],
+    ["标的数", "该源该盘覆盖的标的数量"],
+    ["min ts", "库内最早数据时间戳"],
+    ["max ts", "库内最新数据时间戳——行情页/交易页看到的行情就停在这里"],
+    ["FRESH", "新鲜分组的 bar 条数"],
+    ["DELAYED", "滞后分组的 bar 条数"],
+    ["STALE", "过期分组的 bar 条数"],
+  ];
+  for (const [label, title] of headCells) th.append(el("th", { text: label, attrs: { title } }));
   thead.append(th);
   const tb = el("tbody");
   for (const s of h.sources) {
@@ -746,6 +759,22 @@ export async function renderHealth(host: HTMLElement): Promise<void> {
     host.append(el("div", { className: "empty", text: "空库——暂无数据源记录（先运行数据管道入库）" }));
   }
   host.append(el("div", { className: "hint", style: "margin-top:12px", text: "状态灯 = 该源最新数据距读数时刻的日历日数（≤7 新鲜 / ≤30 滞后 / >30 过期）；FRESH/DELAYED/STALE = 各新鲜度分组的 bar 条数。" }));
+  // B222/W14（D228）：三灯玩家影响图例 + 与你何干——「滞后」徽章影响解释（滞后不是故障，
+  // 是免费数据源的正常状态）；公平句 = 同季同库，灯色只影响行情新旧 ⛔ 公平。
+  const impact = el("div", { className: "hint", style: "margin-top:12px" });
+  impact.append(el("div", { text: "灯色对你的影响：" }));
+  const impactRows: Array<[string, string, string]> = [
+    ["light light-green", "新鲜", "行情接近真实世界此刻——盘面所见即较新的市场"],
+    ["light light-yellow", "滞后", "行情快照停在较早的日期——交易与结算仍以库内数据为准，游戏内自洽"],
+    ["light light-red", "过期", "该源长期未更新——依赖它的盘面可能停在旧日期（免费数据源的常态，非故障）"],
+  ];
+  for (const [cls, label, why] of impactRows) {
+    const r = el("div", { style: "margin-top:4px" });
+    r.append(el("span", { className: cls, text: label }), el("span", { text: " " + why }));
+    impact.append(r);
+  }
+  impact.append(el("div", { style: "margin-top:8px", text: "与你何干：同一赛季所有玩家吃同一份数据库——灯色只影响你看到的行情新旧，不影响公平；你的下单、持仓、结算一律以库内数据为准。" }));
+  host.append(impact);
 }
 
 
