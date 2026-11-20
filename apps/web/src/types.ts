@@ -88,8 +88,8 @@ export interface TutorialQuestStatus {
 
 // 视图命名（G008/D30 防线：WIRE 契约类名 Bar/Fill/Reject/Position/AccountState 等 ⛔ 在此手写；
 // 下列 interface 是 HTTP 响应投影形——*View 后缀显式分道，⛔ 与契约语义混同）
-// ⚠ 盘上契约现读（B087 浏览器实测咬出）：GET /account positions 仅 symbol_id/qty/cost_basis
-// ——avail_qty 只在成交回执 positions 字段出现（server.py 349-358 vs 572-575 两形状不同）
+// B226/卷12 G-04：/account 与 /trade 回执 positions 两面同键（avail_qty additive 落位——
+// T+1 可卖真值服务端现读）；avail_qty? 可缺省 = 旧响应/极端缺省面兜底（消费点 ?? qty）。
 export interface PositionView {
   symbol_id: string; qty: number; avail_qty?: number; cost_basis: string;
 }

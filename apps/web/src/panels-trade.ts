@@ -427,7 +427,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const thead = el("thead"); const tbody = el("tbody");
     thead.append(h);
     for (const p of S.acct.positions) {
-      const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
+      const avail = p.avail_qty ?? p.qty;   // B226/G-04：/account additive avail_qty（T+1 真值服务端现读）——?? 兜底旧响应缺键面
       const locked = avail < p.qty;
       const tr = el("tr");
       const pn = posPnl(p);   // B205/C15：现价×数量——展示派生（服务端 nav 口径为准）

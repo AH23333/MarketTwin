@@ -61,7 +61,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     const tbody = el("tbody");
     for (const p of S.acct.positions) {
       const tr = el("tr");
-      const avail = p.avail_qty ?? p.qty;   // /account 无此键 ⇒ 缺省全可卖（回执面才有 T+1 真值——契约现读）
+      const avail = p.avail_qty ?? p.qty;   // B226/G-04：/account additive avail_qty（T+1 真值服务端现读）——?? 兜底旧响应缺键面
       const locked = avail < p.qty;
       const pn = posPnl(p);   // B205/C15：与交易台同源缓存
       const pnlCls = pn === null || !Number.isFinite(pn.pnl) ? "" : pn.pnl >= 0 ? " up" : " down";

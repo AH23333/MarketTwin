@@ -1246,6 +1246,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "account_id": st.account_id,
                         "cash": str(st.cash),
                         "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                       "avail_qty": p.avail_qty,   # B226/卷12 G-04：T+1 可卖真值 additive——与 /trade 回执面同键同源（kernel 持久账现读，⛔ 前端派生第二套）
                                        "cost_basis": str(p.cost_basis)}
                                       for p in st.positions],
                         "shorts": _shorts_view(st),             # D154 空头视图

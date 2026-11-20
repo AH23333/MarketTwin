@@ -1,0 +1,23 @@
+PASS G-07 首访开盒条在场（hasBox: true——⛔ B210 全量静默播种）
+PASS G-07 首访恰 1 张锁卡「🔒 第 3 日」（播种 totalDays-1——最新一日留仪式） | count=1 text='🔒 第 3 日'
+PASS G-07 开盒 = 当日马甲涨跌榜（🎭 行 ≥ 1——卷 14 换盒内物） | 🎭 rows=2/4
+PASS G-07 开盒摘要行在位（高/低/收 + 量——与宇宙均线同源派生）
+PASS G-07 调度表 5 行（手植 reveal_schedule 5 日） | rows=5
+PASS G-07 调度表状态列（3 已解锁 ✓ + 2 🔒 待解锁——C27 补齐） | unlocked=3 locked=2
+PASS G-07 标题「揭示调度（前 5 个交易日）」
+PASS G-07 QA 话术撤屏（「与快照记录一致 ✓」⛔ 上屏 + 无 ⚠——对拍一致）
+PASS G-04 游客首单成交回执在位
+PASS G-04 /account additive avail_qty == 0（当日买入 T+1 锁定——服务端真值） | pos={'symbol_id': '3000001', 'qty': 100, 'avail_qty': 0, 'cost_basis': '12.05'}
+PASS G-04 交易台持仓表可卖列「0（锁定）」（⛔ 卷 12「可卖列 = 100」撒谎） | cell='0（锁定）'
+PASS G-04 我的-账户可卖列「0 🔒」（两面同键同真值） | cell='0 🔒'
+PASS M-02 390 视口 #tabs 溢出（渐隐有存在意义） | scrollWidth=628 clientWidth=390
+PASS M-02 ::after 伪元素在位（content '""'——卷 13 fadeHint:false 误报裁决） | content='""'
+PASS M-02 未滚尽渐隐常驻（opacity 1） | opacity=1
+PASS M-02 滚到尾 at-end 淡出（class + opacity 0） | at-end=True opacity=0
+PASS M-03 file 模式落地 = p-market（⛔ 卷 13「总览死页」复辟疑） | p-market visible=True p-overview hidden=True
+PASS M-03 p-market 盲盘行情面板在位
+PASS M-03 标的表数据渲染（2 rand_id 行——手植快照装载成功） | rows=2
+PASS M-03 顶级页签归位（page-home aria-selected） | aria='true'
+PASS 零 pageerror（四场景）
+
+===== 21/21 =====

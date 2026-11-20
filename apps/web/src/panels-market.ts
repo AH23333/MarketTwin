@@ -237,28 +237,41 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
     let rv: Array<[string, number]> | null = null;
     try { rv = (await api.reveal(Math.min(25, s.reveal_schedule.length))).schedule; } catch { /* file 模式无拷贝映射——快照 schedule 即可用 */ }
     const daily = new Map<string, { hiSum: number; loSum: number; last: number; vol: number; n: number }>();
+    // B226/卷12 G-07 + 卷 14「换盒内物」：当日逐马甲收盘价（ts → rand_id → close）——
+    // 开盒主角从「全池均值统计数」（卷 14 实锤：与悬念无关）换成池内逐马甲动作（涨跌榜）。
+    const daySym = new Map<string, Map<string, number>>();
     for (const b of s.blind_bars) {
       let d = daily.get(b.ts);
       if (!d) { d = { hiSum: 0, loSum: 0, last: 0, vol: 0, n: 0 }; daily.set(b.ts, d); }
       d.hiSum += +b.high; d.loSum += +b.low; d.last += +b.close; d.vol += b.volume; d.n += 1;
+      let dm = daySym.get(b.ts);
+      if (!dm) { dm = new Map<string, number>(); daySym.set(b.ts, dm); }
+      dm.set(b.symbol_id, +b.close);
     }
     const dailySorted = [...daily.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1);
-    // B210/C27（游戏感增强批）：盲盘开箱条——新解锁交易日的开箱仪式（🔒 覆盖卡点击揭幕）；
-    // 揭示日数 = 快照现读（daily 条目数——⛔ 前端自算日历猜解锁）；已见数 = localStorage
-    // mt.reveal.seen.{sid} 本机持久；首访（无记录）静默播种 ⛔ 全量轰炸；开箱摘要口径与
-    // 宇宙均线同源派生（全池 high/low/close 均值 + 量——⛔ 第二套）。
+    // B210/C27 → B226/卷12 G-07 + 卷 14 升级：盲盘开箱条——新解锁交易日的开箱仪式（🔒 覆盖卡
+    // 点击揭幕）；揭示日数 = 快照现读（daily 条目数——⛔ 前端自算日历猜解锁）；已见数 =
+    // localStorage mt.reveal.seen.{sid} 本机持久；盒内物 = 当日马甲涨跌榜（卷 14 换物——
+    // ⛔ 全池均值统计数独占）；摘要口径与宇宙均线同源派生（⛔ 第二套）。
     const totalDays = dailySorted.length;
     const unboxKey = `mt.reveal.seen.${SEASON}`;
     let seenDays = totalDays;
     try {
       const rawSeen = localStorage.getItem(unboxKey);
       if (rawSeen === null) {
-        localStorage.setItem(unboxKey, String(totalDays));   // 首访播种——下次新解锁日才开箱
+        // 首访播种（B226/卷12 G-07 改）：最新一日留待开箱——首访也有开盒仪式 ⛔ 全量轰炸
+        //（B210 原全量静默播种 ⇒ 新玩家 hasBox=false「开盒缺席」——卷 12 实测实锤）。
+        seenDays = Math.max(0, totalDays - 1);
+        localStorage.setItem(unboxKey, String(seenDays));
       } else {
         seenDays = Number(rawSeen);
         if (!Number.isFinite(seenDays) || seenDays < 0) seenDays = 0;
       }
     } catch { /* 存不上 ⇒ 本次不开箱（⛔ 假仪式） */ }
+    // B226/G-07 走查前现读撤支：开盒持仓高亮标记结构性不可达——玩家持仓 = LIVE
+    // 真名（/trade 报价 LIVE——D103），盒内 movers.rid = 马甲 rand_id；真名↔马甲映射 =
+    // 服务端 secret（I6 ⛔ 序列化——卷 14 翻真名同族结论），揭示期前前端无从对照 ⇒
+    // 撤死支（诚实缺席 ⛔ 永不亮的假高亮）。
     if (seenDays < totalDays) {
       const strip = el("div", { className: "unbox-strip" });
       strip.append(el("div", { className: "unbox-title", text: `📩 盲盘有 ${totalDays - seenDays} 个新解锁交易日——点卡开箱` }));
@@ -266,15 +279,40 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
       for (let i = seenDays; i < totalDays; i++) {
         const d = dailySorted[i][1];
         const prev = i > 0 ? dailySorted[i - 1][1].last / dailySorted[i - 1][1].n : null;
-        const card = el("button", { className: "unbox-card", text: `🔒 第 ${i + 1} 日`, attrs: { title: "点击开箱——揭示当日全池行情摘要" } });
+        const card = el("button", { className: "unbox-card", text: `🔒 第 ${i + 1} 日`, attrs: { title: "点击开箱——看当日池内涨跌揭晓" } });
         card.addEventListener("click", () => {
           if (card.classList.contains("open")) return;
           card.classList.add("open");
           card.textContent = "";
           const closeAvg = d.last / d.n;
           const pctV = prev !== null && prev > 0 ? ((closeAvg - prev) / prev) * 100 : null;
+          card.append(el("b", { text: `第 ${i + 1} 日` }));
+          // 盒内物（卷 14「换盒内物」）：当日马甲涨跌榜——榜首/榜尾各 3（rand_id 是悬念主角，
+          // ⛔ 全池均值统计数独占）——玩家与悬念的正面接触点。
+          const movers: Array<{ rid: string; pct: number }> = [];
+          const curC = daySym.get(dailySorted[i][0]);
+          const prevC = i > 0 ? daySym.get(dailySorted[i - 1][0]) : undefined;
+          if (curC && prevC) {
+            for (const [rid, close] of curC) {
+              const pc = prevC.get(rid);
+              if (pc === undefined || !(pc > 0)) continue;
+              movers.push({ rid, pct: (close - pc) / pc * 100 });
+            }
+            movers.sort((a, b) => b.pct - a.pct);
+          }
+          if (movers.length) {
+            const shown = new Set<string>();
+            for (const mv of [...movers.slice(0, 3), ...movers.slice(-3).reverse()]) {
+              if (shown.has(mv.rid)) continue;
+              shown.add(mv.rid);
+              const row = el("div", { className: `mono unbox-d${mv.pct >= 0 ? " up" : " down"}` });
+              row.append(el("span", { text: `🎭 ${mv.rid} ${arrowTxt(mv.pct, fmt.pct(mv.pct))}` }));
+              card.append(row);
+            }
+          } else {
+            card.append(el("div", { className: "unbox-d", text: "首日无前收——涨跌榜从第 2 日起" }));
+          }
           card.append(
-            el("b", { text: `第 ${i + 1} 日` }),
             el("div", { className: "mono unbox-d", text: `高 ${fmt.money(d.hiSum / d.n)}｜低 ${fmt.money(d.loSum / d.n)}｜收 ${fmt.money(closeAvg)}` }),
             el("div", { className: "mono unbox-d", text: `量 ${fmt.big(d.vol)}${pctV === null ? "" : `｜收盘较前日 ${arrowTxt(pctV, fmt.pct(pctV))}`}` }),
           );
@@ -306,24 +344,31 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
     const tblWrap = el("div", { className: "tbl-wrap", style: "margin-top:16px" });
     const tb = el("table");
     const th = el("thead"); const thr = el("tr");
-    for (const t of ["序号", "揭示日"]) thr.append(el("th", { text: t }));
+    for (const t of ["序号", "揭示日", "状态"]) thr.append(el("th", { text: t }));
     th.append(thr);
     const tbody = el("tbody");
     const src = rv ?? s.reveal_schedule;
     for (const [idx, day] of src.slice(0, 25)) {
       const tr = el("tr");
-      tr.append(el("td", { className: "mono", text: idx }), el("td", { className: "mono", text: String(day) }));
+      const dayN = Number(day);
+      const unlocked = Number.isFinite(dayN) && dayN <= totalDays;   // 已进入盲盘窗 = 已解锁（C27：状态列补齐——原运维表无状态）
+      tr.append(el("td", { className: "mono", text: idx }),
+        el("td", { className: "mono", text: String(day) }),
+        el("td", { text: unlocked ? "已解锁 ✓" : "🔒 待解锁" }));
       tbody.append(tr);
     }
     tb.append(th, tbody);
     tblWrap.append(tb);
-    let agreeTxt = "";   // 真对拍（B111：原「API 与快照调度一致 ✓」未比对即声明——假声明纪律违规）
+    let mismatch = false;   // 真对拍（B111 原语义保留）：不一致才上屏 ⚠——一致 ✓ 是 QA 噪声，撤出玩家屏（B204 纪律）
     if (rv) {
       const rs = s.reveal_schedule;
-      const same = rv.length === rs.length && rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1]);
-      agreeTxt = same ? "——与快照记录一致 ✓" : "——⚠ 与快照记录不一致，以服务端为准";
+      mismatch = !(rv.length === rs.length && rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1]));
     }
-    { const ph = el("div", { className: "panel-head" }); ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 日${agreeTxt}）` })); host.append(ph); }
+    { const ph = el("div", { className: "panel-head" });
+      ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 个交易日）` }));
+      if (mismatch) ph.append(el("div", { className: "hint", text: "⚠ 揭示调度与快照记录不一致——以服务端为准" }));
+      host.append(ph); }
+    host.append(tblWrap);   // B226 走查咬点：调度表孤儿——tblWrap 建而未挂（B111 起整表 ⛔ 上屏；状态列升级随动修复）
   } catch (e) {
     host.append(el("div", { className: "empty", text: `揭示面加载失败：${errText(e)}` }));
   }
