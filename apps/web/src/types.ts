@@ -133,6 +133,12 @@ export interface FillView {
   // B206/C4①（服务端费用分项 additive——trade/advance fills 序列化随批）：
   // 回执卡逐层展示（佣金/印花税/过户费）；缺省（旧响应）⇒ 前端退 costs_total 单行如实降级。
   commission?: string; stamp_tax?: string; transfer_fee?: string;
+  // B220/C17（费用全分项 additive）：余六费层 + 价差/冲击两层 + D22 估计标记
+  // （true ⇒ 分项含估计口径层——回执标注「价差/冲击为估计口径」）；九键全在场 ⇒
+  // 全分项行，缺键 ⇒ 降级链（B206 三键层 → costs_total 单行）。
+  handling_fee?: string; regulatory_fee?: string; sec_fee?: string;
+  finra_taf?: string; spread_cost?: string; impact_cost?: string;
+  estimated_costs?: boolean;
 }
 export interface RejectView {
   order_id: string; reason: string; attempted_qty: number;

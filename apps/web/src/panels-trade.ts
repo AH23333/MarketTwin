@@ -9,7 +9,7 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, FillView, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
 import {
   S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
@@ -460,6 +460,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
 }
 
 
+// B220/C17：费用全分项九层键（FillView 费用键子集——标签映射见 tradeReceipt FEE_LAYERS）。
+type FillLayerKey = "commission" | "stamp_tax" | "transfer_fee" | "handling_fee"
+  | "regulatory_fee" | "sec_fee" | "finra_taf" | "spread_cost" | "impact_cost";
+
+
 // B206/C4①+W15（首胜反馈批）：tradeReceipt 从 status-line 一行字升级为回执卡——
 // 方向色块（买红卖绿 A 股惯例——btn-buy/btn-sell 同源）+ 逐笔成交明细 + 费用分项
 // （服务端 B206 additive：commission/stamp_tax/transfer_fee——costs_total 权威合计
@@ -491,12 +496,31 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
     body.append(line);
   }
   if (r.fills.length) {
-    // 费用分项：三键全在场才逐层（任一缺 ⇒ costs_total 单行如实降级 ⛔ 假分项）
+    // B220/C17（费用全分项）：九键全在场 ⇒ 逐层全分项（零层如实省略——Σ 非零层
+    // = costs_total 权威合计恒等）；旧响应三键（B206）⇒ 三层降级；再缺 ⇒
+    // costs_total 单行如实降级 ⛔ 假分项。价差/冲击为估计口径（D22 estimated_costs
+    // 标记）⇒ 行尾标注——教学关 5「半价差吃掉佣金」真实对位。
+    const FEE_LAYERS: Array<[string, FillLayerKey]> = [
+      ["佣金", "commission"], ["印花税", "stamp_tax"], ["过户费", "transfer_fee"],
+      ["经手费", "handling_fee"], ["证管费", "regulatory_fee"], ["SEC 费", "sec_fee"],
+      ["交易活动费", "finra_taf"], ["价差成本", "spread_cost"], ["冲击成本", "impact_cost"],
+    ];
+    const full = r.fills.every((f) => FEE_LAYERS.every(([, k]) => f[k] !== undefined));
     const hasBreak = r.fills.every((f) => f.commission !== undefined && f.stamp_tax !== undefined && f.transfer_fee !== undefined);
     const total = r.fills.reduce((s, f) => s + Number(f.costs_total), 0);
-    body.append(hasBreak
-      ? el("div", { className: "fill-fees mono", text: `费用分项：佣金 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.commission), 0).toFixed(2))} · 印花税 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.stamp_tax), 0).toFixed(2))} · 过户费 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.transfer_fee), 0).toFixed(2))}（合计 ${fmt.money(total.toFixed(2))}）` })
-      : el("div", { className: "fill-fees mono", text: `费用合计：${fmt.money(total.toFixed(2))}` }));
+    if (full) {
+      const parts: string[] = [];
+      for (const [label, k] of FEE_LAYERS) {
+        const v = r.fills.reduce((s, f) => s + Number(f[k]), 0);
+        if (v > 0) parts.push(`${label} ${fmt.money(v.toFixed(2))}`);
+      }
+      const est = r.fills.some((f) => f.estimated_costs === true);
+      body.append(el("div", { className: "fill-fees mono", text: `费用分项：${parts.join(" · ")}（合计 ${fmt.money(total.toFixed(2))}${est ? "；价差/冲击为估计口径" : ""}）` }));
+    } else {
+      body.append(hasBreak
+        ? el("div", { className: "fill-fees mono", text: `费用分项：佣金 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.commission), 0).toFixed(2))} · 印花税 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.stamp_tax), 0).toFixed(2))} · 过户费 ${fmt.money(r.fills.reduce((s, f) => s + Number(f.transfer_fee), 0).toFixed(2))}（合计 ${fmt.money(total.toFixed(2))}）` })
+        : el("div", { className: "fill-fees mono", text: `费用合计：${fmt.money(total.toFixed(2))}` }));
+    }
   }
   if (r.rejects.length) body.append(el("div", { className: "fill-reject mono", text: `拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，") }));
   if (r.pending.length) body.append(el("div", { className: "fill-pending mono", text: `挂单中 ${r.pending.length} 单` }));
