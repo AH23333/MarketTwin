@@ -93,6 +93,11 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   username TEXT NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS trade_receipts (
+  season_id TEXT NOT NULL, player_id TEXT NOT NULL, order_id TEXT NOT NULL,
+  response TEXT, created_at TEXT NOT NULL,
+  PRIMARY KEY (season_id, player_id, order_id)
+);
 """
 
 
@@ -2268,6 +2273,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                           limit_up=bool(r0["limit_up"]) or d_lu,
                           limit_down=bool(r0["limit_down"]) or d_ld)
                 action = parts[3]
+                # B231/MK-03（D237）：显式 order_id = 幂等键（重放返回首笔回执
+                # ——网络重试/双发恰一执行）；缺省派生 oid = 非幂等（每 POST =
+                # 独立新单——同 bar 加仓语义既有测试零漂移）。
+                oid_explicit = bool(body.get("order_id"))
                 oid = str(body.get("order_id") or
                           f"{sid}:{action}:{symbol_id}:{body['trade_date']}:{qty}")
                 otype_s = str(body.get("type", "MARKET")).upper()
@@ -2302,6 +2311,28 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                            else "main")   # O8 板别判定先例 + D114 北交所 bjb（8xx/43x/920xxx）
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
+                # B231/MK-03（D237）：order_id 幂等闸——claim-first（INSERT OR
+                # IGNORE 先占键：并发双发恰一执行——后到者阻塞至先到者 commit
+                # 后取回首笔回执；claim 与回执 UPDATE 同事务原子落库——闸拒绝
+                # 路径 close 不 commit = 占键回滚 ⛔ 烧键）。
+                if oid_explicit:
+                    _claimed = con.execute(
+                        "INSERT OR IGNORE INTO trade_receipts"
+                        " (season_id, player_id, order_id, response, created_at)"
+                        " VALUES (?, ?, ?, NULL, ?)",
+                        (sid, pid, oid,
+                         _dt.datetime.now(_dt.timezone.utc).isoformat())).rowcount
+                    if not _claimed:
+                        _row = con.execute(
+                            "SELECT response FROM trade_receipts"
+                            " WHERE season_id=? AND player_id=? AND order_id=?",
+                            (sid, pid, oid)).fetchone()
+                        con.close()
+                        if _row and _row[0] is not None:
+                            return self._json(200, json.loads(_row[0]))
+                        return self._json(409, {
+                            "error": f"⛔ order_id {oid} 正在处理中"
+                                     "（并发重复请求——稍后用同 order_id 重试取回执）"})
                 # D172：交易闸门——非 RUNNING ⛔ 交易（400 归一 D172 ③；无行 = RUNNING
                 # 向后兼容 D172 ②——既有交易证人零破坏）。
                 _gate = _season_status(con, sid)
@@ -2336,9 +2367,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # D183（B172 成就检测一）：赛季首笔成交（fills 非空——任意动作任意一边）
                 if res.fills:
                     _grant_achievement(con, pid, sid, "first_trade")
-                con.commit()
-                con.close()
-                return self._json(200, {
+                # B231/MK-03（D237）：显式 order_id ⇒ 回执落库（与 claim/账户写
+                # 同事务——commit 原子可见；重放 = 首笔回执逐键深等——完美幂等
+                # 语义：重试方拿到的就是首笔响应本身）。
+                payload = {
                     "season_id": sid, "action": action, "symbol_id": symbol_id,
                     "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
                     # B206/C4①（费用分项 additive）+ B220/C17（全分项）：回执卡
@@ -2369,7 +2401,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
-                                  for p in res.new_state.positions]})
+                                  for p in res.new_state.positions]}
+                if oid_explicit:
+                    con.execute(
+                        "UPDATE trade_receipts SET response=?"
+                        " WHERE season_id=? AND player_id=? AND order_id=?",
+                        (json.dumps(payload, ensure_ascii=False),
+                         sid, pid, oid))
+                con.commit()
+                con.close()
+                return self._json(200, payload)
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "trade" \
                     and parts[3] == "advance":
                 # D104 二期：时间推进端点（挂单成交机制——请求驱动：用户声明推进到
