@@ -2312,6 +2312,18 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
                 st = _load_account(con, sid, pid)
+                # B230/MK-02（D236）：历史重放闸——成交 bar ts ⫌ 账户游戏日
+                #（last_trade_date = 最近成交/推进 bar ts——kernel 单调锁保证
+                # 只进不退）。exec bar 早于游戏日 = 对已知历史走势重放成交
+                #（前视套利——zcode-found S1 MK-02）⇒ 400 人话拒；同 bar 续单
+                #（exec == 游戏日——加仓/减仓同价续作）⫌ 放行——多单同信号日
+                # 既有测试语义零漂移。
+                if st.last_trade_date and bar.ts < st.last_trade_date:
+                    con.close()
+                    return self._json(400, {"error": f"⛔ 信号日 {sig_day} 的成交日"
+                                             f"（{bar.ts}）早于账户游戏日"
+                                             f" {st.last_trade_date}"
+                                             "（历史重放 ⛔——请用游戏日当日或之后的信号日）"})
                 # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                 # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
                 # D184：行动窗口现读同走 es（read_actions 现金流透传 ⛔ 覆写）。
@@ -2407,6 +2419,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
                 st = _load_account(con, sid, pid)
+                # B230/MK-02（D236）：推进重放闸——推进日 ⫌ 账户游戏日
+                #（GTC 挂单在旧日 bar 成交/触发 = 同族历史重放面——挂单可
+                # 择已知低价日触发 = 前视套利）⇒ 400 人话拒；推进日 == 游戏日
+                #（同日重复推进幂等——D181 bot 闸同族）⫌ 放行。
+                if st.last_trade_date and \
+                        adv_day.isoformat() < st.last_trade_date:
+                    con.close()
+                    return self._json(400, {"error": f"⛔ 推进日 {adv_day} 早于账户游戏日"
+                                             f" {st.last_trade_date}"
+                                             "（历史重放 ⛔——请推进到游戏日当日或之后）"})
                 # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
                 # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
                 # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样

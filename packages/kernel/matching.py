@@ -107,9 +107,11 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
     server._profile_for）——融券保证金账户级净额合并需跨 symbol 画像 ratio；
     未注入 ⇒ 退化为本 symbol 画像（单 symbol 状态与旧 per-symbol 口径恒等）。
     """
-    # T+1 解锁：仅当进入新交易日（bar.ts ≠ last_trade_date ⇒ 幂等，同 bar 多次 step ⛔ 重复解锁）
+    # T+1 解锁：仅当进入更新的交易日（bar.ts > last_trade_date ⇒ 幂等，同 bar
+    # 多次 step ⛔ 重复解锁）。B230/MK-02（D236）：旧 bar ⛔ 触发解锁——时钟
+    # 倒放提前解锁 T+1 封死（`≠` 判定旧 bar 也解锁 = 潜在提前卖锁仓）。
     st = state
-    if bar.ts != st.last_trade_date:
+    if bar.ts > st.last_trade_date:
         unlocked = []
         for p in st.positions:
             unlocked.append(replace(p, avail_qty=p.avail_qty + p.bought_today, bought_today=0))
@@ -127,7 +129,9 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
         for o in all_orders:
             if o.tif not in (Tif.GTC,):
                 rejects.append(Reject(o.order_id, RejectReason.HALTED_PENDING, o.qty))
-        st = replace(st, pending_orders=pending, last_trade_date=bar.ts)
+        st = replace(st, pending_orders=pending,
+                     last_trade_date=bar.ts if bar.ts > st.last_trade_date
+                     else st.last_trade_date)   # B230/MK-02 单调锁：停牌面同守
         return StepResult((), tuple(rejects), CostBreakdown(), st, st.nav())
 
     # 涨跌停封单配额（G016 升级——D152：封板 ⛔ 二值全拒——封单比 hash 派生 ⇒
@@ -351,7 +355,10 @@ def step(state: AccountState, bar: Bar, orders: tuple[OrderIntent, ...],
                              + (replace(o, qty=remainder),))
 
     st = st.with_price(bar.symbol_id, bar.close)
-    st = replace(st, last_trade_date=bar.ts)
+    # B230/MK-02（D236）：账户游戏时钟单调锁——last_trade_date 只进不退
+    #（旧 bar step ⛔ 倒拨——历史重放面在内核层封死；服务层闸为第一道防线）。
+    st = replace(st, last_trade_date=bar.ts if bar.ts > st.last_trade_date
+                 else st.last_trade_date)
     return StepResult(tuple(fills), tuple(rejects), total, st, st.nav())
 
 

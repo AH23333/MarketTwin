@@ -253,9 +253,8 @@ def test_g088_black_swan_gap_and_carry(mk_srv):
                         "trade_date": f"{y}-01-05"})
     assert code == 200 and gap2["fills"]
     assert D(gap2["fills"][0]["price"]) == _px(D("21.5") * f)
-    code, adv5 = _post(url + f"/season/{sid}/trade/advance",
-                       {"trade_date": f"{y}-01-05"})
-    assert code == 200 and adv5["events"] == []          # 无事件日恒空
+    # B230/MK-02（D236）：推进须沿账户游戏时钟单调（历史重放闸）——exec 已至
+    # 1/6（ltd=1/6）⇒ 事件日推进（1/6 == 游戏日）在前，无事件日改 1/7（> 游戏日）。
     code, adv6 = _post(url + f"/season/{sid}/trade/advance",
                        {"trade_date": f"{y}-01-06"})
     assert code == 200
@@ -264,6 +263,9 @@ def test_g088_black_swan_gap_and_carry(mk_srv):
         "name": EVENTS["black_swan"][0],
         "description": EVENTS["black_swan"][1],
         "factor": str(f), "symbols": None}]
+    code, adv7 = _post(url + f"/season/{sid}/trade/advance",
+                       {"trade_date": f"{y}-01-07"})
+    assert code == 200 and adv7["events"] == []          # 无事件日恒空（1/7——模式年搜索保证无跳）
     code, carry = _post(url + f"/season/{sid}/trade/buy",  # 轨道维持（exec 1/7）
                         {"symbol_id": "3000001", "qty": 100,
                          "trade_date": f"{y}-01-06"})
