@@ -76,16 +76,19 @@ class Store:
         """每日等权均价（B215/D222——三盘叠图原料）：board 全标的当日 close 等权平均。
         展示派生原料（客户端归一化基 100 ⛔ 服务端代算口径——I5 注记义务在 web 层）；
         窗口 = 最近 N 个交易日（倒序 LIMIT 再正序外排——recent_bars 同族 ⛔「头 N」）；
-        board 隔离；空盘 ⇒ 空列表（诚实 ⛔ 假数据）。"""
+        board 隔离；空盘 ⇒ 空列表（诚实 ⛔ 假数据）。
+        B239/MK-06/EN-01（D245）：本方法曾是全类唯一无锁 con 消费面（B215 漏锁——
+        活路由 GET /data/index/* 并发锤 3/60-9/60 非法响应实锤）——补锁全类串行化归一。"""
         assert board in BOARD_VALUES
         n = int(days)
         if n <= 0:
             raise ValueError("days 须为正整数")
-        rows = self.con.execute(
-            "SELECT * FROM ("
-            "  SELECT ts, AVG(close) AS avg_close, COUNT(DISTINCT symbol_id) AS syms"
-            "  FROM bars WHERE board=? GROUP BY ts ORDER BY ts DESC LIMIT ?)"
-            " ORDER BY ts", [board, n]).fetchall()
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT * FROM ("
+                "  SELECT ts, AVG(close) AS avg_close, COUNT(DISTINCT symbol_id) AS syms"
+                "  FROM bars WHERE board=? GROUP BY ts ORDER BY ts DESC LIMIT ?)"
+                " ORDER BY ts", [board, n]).fetchall()
         return [{"ts": str(r[0]), "avg_close": str(r[1]), "symbols": int(r[2])} for r in rows]
 
     def source_health(self) -> list[dict]:

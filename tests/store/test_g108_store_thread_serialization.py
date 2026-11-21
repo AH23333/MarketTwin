@@ -88,6 +88,7 @@ def _hammer(store: Store) -> list[str]:
                 store.source_health()
                 store.read_bars("LIVE", f"T{i:05d}", "2026-01-01", "2026-01-28")
                 store.list_symbols("LIVE")
+                store.equal_weight_index("LIVE", 20)   # B239/MK-06/EN-01（D245）：锤面扩——原锤漏检全类唯一无锁法（G141② 锁完备扫封结构面）
         except Exception as e:  # noqa: BLE001
             errors.append(f"worker{i}: {e}")
 
