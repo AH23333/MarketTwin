@@ -87,7 +87,7 @@ def run(start=None, out_name="b034-us-expand") -> dict:
                 rows, src = fetch_sina(ticker)
             except Exception as e1:
                 rec["sina_err"] = str(e1)[:120]
-                rows, src = fetch_east(ticker, START, end_fetch)
+                rows, src = fetch_east(ticker, w_start, end_fetch)  # B246/EM-01：备源窗参数化——⛔ START 常量（显式 2y 窗在备源路径静默缩水 1y——sina 瞬断触发备源时整年丢失无告警）
                 src = SOURCE_EAST
             rec["source"] = src
             rec["fetched_rows"] = len(rows)

@@ -12,7 +12,8 @@
 # ⛔ gate 过闸 suspect 率审计（K016 对策——真水首跑 >1% 事故级处置——bjb ±30.5% 段位下
 #   真实行情 suspect 率应低）。
 # 东财 hist 中文列映射钉（K016 适配器纪律——列名映射 ⛔ 位置索引）：
-#   日期→ts / 开盘→open / 收盘→close / 最高→high / 最低→low / 成交量→volume（手——东财 hist 口径）
+#   日期→ts / 开盘→open / 收盘→close / 最高→high / 最低→low / 成交量→volume（手——东财 hist
+#   口径 → ×100 股归一 B246/EM-03——⛔ 手股并存 REPLACE 100× 漂移）
 #   成交额→amount（元）；adjust=""（不复权——库内 adj_factor 恒 1 口径 D49/B011）；halted 全 False
 #   （东财 hist 停牌日无行——gaps 语义——B054 先例）；limit_up/limit_down=False（gate 段位在 ingest 侧）。
 import datetime as dt
@@ -94,13 +95,17 @@ def _sina_all_bars(start: str, end: str) -> dict:
 
 
 def _row_to_raw(code: str, r) -> RawBar:
-    """东财 hist 行 → RawBar（中文列映射钉——⛔ 位置索引——K016 适配器纪律）。"""
+    """东财 hist 行 → RawBar（中文列映射钉——⛔ 位置索引——K016 适配器纪律；
+    volume 手→股归一 ×100——B246/EM-03：东财 hist 成交量手口径与 run_sina/run_eod
+    股口径并存 ⇒ 重跑同键 INSERT OR REPLACE 把股单位行覆写回手单位——量级 100×
+    漂移（B086/B088 修数同族——库内主口径 = 股）。"""
     return RawBar(
         symbol_id=code,
         ts=str(r["日期"]),
         open=D(str(r["开盘"])), high=D(str(r["最高"])),
         low=D(str(r["最低"])), close=D(str(r["收盘"])),
-        volume=int(r["成交量"]), amount=D(str(r["成交额"])),
+        volume=int(r["成交量"]) * 100,  # B246/EM-03：手→股归一（⛔ REPLACE 覆写回手单位 100× 漂移）
+        amount=D(str(r["成交额"])),
         adj_factor=D("1"),           # 库内 adj_factor 恒 1 口径（D49/B011）
         halted=False,                # 东财 hist 停牌日无行（gaps 语义——B054 先例）
         limit_up=False, limit_down=False,   # gate 段位在 ingest 侧（D82/D84/D114）

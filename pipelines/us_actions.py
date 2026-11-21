@@ -99,6 +99,13 @@ def run(out_name="b099-us-splits") -> dict:
         "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE'"
         " AND symbol_id LIKE 'US.%'").fetchall())
     existing = store.read_action_dates("LIVE", syms, US_START, yesterday)
+    # B246/EM-02：去重键类型感知——read_action_dates 返回 (sid, ts) 二元组无 type，
+    # 同日已入库 DIVIDEND 行 ⇒ SPLIT 腿被误判 already 吞腿（raw bars 拆股跳变无校正
+    # ⇒ 跨拆股日持仓假崩盘——D136 立刀背景复活；cn_actions.py 三元组口径对照）；
+    # SPLIT 腿只对既有 SPLIT 行去重。
+    existing_splits = {(str(r[0]), str(r[1])) for r in store.con.execute(
+        "SELECT symbol_id, ts FROM corporate_actions "
+        "WHERE board='LIVE' AND type='SPLIT' AND symbol_id LIKE 'US.%'").fetchall()}
     rep["syms_n"] = len(syms)
     rep["existing_us_action_dates"] = len(existing)
     print(f"[1] 库内 US 标的 {len(syms)} 只；window: [{US_START},{yesterday}]；"
@@ -130,7 +137,7 @@ def run(out_name="b099-us-splits") -> dict:
                     rejected.append({"symbol": sid, "ts": ts, "split_ratio": str(ratio),
                                      "reason": "qfq_factor_jump_but_bars_continuous"})
                     continue
-                if (sid, ts) in existing:
+                if (sid, ts) in existing_splits:   # B246/EM-02：SPLIT 腿类型感知去重（⛔ 无类型二元组吞腿）
                     agg["already"] += 1
                     continue
                 batch.append(dict(board="LIVE", symbol_id=sid, ts=ts, type="SPLIT",
