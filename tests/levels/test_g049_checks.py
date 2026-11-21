@@ -102,7 +102,7 @@ def test_run_level_check_dispatch_and_undefined():
     with pytest.raises(ValueError):
         run_level_check(9, whatever=1)                                 # 关 9 ⛔ 机检范围
     with pytest.raises(ValueError):
-        run_level_check(16, whatever=1)   # 未定义关卡（B063/B071/B077/B179 注册 11/12/13/14 后随动——原 11/14 已定义——B080 先例）
+        run_level_check(18, whatever=1)   # 未定义关卡（B063/B071/B077/B179/B252 注册 11/12/13/14/16/17 后随动——原 16 未定义形已落地，B080 先例）
 
 
 def test_mutation_arm_no_self_assessment_params():
@@ -117,8 +117,9 @@ def test_mutation_arm_no_self_assessment_params():
 
 
 def test_registry_covers_g049_scope():
-    # G049 判据清单：关 1–6/7/8/10/11/12/13/14（B063/B071/B077/B179 注册演进随动——
-    # 关 9/15 阅读关 ⛔ 机检范围）
-    assert sorted(LEVELS.keys()) == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14]
+    # G049 判据清单：关 1–6/7/8/10/11/12/13/14/16/17（B063/B071/B077/B179/B252
+    # 注册演进随动——卷 20 雷①：扩名单是正解 ⛔ 放宽成 >= 或删断言；关 9/15
+    # 阅读关 ⛔ 机检范围）
+    assert sorted(LEVELS.keys()) == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17]
     assert 9 not in LEVELS
     assert 15 not in LEVELS

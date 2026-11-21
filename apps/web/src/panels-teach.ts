@@ -91,9 +91,9 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   };
   refreshBtn.addEventListener("click", () => void loadQuests());
   await loadQuests();
-  // ---- 知识角（选修）：D188 15 关问答降级折叠区 ----
+  // ---- 知识角（选修）：D188 知识角问答降级折叠区（B252/T-01 后 17 关） ----
   const corner = el("details", { attrs: { style: "margin-top:18px" } });
-  corner.append(el("summary", { text: "知识角（选修）· 15 关问答——市场与回测陷阱（判定服务端引擎同源）", attrs: { style: "cursor:pointer;color:var(--ink-2)" } }));
+  corner.append(el("summary", { text: "知识角（选修）· 17 关问答——市场与回测陷阱（判定服务端引擎同源）", attrs: { style: "cursor:pointer;color:var(--ink-2)" } }));
   const cbox = el("div");
   corner.append(cbox);
   host.append(corner);
@@ -105,7 +105,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
 
 
 async function renderKnowledgeCorner(host: HTMLElement): Promise<void> {
-  // D188 互动化 15 关（D190 降级知识角选修）：顺序解锁问答——进度 localStorage
+  // D188 互动化知识角问答（D190 降级选修；B252/T-01 做空双关 16/17 后 17 关）：顺序解锁问答——进度 localStorage
   // 客户端自治（问答本就是自测性质 ⛔ 影响真实游戏状态——与服务端事实派生的
   // 主线任务链分道）；file 模式已在 renderTeaching 前置拦（到这里必为 api）。
   host.textContent = "";

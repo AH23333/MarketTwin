@@ -184,6 +184,50 @@ def check_14_signals_only(*, submitted_artifact, authority) -> CheckResult:
                                     "authority": authority})
 
 
+# ---------- 关 16：先卖后买（D154 做空四动作——B252/T-01 · 卷 20 成品） ----------
+
+def check_16_short_cover_roundtrip(*, fills_short, fills_cover, rejects) -> CheckResult:
+    """关 16 体验关：SHORT 与 COVER 均真实成交且零拒单 = 完成触发（纪律②：
+    引擎结果如实返回——拒单也是课，过关条件是「两笔都成了」）。fixture 仿写
+    （卷 20 A/B 路二选一——B 路：教学面零库表零会话〔B178 纪律〕，证据 = 关 1/4
+    同款列表键形；⛔ A 路 DB 真跑破坏无状态纪律）。"""
+    passed = bool(fills_short) and bool(fills_cover) and not rejects
+    return CheckResult(16, passed, {"fills_short": len(fills_short),
+                                    "fills_cover": len(fills_cover),
+                                    "rejects": len(rejects)})
+
+
+# ---------- 关 17：130% 维保线（D158——B252/T-01 · 卷 20 成品——判定关） ----------
+
+def check_17_short_liquidation_line(*, cash, short_qty, short_entry, price) -> CheckResult:
+    """关 17 判定关：玩家预期与引擎真实判定一致——同源直调 kernel.shorts
+    （short_maintenance_ratio + liquidate_shorts ⛔ 重实现公式——K016 族防线，
+    关 12 判例同款：独立重算 = 教学面第二套维保口径，D158 语义漂移隐患）。
+    fixture：cash + 空头 qty@entry（卷 20 数值：现金 200,000 + 10,000 股@10.00）；
+    price 注入两入口——ratio < 1.30 ⇔ liquidate_shorts 事件非空（恰等不触发
+    ——loan.check_margin_call 0.30 边界对称）。"""
+    from decimal import Decimal
+    from kernel.shorts import (SHORT_MAINTENANCE_RATIO, liquidate_shorts,
+                               short_maintenance_ratio)
+    from kernel.types import (AccountState, FeeTable, MarketProfile,
+                              ShortPosition)
+    st = AccountState(account_id="teach-l17", season_id="S-TEACH",
+                      cash=Decimal(str(cash)),
+                      shorts=(ShortPosition(
+                          symbol_id="600165", qty=int(short_qty),
+                          avg_entry_price=Decimal(str(short_entry))),))
+    px = Decimal(str(price))
+    price_for = lambda _s: px
+    profile_for = lambda _s: MarketProfile(market="CN_A", fees=FeeTable())
+    ratio = short_maintenance_ratio(st, price_for)
+    _, events = liquidate_shorts(st, price_for, profile_for)
+    passed = ratio is not None and ratio < SHORT_MAINTENANCE_RATIO and len(events) == 1
+    return CheckResult(17, passed,
+                       {"ratio": None if ratio is None else str(ratio),
+                        "line": str(SHORT_MAINTENANCE_RATIO),
+                        "liquidated": len(events)})
+
+
 # ---------- 注册表与统一入口 ----------
 
 LEVELS = {
@@ -200,6 +244,8 @@ LEVELS = {
     12: check_12_loan_risk,
     13: check_13_trade_cost_drag,
     14: check_14_signals_only,
+    16: check_16_short_cover_roundtrip,
+    17: check_17_short_liquidation_line,
 }
 
 

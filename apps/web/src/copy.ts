@@ -74,7 +74,7 @@ export interface RejectCopy {
   title: string;        // 一句话：发生了什么
   why: string;          // 为什么会这样
   next: string;         // 下一步
-  lesson?: RejectLesson;  // 关联课跳转（卷 19 注记 ②：新关 16/17 落地前该四条先隐藏——lesson 缺席即隐藏）
+  lesson?: RejectLesson;  // 关联课跳转（卷 19 注记 ②原「新关 16/17 落地前该四条先隐藏」——B252/T-01 关 16/17 落地后融券四条解封指向 16/17）
 }
 
 export const REJECT_COPY: Record<string, RejectCopy> = {
@@ -147,21 +147,25 @@ export const REJECT_COPY: Record<string, RejectCopy> = {
     title: "这个盘不开融券做空",
     why: "融券不是每个盘都开——当前这个盘（造境盘/面具盘）没有券源可借。",
     next: "做空去「真市」",
+    lesson: { level: 16, label: "关 16「先卖后买：倒着做一把」" },
   },
   "INSUFFICIENT_SHORT": {
     title: "还的比借的多",
     why: "买券还券的数量超过了你当前的空头持仓——没借来的券还不了。",
     next: "查空头台账的数量，按 ≤ 持仓量还券",
+    lesson: { level: 16, label: "关 16「先卖后买：倒着做一把」" },
   },
   "INSUFFICIENT_MARGIN": {
     title: "做空要交押金",
     why: "融券开仓需要保证金；你的可用保证金不足（真市规则：借券不是免费的）。",
     next: "减少做空数量，或先还一部分券释放保证金",
+    lesson: { level: 17, label: "关 17「130%：倒着做的安全绳」" },
   },
   "INSUFFICIENT_BORROW": {
     title: "可借的券被借光了",
     why: "每只票的可借池有容量上限——你的借券请求超过了剩余容量。热门做空标的经常发生。",
     next: "减少借券量，或换一只票",
+    lesson: { level: 16, label: "关 16「先卖后买：倒着做一把」" },
   },
 };
 

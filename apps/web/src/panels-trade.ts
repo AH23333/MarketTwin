@@ -687,14 +687,18 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
   }
   // B251/T-02（D158·卷 21 §三）：空头强平回执（liquidations 服务端权威——
   // ⛔ 无声改台账：被平了要说清〔卷 13 T1 拒单不解释 ⛔ 二次事故〕）。成品
-  // 文案：标题 + 保命闸人话 + 逐笔强平明细；关 17「130%：倒着做的安全绳」
-  // 「去上课」跳转延后 T-01（关未建——G152⑤ 纪律，B250 融券四条 lesson 同先例）。
+  // 文案：标题 + 保命闸人话 + 逐笔强平明细；「去上课 → 关 17」lesson 跳转
+  // B252/T-01 兑现（关 17「130%：倒着做的安全绳」落地——B251 时点关未建，
+  // G152⑤ 纪律延后同批回收）。
   if (r.liquidations?.length) {
     body.append(el("div", { className: "fill-reject mono", text: "⚠ 触发了 130% 维保线，引擎已替你全部回补" }));
     for (const lq of r.liquidations) {
       body.append(el("div", { className: "hint", text: `强平明细：${lq.symbol_id} ×${fmt.int(lq.qty)} @ ${fmt.money(lq.price)}（费用 ${fmt.money(lq.costs_total)}）` }));
     }
     body.append(el("div", { className: "hint", text: "强平不是市场不让你卖，是券商的保命闸先落了闸（不商量、不部分恢复）。" }));
+    const lqLesson = el("button", { text: "去上课 → 关 17「130%：倒着做的安全绳」", className: "fill-goto" });
+    lqLesson.addEventListener("click", () => focusTeachLevel(17));
+    body.append(lqLesson);
     toast("⚠ 空头触发 130% 维保线——已全部强平回补（详见回执）", "err");
   }
   // B227/G-05：推进回执语境行——市价单在下单当时已成交（回执即时），推进只处理挂单；

@@ -49,7 +49,7 @@ def test_g091_levels_list_and_payload_hygiene(srv):
     s, r = _call(srv, "GET", "/teaching/levels")
     assert s == 200
     lv = r["levels"]
-    assert [x["level"] for x in lv] == list(range(1, 16))       # 1-15 顺序链（B179 +L14/L15）
+    assert [x["level"] for x in lv] == list(range(1, 18))       # 1-17 顺序链（B179 +L14/L15；B252/T-01 +L16/L17 做空双关——卷 20）
     assert all(x["kind"] in ("action", "choice", "read") for x in lv)
     s, p = _call(srv, "GET", "/teaching/level/1")
     assert s == 200

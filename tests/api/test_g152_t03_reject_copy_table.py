@@ -84,12 +84,14 @@ def _vol19_rows() -> list[tuple[str, str, str, str]]:
 
 
 def _teaching_titles() -> dict[int, str]:
-    """teaching.py _LEVELS 关题映射（level→title——块限定：成就/示例舆情 ⛏ 计入）。"""
+    """teaching.py _LEVELS 关题映射（level→title——块限定：成就/示例舆情 ⛏ 计入；
+    B252/T-01 后 17 关——显式关号解析 ⛏ 位置推导）。"""
     block = re.search(r"^_LEVELS: dict\[int, dict\] = \{\n(.*?)^\}", TEACHING_PY, re.S | re.M)
     assert block, "_LEVELS 块未定位"
-    titles = re.findall(r'"title": "([^"]+)"', block.group(1))
-    assert len(titles) == 15, f"teaching 关题数意外: {len(titles)}"
-    return {i + 1: t for i, t in enumerate(titles)}
+    titles = {int(no): t for no, t in re.findall(
+        r'^    (\d+): \{[^}]*?"title": "([^"]+)"', block.group(1), re.M)}
+    assert len(titles) == 17, f"teaching 关题数意外: {len(titles)}"
+    return titles
 
 
 def _display_literals() -> list[tuple[str, str]]:
@@ -176,19 +178,25 @@ def test_g152_4_teach_jump_mechanism() -> None:
 
 
 def test_g152_5_lesson_targets_and_discipline() -> None:
-    """⑤ lesson 合法性：目标 ⊆ 现存关 + label 含实际关题 + 新关 16/17 引用先隐藏 + 工程词 ⛔ 入表。"""
+    """⑤ lesson 合法性：目标 ⊆ 现存关 + label 含实际关题 + 融券四条解封指向（B252 随动）
+    + 工程词 ⛔ 入表。"""
     entries = _copy_entries()
     titles = _teaching_titles()
     with_lesson = {c: e for c, e in entries.items() if "lesson_level" in e}
-    assert len(with_lesson) == 8, f"有 lesson 条目数意外: {sorted(with_lesson)}"
+    assert len(with_lesson) == 12, f"有 lesson 条目数意外: {sorted(with_lesson)}"
     for code, e in with_lesson.items():
         level = int(e["lesson_level"])
         assert level in titles, f"{code} lesson 指向不存在的关 {level}（关号漂移）"
         assert titles[level] in e["lesson_label"], \
             f"{code} lesson label 不含实际关题「{titles[level]}」: {e['lesson_label']!r}"
-    # 卷 19 注记 ②：新关 16/17（T-01 待建）落地前该四条先隐藏——lesson 缺席即隐藏
-    for code in ("SHORTING_DISABLED", "INSUFFICIENT_SHORT", "INSUFFICIENT_MARGIN", "INSUFFICIENT_BORROW"):
-        assert "lesson_level" not in entries[code], f"{code} 应隐藏 lesson（新关 16/17 待建）"
+    # B252/T-01 兑现：新关 16/17 落地 ⇒ 融券四条解封（卷 19 注记 ② 原隐藏态退场
+    # ——卷 20 §五互指：SHORTING_DISABLED/BORROW/SHORT→16，INSUFFICIENT_MARGIN→17）
+    expect = {"SHORTING_DISABLED": 16, "INSUFFICIENT_SHORT": 16,
+              "INSUFFICIENT_MARGIN": 17, "INSUFFICIENT_BORROW": 16}
+    for code, lv in expect.items():
+        assert "lesson_level" in entries[code], f"{code} 应有 lesson（关 16/17 已落地）"
+        assert int(entries[code]["lesson_level"]) == lv, \
+            f"{code} lesson 应指关 {lv}: {entries[code]['lesson_level']}"
     # 注记 ④：工程词 ⛔ 入表（引擎/服务端/画像/闸——工程面留代码注释）
     for code, e in entries.items():
         for field in ("title", "why", "next"):
