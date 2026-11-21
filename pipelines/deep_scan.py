@@ -155,7 +155,8 @@ def main():
         "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE' AND symbol_id LIKE 'US.%'").fetchall())
 
     actions_dates = {(str(r[0]), str(r[1])) for r in s.con.execute(
-        "SELECT symbol_id, ts FROM corporate_actions").fetchall()}
+        "SELECT symbol_id, ts FROM corporate_actions "
+        "WHERE type IN ('DIVIDEND', 'SPLIT')").fetchall()}  # B245/EM-08：type 过滤（D160——ST_HAT_ON/OFF 派生行 ⛔ 计除权预期；db.read_action_dates 同口径对拍）
     st_days = {(str(r[0]), str(r[1])) for r in s.con.execute(
         "SELECT symbol_id, ts FROM st_status").fetchall()}   # D161：正行 ST 日集（E104）
     acc_cn = _acc()

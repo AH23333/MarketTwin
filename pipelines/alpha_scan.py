@@ -80,11 +80,23 @@ def run() -> dict:
     rep: dict = {"season_id": SEASON_ID, "steps": []}
 
     # ① 锚点提取（训练段内 ⛔ holdout/embargo）+ synth 生成
-    syms = [str(r[0]) for r in store.con.execute(
-        "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE' "
+    # B245/EM-06：锚点完备过滤——原 LIMIT-only「任一根即入选」⇒ 停牌/次新缺行标的
+    # 入选 ⇒ generate() _anchor_matrix 缺行 raise（快照无法重产）；blind_snapshot
+    # complete_universe 防线同步（B224 先例）：满格标的（窗内 ts 全集齐）字典序
+    # 取前 N_ANCHOR_SYMS——不足如实缩量落账（anchor_complete 步 want/kept）。
+    anchor_days = [str(r[0]) for r in store.con.execute(
+        "SELECT DISTINCT ts FROM bars WHERE board='LIVE' "
         "AND symbol_id NOT LIKE 'US.%' AND symbol_id NOT LIKE '%.%' "
-        "AND ts BETWEEN ? AND ? ORDER BY symbol_id LIMIT ?",
-        [ANCHOR_START, TRAIN_END, N_ANCHOR_SYMS]).fetchall()]
+        "AND ts BETWEEN ? AND ? ORDER BY ts",
+        [ANCHOR_START, TRAIN_END]).fetchall()]
+    syms = [str(r[0]) for r in store.con.execute(
+        "SELECT symbol_id FROM bars WHERE board='LIVE' "
+        "AND symbol_id NOT LIKE 'US.%' AND symbol_id NOT LIKE '%.%' "
+        "AND ts BETWEEN ? AND ? GROUP BY symbol_id "
+        "HAVING count(DISTINCT ts) = ? ORDER BY symbol_id LIMIT ?",
+        [ANCHOR_START, TRAIN_END, len(anchor_days), N_ANCHOR_SYMS]).fetchall()]
+    rep["steps"].append({"step": "anchor_complete", "days": len(anchor_days),
+                         "want": N_ANCHOR_SYMS, "kept": len(syms)})
     anchor_rows = []
     for s in syms:
         for r in store.read_bars("LIVE", s, ANCHOR_START, TRAIN_END):
