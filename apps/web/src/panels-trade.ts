@@ -667,7 +667,7 @@ export async function refreshTwin(): Promise<void> {
 }
 
 
-// B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:S.acct-changed 随动共用单点）
+// B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:acct-changed 随动共用单点）
 function paintTwinMy(myRet: number | null, nav: string): void {
   S.twinLastMyRet = myRet;
   if (!S.twinRefs) return;

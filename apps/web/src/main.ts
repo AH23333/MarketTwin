@@ -20,7 +20,7 @@ import {
   renderReveal, renderTeaching, renderSettle, renderLeaderboard, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
-import { SEASON_RE_FRONTEND } from "./panels-core.js";   // B221/C5：季号校验单源（⛔ 第二套正则）
+import { SEASON_RE_FRONTEND, MT_ACCT_CHANGED } from "./panels-core.js";   // B221/C5：季号校验单源（⛔ 第二套正则）+ B238/NC-07（D244）：acct 事件名常量单源
 
 // ============================================================
 // boot：预检 + 装配
@@ -89,7 +89,7 @@ function maybeCoach(): void {
   // B212/D219：账户变动事件（下单/推进/借还/结算单点派发）——HUD/对照卡随动 +
   // 数据面板失效（截图实锤：借入 50,000 后重访账户页负债 0.00 vs 服务端 50,000——
   // tabWire 懒加载旧态；当前页 ⛔ 强刷（表单输入防清），非当前页失效即可）
-  window.addEventListener("mt:acct-changed", () => {
+  window.addEventListener(MT_ACCT_CHANGED, () => {   // B238/NC-01+NC-07（D244）：监听侧接共享常量——与派发侧（panels-core mtAcctChanged）单源耦合
     void refreshHud();
     void refreshTwin();
     for (const pid of ["p-account", "p-loan", "p-teach", "p-overview"]) {

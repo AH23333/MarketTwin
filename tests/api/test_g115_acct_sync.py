@@ -45,10 +45,11 @@ def test_g115_1_dispatch_points() -> None:
 
 
 def test_g115_2_listener() -> None:
-    """② 监听面——HUD/twin/数据面板三随动。"""
+    """② 监听面——HUD/twin/数据面板三随动（B238/G140 随动：监听侧消费共享常量
+    MT_ACCT_CHANGED——事件名常量单源，NC-07 孤立字面量盲点封死后证人锚随重构）。"""
     main = (SRC / "main.ts").read_text(encoding="utf-8")
-    assert 'window.addEventListener("mt:acct-changed"' in main
-    seg = main.split('window.addEventListener("mt:acct-changed"', 1)[1].split("});", 1)[0]
+    assert "window.addEventListener(MT_ACCT_CHANGED" in main
+    seg = main.split("window.addEventListener(MT_ACCT_CHANGED", 1)[1].split("});", 1)[0]
     assert "refreshHud()" in seg and "refreshTwin()" in seg, "HUD + 对照卡随动"
     for pid in ("p-account", "p-loan", "p-teach"):
         assert pid in seg, f"数据面板失效含 {pid}"

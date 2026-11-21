@@ -233,8 +233,13 @@ export function recentTradeDate(): Date {
 
 
 // B212/D219：账户变动事件——单点派发（main 监听：HUD/twin/数据面板失效）
+// B238/NC-01+NC-07（D244）：事件名收敛共享常量单源——B219 机械改名曾给派发侧
+// 事件名加 "S." 前缀而监听侧零改，六派发点整链致哑（G115 两侧零耦合全绿逃逸）。
+// 派发/监听两侧自此引用同一常量名——改名泄漏结构性绝根。
+export const MT_ACCT_CHANGED = "mt:acct-changed";
+
 export function mtAcctChanged(): void {
-  window.dispatchEvent(new CustomEvent("mt:S.acct-changed"));
+  window.dispatchEvent(new CustomEvent(MT_ACCT_CHANGED));
 }
 
 

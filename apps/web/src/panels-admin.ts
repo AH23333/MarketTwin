@@ -915,7 +915,7 @@ export function helpHTML(): string {
   <p class="hint" style="font-size:12px">玩法（docs/02）· 撮合与成本（docs/06）· 防过拟合（docs/07）· 治理（work/00）；不变量 I1–I6 在 work/01。</p></details>
   <details style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">开发者附录（面板 ↔ 服务端端点对照——B184 按钮文案已去路径，技术细节在此）</summary>
   <div class="hint" style="font-size:12px;line-height:2">
-  交易台：下单/推进 = <code>POST /season/{sid}/trade/(buy|sell)/advance</code> · 账户 = <code>GET /season/{sid}/account</code> · 借贷 = <code>POST /season/{sid}/S.loan/(borrow|repay)</code><br>
+  交易台：下单/推进 = <code>POST /season/{sid}/trade/(buy|sell)/advance</code> · 账户 = <code>GET /season/{sid}/account</code> · 借贷 = <code>POST /season/{sid}/loan/(borrow|repay)</code><br>   <!-- B238/NC-06（D244）：S.loan 泄漏清扫——B219 机械改名第二处漏网（真实路径 api.ts loan 端点无 S. 前缀） -->
   赛季结算面板：盲池分位 = <code>POST /season/{sid}/rank</code> · 结算 = <code>POST /season/{sid}/settle</code>（单结算带 player_id）<br>
   主控台：注册玩家 = <code>POST /player/register</code> · 入季 = <code>POST /season/{sid}/join</code> · 开赛/结算/归档 = <code>POST /season/{sid}/(open|settle|archive)</code> · 种 AI 对手 = <code>POST /season/{sid}/bots</code> · 状态/名单 = <code>GET /season/{sid}/(status|players)</code> · 排行榜/成绩单 = <code>GET /season/{sid}/(leaderboard|report)</code> · 历史赛季 = <code>GET /seasons</code> · 玩家档案 = <code>GET /player/{pid}</code><br>
   工作台：T1 回测 = <code>POST /season/{sid}/backtest</code> · ML 数据集/实验 = <code>GET|POST /season/{sid}/ml/(dataset|experiment)</code><br>

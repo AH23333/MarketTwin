@@ -64,7 +64,7 @@ def test_g116_3_independent_faults() -> None:
 
 
 def test_g116_4_freshness() -> None:
-    """④ 新鲜度——账户事件失效面含总览。"""
+    """④ 新鲜度——账户事件失效面含总览（B238/G140 随动：监听侧常量锚——同 G115②）。"""
     main = (SRC / "main.ts").read_text(encoding="utf-8")
-    seg = main.split('window.addEventListener("mt:acct-changed"', 1)[1].split("});", 1)[0]
+    seg = main.split("window.addEventListener(MT_ACCT_CHANGED", 1)[1].split("});", 1)[0]
     assert '"p-overview"' in seg, "总览入账户事件失效面（B212 总线同源）"
