@@ -62,7 +62,8 @@ def run(start=None, end=None, out_name="b036-backfill", lo=0, hi=None) -> dict:
 
     syms_all = sorted(str(r[0]) for r in store.con.execute(
         "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE'"
-        " AND symbol_id NOT LIKE 'US.%' AND symbol_id NOT LIKE '%.%'").fetchall())
+        " AND symbol_id NOT LIKE 'US.%' AND symbol_id NOT LIKE '%.%'"
+        " AND symbol_id NOT GLOB '92*'").fetchall())  # B244/EM-05：剔北交所 920xxx（baostock 无 BJB——裸码入选 = 每批无效请求 + empty_want_days 噪声）
     _hi = hi if hi is not None else len(syms_all)
     syms = syms_all[lo:_hi]
     rep["universe_n"] = len(syms)

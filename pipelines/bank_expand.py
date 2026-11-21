@@ -69,7 +69,9 @@ def run(start=None, end=None, out_name="b067-bank-expand") -> dict:
         rg = gate_bars(raw)
         agg["gate_rejected"] = len(rg.rejected)
         agg["gate_suspect"] = len(rg.suspect)
-        if raw and agg["gate_rejected"] > len(raw) * 0.01:
+        rate = agg["gate_suspect"] / max(agg["fetched"], 1)   # B244/EM-07：K016 报警接 gate_suspect（⛔ gate_rejected 键接错——事故级信号对 suspect 永不触发）；bjb_expand 同族键形
+        agg["suspect_rate"] = round(rate, 6)
+        if rate > 0.01:
             agg["suspect_rate_alarm"] = True   # K016 对策：真水首跑 suspect 率 >1% 事故级处置
         ing = dt.datetime.now(dt.timezone.utc)
         agg["upserted"] = store.upsert_bars([

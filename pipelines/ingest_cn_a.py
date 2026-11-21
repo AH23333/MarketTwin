@@ -183,6 +183,10 @@ def run(mode: str) -> dict:
                         for x in rep_g.accepted])
                     rec["bs_backfill"] = n
                     agg["bs_backfilled"] = agg.get("bs_backfilled", 0) + n
+                    for _, reason in rep_g.rejected:   # B244/EM-13：补取拒收并账（⛔ 计数丢弃回潮——与主路径 :154 同键形）
+                        agg["rejected"][reason] = agg["rejected"].get(reason, 0) + 1
+                    agg["suspect"] += len(rep_g.suspect)
+                    rec["gap_after"] = coverage_gap(store, sym, last_exp)   # B244/EM-13：补后复算 residual（⛔ 补了不检查——expand_universe :137 同族）
                 except Exception as e2:
                     rec["bs_error"] = str(e2)[:160]
         rep["results"].append(rec)
