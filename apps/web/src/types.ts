@@ -105,6 +105,15 @@ export interface ShortPositionView {
   fee_last_date: string | null;
 }
 
+// B251/T-02（D158）：空头强平事件视图（server.py advance 响应手构 dict——
+// kernel.shorts.ShortLiquidation dataclass 投影；触发 = 130% 维保线全平回补）。
+export interface LiquidationView {
+  symbol_id: string;
+  qty: number;
+  price: string;
+  costs_total: string;
+}
+
 export interface PendingOrderView {
   order_id: string; symbol_id: string; side: string; type: string; qty: number;
   tif: string; limit_price: string | null; stop_price: string | null;
@@ -120,6 +129,10 @@ export interface AccountStateView {
   positions: PositionView[];
   shorts?: ShortPositionView[];
   short_margin_used?: string;
+  // B251/T-02（D158）：空头维保比例（130% 线——融券面板仪表数据源；服务端
+  // 权威 ⛔ 前端重算）。null = 无空头（引擎 None 语义透传——仪表整行隐藏）；
+  // 旧响应缺键 ⇒ 跳过降级。
+  maintenance_ratio?: string | null;
   loan_principal: string; loan_interest_accrued: string;
   pending_orders: PendingOrderView[];
   margin_ratio: string | null;
@@ -183,6 +196,12 @@ export interface TradeResult {
   // = 维持担保比例（负债 0 ⇒ null ⛔ 伪比例）；旧响应缺键 ⇒ 跳过降级。
   margin_call?: boolean;
   margin_ratio?: string | null;
+  // B251/T-02（D158）：空头维保比例（trade 四动作/advance 响应顶层——advance
+  // 强平检查同闭包同值；空头 0 ⇒ null 透传；旧响应缺键 ⇒ 跳过降级）。
+  maintenance_ratio?: string | null;
+  // B251/T-02（D158）：空头强平回执（advance checkpoint——非空 = 触发 130%
+  // 维保线引擎全平回补；回执卡消费 ⛔ 无声改台账〔卷 13 T1 反面教材〕）。
+  liquidations?: LiquidationView[];
   positions?: PositionView[];
 }
 

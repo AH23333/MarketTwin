@@ -524,6 +524,27 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       if (shorts.length === 0) stbody.append(emptyRow("当前无融券空头（「融券做空」成交后在此列示）"));
       stb.append(sthead, stbody);
       swWrap.append(stb);
+      // B251/T-02（D158·卷 21 §二）：空头维保比例仪表（融券面板头部——台账之上；
+      // 服务端 maintenance_ratio 权威 ⛔ 前端重算；显示 = 回包字符串逐字 ⛔
+      // toFixed 二番舍入〔卷 21 验收 3〕；null ⇒ 整行隐藏〔未动用的杠杆不上屏
+      // 占视线〕）。三档沿用 HUD 既有色 ⛔ 新造第三套：≥1.50 绿「充足」（1.50
+      // 阈值 = 卷 20 关 17「150% 预警习惯」——教什么显什么两卷互指）；1.30~1.50
+      // 黄「贴线」；<1.30 红档（trade ⛔ 强平检查 ⇒ advance 前瞬态可见——引擎
+      // 将全平回补如实预告；强平后空头 0 ⇒ null 整行消失 + 回执卡交代）。
+      const mr = S.acct.maintenance_ratio;
+      if (mr != null) {
+        const v = Number(mr);
+        const tag = v >= 1.5 ? "充足"
+          : v < 1.3 ? "已破线——下次推进引擎将全平回补"
+          : "贴线——空头每涨 1%，这个数都在变小";
+        const col = v >= 1.5 ? "var(--ok)" : v < 1.3 ? "var(--danger)" : "var(--warn)";
+        const gauge = el("div", { attrs: { style: `margin-top:12px;padding:8px 10px;border:1px solid ${col};border-radius:8px;` } });
+        gauge.append(
+          el("div", { className: "mono", attrs: { style: `color:${col};font-weight:600` }, text: `维保 ${mr} · ${tag}` }),
+          el("div", { className: "hint", text: "空头维保比例 =（现金 + 多头市值）÷ 空头市值（130% 维保线——跌破引擎全平回补；数据服务端权威）" }),
+        );
+        sideCard.append(gauge);
+      }
       const shHead = el("div", { className: "panel-head" });
       shHead.append(el("h2", { text: `融券空头（${shorts.length}）` }));
       sideCard.append(shHead, swWrap);
@@ -664,6 +685,18 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
       body.append(el("div", { className: "fill-bot mono", text: `🤖 ${b.bot_id}（${b.strategy}）：${acts}——净值 ${fmt.money(b.nav)}` }));
     }
   }
+  // B251/T-02（D158·卷 21 §三）：空头强平回执（liquidations 服务端权威——
+  // ⛔ 无声改台账：被平了要说清〔卷 13 T1 拒单不解释 ⛔ 二次事故〕）。成品
+  // 文案：标题 + 保命闸人话 + 逐笔强平明细；关 17「130%：倒着做的安全绳」
+  // 「去上课」跳转延后 T-01（关未建——G152⑤ 纪律，B250 融券四条 lesson 同先例）。
+  if (r.liquidations?.length) {
+    body.append(el("div", { className: "fill-reject mono", text: "⚠ 触发了 130% 维保线，引擎已替你全部回补" }));
+    for (const lq of r.liquidations) {
+      body.append(el("div", { className: "hint", text: `强平明细：${lq.symbol_id} ×${fmt.int(lq.qty)} @ ${fmt.money(lq.price)}（费用 ${fmt.money(lq.costs_total)}）` }));
+    }
+    body.append(el("div", { className: "hint", text: "强平不是市场不让你卖，是券商的保命闸先落了闸（不商量、不部分恢复）。" }));
+    toast("⚠ 空头触发 130% 维保线——已全部强平回补（详见回执）", "err");
+  }
   // B227/G-05：推进回执语境行——市价单在下单当时已成交（回执即时），推进只处理挂单；
   // 0 成交 0 拒单若无此句，玩家把「无事可撮合」误读成「刚才没买上」（卷 12 走查实锤）。
   if (!r.fills.length && !r.rejects.length && dir === "推进撮合") {
@@ -671,7 +704,7 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
   }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。
-  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length && !r.bots?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
+  if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length && !r.bots?.length && !r.liquidations?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
   const foot = el("div", { className: "fill-receipt-foot" });
   foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.equity)}` }))   // D246/NC-04：回执净值 = equity 口径;
   const goto = el("button", { text: "去持仓看 ↓", className: "fill-goto" });

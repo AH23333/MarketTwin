@@ -328,22 +328,35 @@ def _accrue_loan_interest(st, as_of: str):
     return accrue_interest_days(st, as_of)
 
 
-def _maybe_liquidate_shorts(live_store, st, as_of: str):
-    """D158：维保比例不足自动强平空头（advance 唯一 checkpoint——计提/撮合后
-    存账前调用；trade 端点 ⛔ 检查——请求驱动 advance 语义 I4）。ratio =
-    (cash + Σ 多头 mv)/(Σ 空头 qty × 价) < 1.30 触发全平（恰等不触发——
-    loan.check_margin_call 边界对称）；价 = LIVE 最近 bar close（≤ as_of——
-    停牌缺口取最近收盘；无行情兜底 = 多仓 cost_basis / 空头 avg_entry——
-    nav 同款估口径）；零空头 / live_store 未注入 ⇒ no-op。
-    kernel.shorts.liquidate_shorts 单源（费用 COVER 买边——现金透支如实）。"""
+def _account_price_for(st):
+    """B251/T-02（D158）：无 store 兜底价面 = nav() 同款持久账价
+    （last_price ‖ 多仓 cost_basis / 空头 avg_entry）——与同响应 nav() 同基
+    ⛔ 撕裂读数（卷 21 雷②）。"""
+    def _pf(sym):
+        lp = st.price_of(sym)
+        if lp is not None:
+            return lp
+        p = st.pos(sym)
+        if p.qty > 0:
+            return p.cost_basis
+        return st.short(sym).avg_entry_price
+    return _pf
+
+
+def _shorts_price_for(store, st, as_of: str):
+    """B251/T-02（D158）：空头价面单源闭包——store = es/live_store（事件季
+    覆写价透传）；价 = LIVE 最近 bar close ≤ as_of（停牌缺口取最近收盘；
+    无行情兜底 = 多仓 cost_basis / 空头 avg_entry——nav 同款估口径）。
+    强平检查（liquidate_shorts）与响应 maintenance_ratio 键同闭包同 cache
+    一次取价（卷 21 雷②「两处必须同函数值」——检查后未变/变了都如实）；
+    store None ⇒ None（调用方 _account_price_for 兜底）。"""
     from decimal import Decimal as _D
-    from kernel.shorts import liquidate_shorts
-    if live_store is None or not st.shorts:
-        return st, ()
+    if store is None:
+        return None
     cache: dict = {}
     def _pf(sym):
         if sym not in cache:
-            rows = live_store.read_bars("LIVE", sym, "1900-01-01", as_of)
+            rows = store.read_bars("LIVE", sym, "1900-01-01", as_of)
             if rows:
                 cache[sym] = _D(str(rows[-1]["close"]))
             else:
@@ -351,6 +364,36 @@ def _maybe_liquidate_shorts(live_store, st, as_of: str):
                 cache[sym] = p.cost_basis if p.qty > 0 \
                     else st.short(sym).avg_entry_price
         return cache[sym]
+    return _pf
+
+
+def _maintenance_ratio_json(st, price_for):
+    """B251/T-02（D158·卷 21 §一）：空头维保比例回包单源——kernel.shorts.
+    short_maintenance_ratio 同源直调（⛔ API 层重实现）；账户级标量 ⛔ 塞
+    _shorts_view 逐列；空头 0 ⇒ None 原样透传（前端按缺省态渲染 ⛔ "1.00"
+    伪数）；money 两位随 kernel 自带（⛔ API 层二轮格式化——逐字等式验收）；
+    price_for None ⇒ nav() 同款持久账价兜底。"""
+    from kernel.shorts import short_maintenance_ratio
+    _pf = price_for if price_for is not None else _account_price_for(st)
+    r = short_maintenance_ratio(st, _pf)
+    return str(r) if r is not None else None
+
+
+def _maybe_liquidate_shorts(live_store, st, as_of: str, price_for=None):
+    """D158：维保比例不足自动强平空头（advance 唯一 checkpoint——计提/撮合后
+    存账前调用；trade 端点 ⛔ 检查——请求驱动 advance 语义 I4）。ratio =
+    (cash + Σ 多头 mv)/(Σ 空头 qty × 价) < 1.30 触发全平（恰等不触发——
+    loan.check_margin_call 边界对称）；价 = LIVE 最近 bar close（≤ as_of——
+    停牌缺口取最近收盘；无行情兜底 = 多仓 cost_basis / 空头 avg_entry——
+    nav 同款估口径）；零空头 / live_store 未注入 ⇒ no-op。
+    kernel.shorts.liquidate_shorts 单源（费用 COVER 买边——现金透支如实）。
+    B251/T-02：price_for 外注共享（advance 主分支与响应 maintenance_ratio
+    键同闭包——卷 21 雷②；缺省内部自建 = 既有调用零漂移）。"""
+    from kernel.shorts import liquidate_shorts
+    if live_store is None or not st.shorts:
+        return st, ()
+    _pf = price_for if price_for is not None \
+        else _shorts_price_for(live_store, st, as_of)
     return liquidate_shorts(st, _pf, _profile_for)
 
 
@@ -1325,6 +1368,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     _ratio = margin_ratio(st)              # D106：服务端权威（前端 ⛔ 重算净值口径）
                     from kernel.shorts import short_margin_used
                     _smu = short_margin_used(st, _profile_for)   # D154：逐 short 画像路由
+                    # B251/T-02（D158·卷 21 §一）：空头维保比例（130% 线仪表数据源
+                    # ——advance 强平检查同款价面：es 最近收盘 ≤ 账户游戏前沿
+                    # last_action_date（trade/advance 双入口 _apply_due_actions
+                    # 游标无条件推进〔:275/:292〕= 引擎已行至日——advance 响应
+                    # 同串 ⛔ "2999" 未来价泄漏/⛔ last_trade_date 无成交不推进
+                    # 〔B251 实测 11.00≠6.87 撕裂〕；空头 0 ⇒ None 透传；验收
+                    # 「引擎单源三方一致」kernel/UI/教学）。
+                    _es_acct = _event_store(con, live_store, sid)
+                    _smr = _maintenance_ratio_json(
+                        st, _shorts_price_for(_es_acct, st, st.last_action_date))
                     con.close()
                     return self._json(200, {
                         "season_id": sid, "player_id": pid,
@@ -1336,6 +1389,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                       for p in st.positions],
                         "shorts": _shorts_view(st),             # D154 空头视图
                         "short_margin_used": str(_smu),         # D154 保证金占用仪表
+                        "maintenance_ratio": _smr,              # B251/T-02：维保比例仪表（空头 0 ⇒ None）
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
                         "pending_orders": _pending_view(st),
@@ -2489,6 +2543,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # B231/MK-03（D237）：显式 order_id ⇒ 回执落库（与 claim/账户写
                     # 同事务——commit 原子可见；重放 = 首笔回执逐键深等——完美幂等
                     # 语义：重试方拿到的就是首笔响应本身）。
+                    # B251/T-02（D158·卷 21 §一）：维保比例回包刀——trade 四动作
+                    # 响应顶层账户级标量；价面 = advance 强平检查同款（es 最近
+                    # 收盘 ≤ bar.ts——执行日快照；卷 21 雷②「两处同函数值」）。
+                    _smr = _maintenance_ratio_json(
+                        res.new_state, _shorts_price_for(es, res.new_state, bar.ts))
                     payload = {
                         "season_id": sid, "action": action, "symbol_id": symbol_id,
                         "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
@@ -2519,10 +2578,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                          "debt": str(res.new_state.debt()),        # D246/NC-04 additive
                          "equity": str(res.new_state.equity()),    # D246/NC-04：净值=nav−负债（回执与 leaderboard 同口径）
                          "shorts": _shorts_view(res.new_state),   # D154 空头视图
-                        "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
-                                       "avail_qty": p.avail_qty,
-                                       "cost_basis": str(p.cost_basis)}
-                                      for p in res.new_state.positions]}
+                         "maintenance_ratio": _smr,   # B251/T-02：维保比例（空头 0 ⇒ None 透传）
+                         "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                        "avail_qty": p.avail_qty,
+                                        "cost_basis": str(p.cost_basis)}
+                                       for p in res.new_state.positions]}
                     if oid_explicit:
                         con.execute(
                             "UPDATE trade_receipts SET response=?"
@@ -2615,6 +2675,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         from kernel.loan import check_margin_call, margin_ratio
                         _mc = check_margin_call(st)
                         _mr = margin_ratio(st)
+                        # B251/T-02（D158）：同日 no-op 面维保比例（主分支同形——
+                        # es 最近收盘 ≤ 推进日；空头 0 ⇒ None 透传）。
+                        _smr = _maintenance_ratio_json(
+                            st, _shorts_price_for(es, st, adv_day.isoformat()))
                         from api.events import EVENTS as _EVENTS, roll_event as _roll
                         _ev_today = (_roll(sid, adv_day.isoformat(),
                                            live_store.list_symbols("LIVE"))
@@ -2640,11 +2704,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                              "equity": str(st.equity()),   # D255/G142：净值=nav−负债（主分支同形）
                              "margin_call": _mc,           # D255/AP-07：强平警告（同主分支）
                              "margin_ratio": str(_mr) if _mr is not None else None,   # D255：负债 0 ⇒ None ⛔ 伪比例
-                             "shorts": _shorts_view(st),
-                            "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
-                                           "avail_qty": p.avail_qty,
-                                           "cost_basis": str(p.cost_basis)}
-                                          for p in st.positions]})
+                              "shorts": _shorts_view(st),
+                              "maintenance_ratio": _smr,   # B251/T-02：主分支同形（空头 0 ⇒ None）
+                              "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                             "avail_qty": p.avail_qty,
+                                             "cost_basis": str(p.cost_basis)}
+                                            for p in st.positions]})
                     # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
                     # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
                     # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
@@ -2707,8 +2772,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # D158：自动强平空头（advance 唯一 checkpoint——计提/撮合后
                     # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
                     # D184：强平定价同走 es（事件季强平价 = 事件价——全链一致）。
+                    # B251/T-02（D158·卷 21 雷②）：价面单源——强平检查与响应
+                    # maintenance_ratio 键同闭包同 cache 一次取价（「检查后未变/
+                    # 变了都如实」；强平后空头 0 ⇒ None + liquidations 回执交代）。
+                    _pf_liq = _shorts_price_for(es, st, adv_day.isoformat())
                     st, liquidations = _maybe_liquidate_shorts(
-                        es, st, adv_day.isoformat())
+                        es, st, adv_day.isoformat(), _pf_liq)
                     # D255/AP-07（B249）：advance 面贷款保证金监控接线（「杠杆无
                     # 监控」另根收口——advance 响应原零贷款监控键：计息 checkpoint
                     # （D249）只管账、settle 面（D98 检查/D104 强平）管执行、
@@ -2719,6 +2788,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     from kernel.loan import check_margin_call, margin_ratio
                     _mc = check_margin_call(st)
                     _mr = margin_ratio(st)
+                    _smr = _maintenance_ratio_json(st, _pf_liq)   # B251/T-02：强平检查同闭包
                     _save_account(con, sid, st, pid)         # D173：pid 写回
                     bots_turn = _bots_turn(con, es, sid, adv_day)   # D181 回合（D184 事件价）
                     # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
@@ -2761,6 +2831,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "margin_call": _mc,            # D255/AP-07：强平警告（服务端权威——⛔ 前端重算）
                     "margin_ratio": str(_mr) if _mr is not None else None,   # D255：/account :1342 同形（负债 0 ⇒ None ⛔ 伪比例）
                     "shorts": _shorts_view(st),               # D154 空头视图
+                    "maintenance_ratio": _smr,   # B251/T-02：强平检查同闭包（卷 21 雷②；空头 0 ⇒ None）
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
                                    "cost_basis": str(p.cost_basis)}
