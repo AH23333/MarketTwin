@@ -381,6 +381,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!await confirmModal("确认批量结算（赛季收口）？",
       "settle 批量全员：该季全部账户跑完整结算管线（计息/强平）→ RUNNING→SETTLED 终态 → 战绩定版落表（名次/段位/奖牌——此后本季交易/推进/结算全闸拒）。重复批量结算利息重复计提如实。是否继续？")) return;
     settleAllBtn.textContent = "结算中…";
+    settleAllBtn.disabled = true;   // B237/FE-02（D243）：in-flight 防抖——批量结算重复计息面（finally 复位）
     try {
       const r = await api.settle({}, undefined, curSid());
       showSettle(r, `批量结算结果（${curSid()}）`);
@@ -389,7 +390,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshSeasons();
       mtAcctChanged();   // B212/D219：批量结算全玩家净值演化——HUD/twin/数据面板随动
     } catch (e) { toast(`结算失败：${errText(e)}`, "err", 5200); }
-    settleAllBtn.textContent = "批量结算·赛季收口";
+    finally { settleAllBtn.disabled = false; settleAllBtn.textContent = "批量结算·赛季收口"; }
   });
 
   settleOneBtn.addEventListener("click", async () => {
@@ -400,12 +401,14 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!await confirmModal(`确认单结算玩家 ${pid}？`,
       "单结算：只结算你这一份，赛季继续进行（其他玩家不受影响）；整季关闭走「批量结算·赛季收口」。是否继续？", false)) return;
     settleOneBtn.textContent = "结算中…";
+    settleOneBtn.disabled = true;   // B237/FE-02（D243）：in-flight 防抖（finally 复位）
     try {
       const r = await api.settle({}, pid, curSid());
       showSettle(r, `单结算结果（${pid}——RUNNING 维持）`);
       toast(`单结算完成：${pid}（RUNNING 维持）`, "ok");
+      mtAcctChanged();   // B237/FE-01（D243）：单结算成功 → 派发——计息/演化净值后 HUD/twin/懒加载面板随动（B212 六派发点外第七条漏网路径收口）
     } catch (e) { toast(`单结算失败：${errText(e)}`, "err", 5200); }
-    settleOneBtn.textContent = "单结算当前玩家";
+    finally { settleOneBtn.disabled = false; settleOneBtn.textContent = "单结算当前玩家"; }
   });
 
   archiveBtn.addEventListener("click", async () => {

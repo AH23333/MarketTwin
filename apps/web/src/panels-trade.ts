@@ -321,6 +321,29 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     if (stopIn.value.trim()) b["stop_price"] = stopIn.value.trim();
     return b;
   }
+  // B237/FE-02（D243）：in-flight 防抖——四动作飞行中全钮 disabled（双击物理
+  // 消除——非幂等操作双提交用户面收口；finally 复位 ⛔ 异常卡死）。
+  function setBusy(busy: boolean): void {
+    buyBtn.disabled = busy;
+    sellBtn.disabled = busy;
+    shortBtn.disabled = busy;
+    coverBtn.disabled = busy;
+  }
+  // B237/V-03（D243）：显式 order_id = 服务端幂等键（D237 claim-first——并发
+  // 双发恰一执行 + 同 oid 重放返首笔回执）。FE 每次新意图生成唯一 oid；失败
+  // 重发同单（kind + body 逐键全等——order_id 键除外）复用同 oid——网络丢响应
+  // 重试 ⛔ 双扣；换单/改量/成功后再点 = 新意图新 oid（有意连续同单加仓不受扰）。
+  let retryStash: { kind: string; body: Record<string, string>; oid: string } | null = null;
+  function newOid(): string {
+    return "fe-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+  function sameTradeBody(a: Record<string, string>, b: Record<string, string>): boolean {
+    const ka = Object.keys(a).filter(k => k !== "order_id");
+    const kb = Object.keys(b).filter(k => k !== "order_id");
+    if (ka.length !== kb.length) return false;
+    for (const k of ka) if (a[k] !== b[k]) return false;
+    return true;
+  }
   // B224/D154：四动作统一入口（buy/sell/short/cover——body 形同构；short/cover 为
   // 做空面接线：融券卖出开空/买券还券平空，服务端 G059–G068 权威校验兜底）。
   async function act(kind: "buy" | "sell" | "short" | "cover"): Promise<void> {
@@ -329,12 +352,18 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const pre = currentBody();
     if (!pre["symbol_id"]) { status.textContent = "请先点选或输入股票代码"; return; }
     if (!/^\d+$/.test(pre["qty"]) || parseInt(pre["qty"], 10) <= 0) { status.textContent = "请输入数量（正整数股——例 100）"; return; }
+    const st = retryStash;   // B237/V-03：失败同单复用判据（kind + body 全等 ⇒ 同 oid 重发）
+    const oid = st !== null && st.kind === kind && sameTradeBody(st.body, pre) ? st.oid : newOid();
+    const body = pre;
+    body["order_id"] = oid;
+    setBusy(true);
     status.textContent = "…";
     try {
-      const r = kind === "buy" ? await api.buy(currentBody())
-        : kind === "sell" ? await api.sell(currentBody())
-        : kind === "short" ? await api.short(currentBody())
-        : await api.cover(currentBody());
+      const r = kind === "buy" ? await api.buy(body)
+        : kind === "sell" ? await api.sell(body)
+        : kind === "short" ? await api.short(body)
+        : await api.cover(body);
+      retryStash = null;   // B237/V-03：成功 = 意图完成——再点新意图新 oid
       tradeReceipt(receipt, status, r);
       receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：首胜 3 秒——回执卡滚进视口（成交即见 ⛔ 靠用户回头找）
       const ACT_TXT: Record<string, string> = { buy: "买入", sell: "卖出", short: "融券做空", cover: "买券还券" };
@@ -348,7 +377,10 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       await renderSide();
       mtAcctChanged();   // B212/D219：账户变动 → HUD/twin/数据面板失效随动
     } catch (e) {
+      retryStash = { kind, body: pre, oid };   // B237/V-03：失败存意图——同单重点复用同 oid（服务端重放返首笔回执）
       status.textContent = `下单失败：${errText(e)}`;
+    } finally {
+      setBusy(false);   // B237/FE-02：飞行结束复位（成功/失败两路皆复）
     }
   }
   const buyBtn = el("button", { text: "买入", className: "btn btn-buy" });
@@ -376,6 +408,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
 
   async function adv(): Promise<void> {
     advBtn.textContent = "…";
+    advBtn.disabled = true;   // B237/FE-02（D243）：in-flight 防抖——推进飞行中钮 disabled（finally 复位 ⛔ 异常卡死）
     try {
       const r = await api.advance(advDay.value);
       tradeReceipt(receipt, status, r);
@@ -391,7 +424,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       await renderSide();
       mtAcctChanged();   // B212/D219：推进后净值/持仓/利息可能变——HUD/twin/数据面板随动
     } catch (e) { status.textContent = `推进失败：${errText(e)}`; }
-    advBtn.textContent = "推进挂单";
+    finally { advBtn.disabled = false; advBtn.textContent = "推进挂单"; }
   }
   advBtn.addEventListener("click", () => void adv());
 

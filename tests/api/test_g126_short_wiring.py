@@ -59,8 +59,10 @@ def test_g126_3_four_action_entry() -> None:
     assert "融券做空" in s, "「融券做空」按钮缺位"
     assert "买券还券" in s, "「买券还券」按钮缺位"
     assert "act(kind: \"buy\" | \"sell\" | \"short\" | \"cover\")" in s, "act 四动作分派缺位"
-    assert "api.short(currentBody())" in s
-    assert "api.cover(currentBody())" in s
+    # B237/G139 随动：act() 改消费单一 body（currentBody() + order_id 幂等键——
+    # V-03 接线）——证人锚随重构（api.short/api.cover 消费面不变）。
+    assert "api.short(body)" in s
+    assert "api.cover(body)" in s
 
 
 def test_g126_4_shorts_ledger() -> None:
