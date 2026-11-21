@@ -34,6 +34,17 @@ GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 MVP_ACCOUNT_ID = "mvp-player"
 PLAYER_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")   # D173：player_id 格式（用户自选 id）
 
+
+def _reject_json_constant(c: str):
+    """B233/AP-02（D239）：JSON 裸 NaN/Infinity/-Infinity 字面量拒收——
+    parse_constant 接线 body 门卫层（全部 raw_body 解析位 try/except 包裹
+    ⇒ 本函数 raise 归一 400     ⛔ 断连）。字符串形 "nan"/"Infinity" 门卫拦不住
+    ——由值闸拦（loan.py is_finite + limit/stop_price is_finite）：双层防线
+    （字面量门卫 + 字符串值闸），根因（卷 09 改判后真面）= 裸字面量放行后
+    NaN 有序比较抛 InvalidOperation 逃 except ValueError 即断连（AP-03 簇）、
+    Infinity 有序可比较真穿透金额面至 −∞/inf 落库——两层缺一即有洞。"""
+    raise ValueError(f"body ⛔ JSON 非有限数字面量 {c}（NaN/Infinity——B233/AP-02）")
+
 # B232/AP-01（D238）：per-(season,player) 写锁注册表——ThreadingHTTPServer 下
 # 同玩家并发请求（双击/双标签页/重试）RMW（load→mutate→save）串行化——⛔
 # last-writer-wins 整行覆写吞交易（zcode-found S1 AP-01）。粒度 = 玩家级（异玩家
@@ -1644,7 +1655,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 体验关 = 完成触发即过；判定关 = 预期与引擎判决对拍；阅读关 =
                 # 点了算读完（engine.check_passed=None 诚实缺省）。
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "answer" not in body:
@@ -1665,7 +1676,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # PBKDF2-HMAC-SHA256 per-user salt 落库 ⛔ 明文；幂等口径 =
                 # 同用户名同密码再注册 ⇒ 200 idempotent（异密码 ⇒ 400 ⛔ 覆写））。
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 for k in ("username", "password"):
@@ -1710,7 +1721,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # secrets.token_urlsafe(32)（I4 服务端权威——auth_sessions 落库
                 # 7 天 TTL；⛔ 回显密码哈希/salt）。
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 for k in ("username", "password"):
@@ -1759,7 +1770,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 for k in ("strategy_hash", "params_hash", "feature_versions",
@@ -1798,7 +1809,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:                                       # 平级分支自带 body 解析（B070）
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 events_enabled = body.get("events_enabled", False)   # D184 opt-in 闸
@@ -1855,7 +1866,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 carry = body.get("carry_over_players", True)
@@ -1971,7 +1982,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 防线：token 再注册已存在档案须归属相符（NULL/异主 ⇒ 403
                 # ⛔ 认领——拍板③ 旧档案保留不迁移）。
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 for k in ("player_id", "display_name"):
@@ -2034,7 +2045,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "player_id" not in body:
@@ -2086,7 +2097,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 from api import bots as _bots
@@ -2179,7 +2190,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:                                       # ⛔ len==4 分支不进 freeze 入口块
-                    body = json.loads(raw_body or b"{}")   #    ——自带 body 解析（B070 诊断实锤）
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)   #    ——自带 body 解析（B070 诊断实锤）
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "amount" not in body:
@@ -2228,7 +2239,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:                                       # len==4 分支自带 body 解析（B070）
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 for k in ("symbol_id", "qty", "trade_date"):
@@ -2318,15 +2329,22 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 try:
                     if otype_s in ("LIMIT", "STOP_LIMIT"):
                         limit_price = _D(str(body.get("limit_price", "")))
-                        if limit_price <= 0:
+                        # B233/AP-02（D239）：非有限拒——NaN 形原由本 except
+                        # 半防线捕 400（E3 实跑——InvalidOperation 系
+                        # ArithmeticError）；Infinity 形 = 真穿透：inf 有序可
+                        # 比较 → ≤0 闸 False 放行 → bar.low < inf 恒 True =
+                        # 无限价成交 ⇒ 现金 −∞ 落库（G135 变异③实锤）；is_finite
+                        # 前置 = 归一 400 + 防半防线退化（字符串形 "nan"/
+                        # "Infinity" 绕 JSON 门卫直达此处——值闸必拦）。
+                        if not limit_price.is_finite() or limit_price <= 0:
                             raise ValueError
                     if otype_s in ("STOP", "STOP_LIMIT"):
                         stop_price = _D(str(body.get("stop_price", "")))
-                        if stop_price <= 0:
+                        if not stop_price.is_finite() or stop_price <= 0:
                             raise ValueError
                 except (ValueError, ArithmeticError):
-                    return self._json(400, {"error": "limit_price/stop_price ⛔ 缺失或非正数"
-                                             "（type 语义必填——D104）"})
+                    return self._json(400, {"error": "limit_price/stop_price ⛔ 缺失、非正数或非有限（NaN/Infinity）"
+                                             "（type 语义必填——D104；B233/AP-02）"})
                 intent = OrderIntent(order_id=oid, symbol_id=symbol_id,
                                      side={"buy": Side.BUY, "sell": Side.SELL,
                                            "short": Side.SHORT,
@@ -2452,7 +2470,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "trade_date" not in body:
@@ -2621,7 +2639,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:                                       # 平级分支自带 body 解析（B070）
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "dsl" not in body:
@@ -2692,7 +2710,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 if "code" not in body or "weights" not in body:
@@ -2760,7 +2778,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
                 try:
-                    body = json.loads(raw_body or b"{}")
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 # D71：**server_rerun = 服务端重算**（B040 的 body 传 server_rerun 口径废止——
@@ -2915,7 +2933,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if sid in _rank_cache:
                     return self._json(200, {**_rank_cache[sid], "cache_hit": True})
                 try:
-                    body = json.loads(raw_body or b"{}")   # 解析即校验（rank ⛔ 使用）
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)   # 解析即校验（rank ⛔ 使用）
                 except Exception:
                     return self._json(400, {"error": "body ⛔ JSON"})
                 # D72：blind_percentile = 服务端重算（B040 的 body 传 percentile 口径废止）；

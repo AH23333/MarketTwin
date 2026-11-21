@@ -16,8 +16,14 @@ MARGIN_CALL_RATIO = Decimal("0.30")       # 强平线（D97 定案）
 
 def apply_borrow(state: AccountState, amount) -> AccountState:
     """借入：cash += amount、loan_principal += amount——⛔ amount ≤ 0 raise；
+    ⛔ 非有限（NaN/Infinity）raise（B233/AP-02 卷 09 改判后真面：字符串形
+    "nan" 绕 JSON 门卫直达此处——NaN 有序比较抛 InvalidOperation 逃
+    except ValueError 即断连（AP-03 簇）；Infinity 有序可比较、真穿透金额面
+    ——is_finite 前置归一 400；本层 = money 数学最终防线〔卷 10 NC-14 收口〕）；
     累计额度 ⛔ 超 BORROW_LIMIT raise（⛔ 静默 cap——显式拒绝）。"""
     amount = Decimal(str(amount))
+    if not amount.is_finite():
+        raise ValueError("borrow amount ⛔ 非有限数（NaN/Infinity）")
     if amount <= 0:
         raise ValueError("borrow amount ⛔ ≤ 0")
     total = state.loan_principal + amount
@@ -28,8 +34,13 @@ def apply_borrow(state: AccountState, amount) -> AccountState:
 
 def apply_repay(state: AccountState, amount) -> AccountState:
     """还款：利息优先（两融惯例——先还应计利息再还本金）；实际还款额 = min(amount, 总负债, cash)
-    （⛔ cash 不透支、⛔ 超额还款 cap——显式 min 语义非 raise——还款上限即负债）。"""
+    （⛔ cash 不透支、⛔ 超额还款 cap——显式 min 语义非 raise——还款上限即负债）。
+    B233/AP-02：⛔ 非有限（NaN/Infinity）raise——NaN min 比较抛
+    InvalidOperation 逃 except ValueError 即断连（AP-03 簇）；Infinity 有序
+    真穿透 ≤ 0 闸直达 min——is_finite 前置归一 400（NC-14 收口）。"""
     amount = Decimal(str(amount))
+    if not amount.is_finite():
+        raise ValueError("repay amount ⛔ 非有限数（NaN/Infinity）")
     if amount <= 0:
         raise ValueError("repay amount ⛔ ≤ 0")
     total_debt = state.loan_interest_accrued + state.loan_principal

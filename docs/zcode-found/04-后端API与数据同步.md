@@ -4,7 +4,7 @@
 > **编号：** AP-01~AP-20（原编号 A-01~A-20——避让 loomy 卷 12/13 既有 A/单字前缀）
 > **范围：** packages/api/server.py（2908 行全文）+ events.py + bots.py + teaching.py + ml_lab.py + scripts/serve.py，交叉 store/db.py、kernel/loan.py、experiment/ledger.py
 > **口径：** S1=劝退/资损/安全；S2=体验/可靠性；S3=打磨
-> **现读复核注记：** AP-01 **已修**（2026-11-21 B232/D238——per-(season,player) RLock 写锁注册表五面接线 + G134 五臂棘轮，见 AP-01 条 ✅ 已修留档）；AP-02（全文件无 parse_constant/is_finite，借款分支直透 body["amount"]）S1 于 2026-11-21 当前树复核**存活**。
+> **现读复核注记：** AP-01 **已修**（2026-11-21 B232/D238——per-(season,player) RLock 写锁注册表五面接线 + G134 五臂棘轮，见 AP-01 条 ✅ 已修留档）；AP-02 **已修**（2026-11-21 B233/D239——三层防线：parse_constant 门卫 16 位点 + limit/stop_price is_finite 值闸 + kernel loan is_finite 内核闸，见 AP-02 条 ✅ 已修留档）。
 
 ---
 
@@ -42,6 +42,8 @@
 - 建议方向: `apply_borrow/apply_repay` 与 limit_price/stop_price 解析处加 `.is_finite()` 校验，或 json.loads 用 `parse_constant` 拒 NaN/Inf。
 - 置信: 确证。
 - **现读复核 2026-11-21: 存活**（server.py/loan.py 无 parse_constant/is_finite 命中）。
+- **⚠️ 实跑改判（2026-11-21，实跑全程见卷 09 第一部分）**：本条「双闸全过 → NaN 落库」的机理**经实跑证伪**——Python decimal 对 NaN 的有序比较**抛 `decimal.InvalidOperation`**（ArithmeticError 子类；float NaN 比较恒 False 的语义不适用于 Decimal），首闸即炸、`_save_account` 永不执行，**账本损坏路径不存在**。实害 = 未捕获异常 → do_POST 无 catch-all → **连接重置**（归并 AP-03 簇）；trade 侧 NaN 限价另被 `server.py:2327 except (ValueError, ArithmeticError)` 捕成 400（半防线——E3 实跑：400 + pending 空）。**残余真面**：字符串形 `"nan"`（`Decimal(str("nan"))` 可构造）是否绕过——在途 B233 的 parse_constant 门卫 + is_finite 值闸正是对症修法；NC-14（卷 10）注记其内核层闸当前被 `if False: # MUTATION-G135-2` 变异臂禁用（流程中间态），收口批必须恢复并加棘轮。**定级改判 S1 → S2（异常路径无 HTTP 响应 + 字符串形穿透面），以 B233 落账验收为准。**
+- **✅ 已修留档（B233/D239/G135，2026-11-21）：** 三层防线（D239）——① **JSON 门卫**：`_reject_json_constant`（parse_constant 接线抛 ValueError）全 16 个 `json.loads(raw_body…)` 位点拒裸 `NaN`/`Infinity`/`-Infinity` 字面量（位点全 try/except 包裹 ⇒ 归一 400 ⛔ 断连）；② **价格值闸**：trade `limit_price`/`stop_price` `is_finite` 前置（NaN 形原由 except 半防线捕 400——回归棘轮防退化；**Infinity 形 = 本修真增量**：inf 有序可比较 → 原 ≤0 闸 False 放行 → `bar.low < inf` 恒 True = 无限价成交 ⇒ 现金 −∞ 落库——G135 变异③实锤）；③ **内核闸**：kernel/loan.py `apply_borrow`/`apply_repay` `is_finite` 前置归一 400（字符串形 `"nan"` 绕 JSON 门卫直达此层——NaN 有序比较抛 InvalidOperation 逃 `except ValueError` 即断连〔AP-03 簇〕——money 数学最终防线，**卷 10 NC-14 收口**：变异臂已恢复 + G135⑦⑧棘轮）。G135 八臂棘轮（门卫双位/借还字符串形/内核单元/限价 NaN/Infinity 无限价封死/STOP 族/源码三层接线计数）+ 变异 ×3 背书（拆门卫 ⇒ ①红；拆内核闸 ⇒ ②③⑦⑧红〔断连〕；拆价格闸 ⇒ ⑤⑧红〔④⑥ 由半防线保持绿——如实注记〕）→ revert 复绿；V-10 注释机理表述同步纠偏（代码注释 + G135 docstring 全改判版机理）。
 
 ### [AP-03] do_POST 无兜底异常处理：异常路径客户端收不到任何 HTTP 响应
 - 严重度: S2
