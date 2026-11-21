@@ -10,7 +10,8 @@ from pathlib import Path
 import duckdb
 
 from .schema import (BARS_COLUMNS, BARS_DDL, BOARD_VALUES, FRESHNESS_VALUES,
-                     CORPORATE_ACTIONS_DDL, TRADE_DATES_DDL, ST_STATUS_DDL)
+                     MARKET_VALUES, CORPORATE_ACTIONS_DDL, TRADE_DATES_DDL,
+                     ST_STATUS_DDL)
 
 _BAR_PLACEHOLDERS = ", ".join(["?"] * len(BARS_COLUMNS))
 
@@ -169,10 +170,16 @@ class Store:
 
     # ---------- 公司行动 ----------
     def upsert_actions(self, rows) -> int:
-        batch = [(r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),
-                  r["type"], r.get("per_share_cash"), r.get("split_ratio"),
-                  r["source_id"], r.get("ingested_at", dt.datetime.now(dt.timezone.utc)))
-                 for r in rows]
+        """rows: iterable[dict]；board 值域闸（B247/EM-11——upsert_bars 同款：
+        非法 board 行 REPLACE 成功但所有读面永不可见——行动丢失型静默缺陷
+        写入口统一拒绝，⛔ 幽灵行入库）。"""
+        batch = []
+        for r in rows:
+            if r["board"] not in BOARD_VALUES:
+                raise ValueError(f"非法 board：{r['board']}")   # B247/EM-11
+            batch.append((r["board"], r["symbol_id"], dt.date.fromisoformat(str(r["ts"])),
+                          r["type"], r.get("per_share_cash"), r.get("split_ratio"),
+                          r["source_id"], r.get("ingested_at", dt.datetime.now(dt.timezone.utc))))
         with self._lock:
             if batch:
                 self.con.executemany(
@@ -208,6 +215,11 @@ class Store:
 
     # ---------- 日历 ----------
     def upsert_trade_dates(self, market: str, rows, source_id: str) -> int:
+        """market 值域闸（B247/EM-11——CN_A|US_EQ 单源 schema.MARKET_VALUES：
+        拼错 market ⇒ REPLACE 成功但日历读面永不可见——缺口补取体系期望基准
+        静默失效，写入口拒绝）。"""
+        if market not in MARKET_VALUES:
+            raise ValueError(f"非法 market：{market}")   # B247/EM-11
         batch = [(market, d, bool(t), source_id) for d, t in rows]
         with self._lock:
             if batch:
@@ -258,13 +270,15 @@ class Store:
 
     # ---------- Parquet 导出/导入（duckdb 原生，⛔ pyarrow） ----------
     def export_parquet(self, out_dir: str | Path) -> list[str]:
+        """B247/EM-11：COPY 路径参数化（duckdb 2.0 COPY TO ? 绑定——f-string 拼路径
+        含单引号即 SQL 断裂根除；表名来自固定元组 ⛔ 注入面）。"""
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         written = []
         with self._lock:
             for table in ("bars", "corporate_actions", "trade_dates", "st_status"):
                 p = out / f"{table}.parquet"
-                self.con.execute(f"COPY {table} TO '{p.as_posix()}' (FORMAT PARQUET)")
+                self.con.execute(f"COPY {table} TO ? (FORMAT PARQUET)", [str(p)])
                 written.append(str(p))
         return written
 

@@ -74,3 +74,6 @@ BARS_COLUMNS = (
 )
 FRESHNESS_VALUES = ("FRESH", "DELAYED", "STALE")
 BOARD_VALUES = ("LIVE", "SYNTH", "BLIND")
+# B247/EM-11：日历 market 值域单源（trade_dates.market 注释 CN_A|US_EQ——
+# upsert_trade_dates 写入口值域闸消费；⛔ 调用方字面量散布第二处）。
+MARKET_VALUES = ("CN_A", "US_EQ")

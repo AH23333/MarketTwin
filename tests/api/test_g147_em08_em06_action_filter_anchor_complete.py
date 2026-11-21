@@ -57,18 +57,20 @@ def test_g147_2_em08_read_action_dates_parity(tmp_path):
     口径一致（跨面一致性对拍）。"""
     from store import Store
     store = Store(tmp_path / "m2.duckdb")
+    # B247/EM-11 随动：夹具 board 由越域 "CN_A"（market 名误用——BOARD_VALUES
+    # = LIVE/SYNTH/BLIND——upsert_actions 值域闸如实拦截的幽灵行实证）修为 "LIVE"。
     rows = [
-        dict(board="CN_A", symbol_id="600000", ts="2026-01-05", type="DIVIDEND",
+        dict(board="LIVE", symbol_id="600000", ts="2026-01-05", type="DIVIDEND",
              per_share_cash=D("0.5"), split_ratio=None, source_id="g147"),
-        dict(board="CN_A", symbol_id="600000", ts="2026-02-05", type="SPLIT",
+        dict(board="LIVE", symbol_id="600000", ts="2026-02-05", type="SPLIT",
              per_share_cash=None, split_ratio=2, source_id="g147"),
-        dict(board="CN_A", symbol_id="600000", ts="2026-03-05", type="ST_HAT_ON",
+        dict(board="LIVE", symbol_id="600000", ts="2026-03-05", type="ST_HAT_ON",
              per_share_cash=None, split_ratio=None, source_id="derived:st_status"),
-        dict(board="CN_A", symbol_id="600000", ts="2026-04-05", type="ST_HAT_OFF",
+        dict(board="LIVE", symbol_id="600000", ts="2026-04-05", type="ST_HAT_OFF",
              per_share_cash=None, split_ratio=None, source_id="derived:st_status"),
     ]
     store.upsert_actions(rows)
-    got = store.read_action_dates("CN_A", ("600000",), "2025-01-01", "2027-01-01")
+    got = store.read_action_dates("LIVE", ("600000",), "2025-01-01", "2027-01-01")
     assert got == {("600000", "2026-01-05"), ("600000", "2026-02-05")}  # ST_HAT ⛔（D160）
     db_src = (ROOT / "packages" / "store" / "db.py").read_text(encoding="utf-8")
     assert "DIVIDEND" in db_src and "SPLIT" in db_src               # db 侧口径在场

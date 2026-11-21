@@ -66,6 +66,38 @@ def missing_days(store: Store, sym: str, start: str, settled_end: str) -> list[s
     return [d for d in exp if d not in have]
 
 
+def rebuild_symbol(store: Store, pipe: IngestPipeline, sym: str,
+                   start: str, settled_end: str) -> dict:
+    """单符号全窗回补：akshare 主源 + K011 今日行 DELETE ⇒ 覆盖盘点 ⇒ 缺口走
+    baostock 差集补取（D31）⇒ 残差复算。B247/EM-14 抽出：delta 新符号与 heal
+    存量缺口符号共用本路径 ⛔ 两份回补逻辑漂移（K016 防线）。"""
+    rec: dict = {"sym": sym, "board": board_of(sym)}
+    fetch_end = dt.date.today().isoformat()
+    pipe.bars("LIVE", (sym,), start, fetch_end, settled_end,
+              dt.datetime.now(dt.timezone.utc).isoformat())
+    store.con.execute("DELETE FROM bars WHERE board='LIVE' AND symbol_id=? AND ts >= ?",
+                      [sym, fetch_end])                      # K011 防线
+    rec["rows"] = len(store.read_bars("LIVE", sym, start, settled_end))
+    missing = missing_days(store, sym, start, settled_end)
+    if missing:
+        rec["gap_before"] = len(missing)
+        b = BaostockProvider()
+        raw = b.fetch_bars((sym,), start, settled_end)
+        rep_g = gate_bars(raw)
+        gap_set = {(sym, d) for d in missing}
+        delta = [x for x in rep_g.accepted if (x.symbol_id, x.ts) in gap_set]  # D31 差集
+        ing = dt.datetime.now(dt.timezone.utc)
+        rec["bs_delta"] = store.upsert_bars([
+            dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
+                 open=x.open, high=x.high, low=x.low, close=x.close,
+                 volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
+                 halted=x.halted, limit_up=x.limit_up, limit_down=x.limit_down,
+                 source_id="baostock", as_of=None, ingested_at=ing,
+                 freshness="DELAYED") for x in delta])
+        rec["residual"] = len(missing_days(store, sym, start, settled_end))
+    return rec
+
+
 def run(mode: str) -> dict:
     store = Store(DATA / "market.duckdb")
     ledger = QuotaLedger(str(DATA / "quota.sqlite"))
@@ -87,14 +119,21 @@ def run(mode: str) -> dict:
     print(f"[universe] v2 total={len(syms)} by_board={rep['universe']['by_board']} "
           f"unknown={len(u['unknown_codes'])}", flush=True)
 
-    have = {str(r[0]) for r in store.con.execute(
-        "SELECT DISTINCT symbol_id FROM bars WHERE board='LIVE' AND ts BETWEEN ? AND ?",
-        [START, last_exp]).fetchall()}
-    new_syms = [s for s in syms if s not in have]
-    rep["delta"] = {"existing_in_universe": len(have & set(syms)),
-                    "new_symbols": new_syms, "new_count": len(new_syms)}
+    # B247/EM-14：覆盖计数前置——窗内「1 根即算已有」的存量部分覆盖缺口显式化
+    # （原形：delta 只回补新符号、终审计 gap_symbols 只报不修 ⇒ 部分覆盖永不愈合）。
+    exp_days = int(store.con.execute(
+        "SELECT count(*) FROM trade_dates WHERE market='CN_A' AND is_trading AND d BETWEEN ? AND ?",
+        [START, last_exp]).fetchone()[0])
+    row_counts = {str(r[0]): int(r[1]) for r in store.con.execute(
+        "SELECT symbol_id, count(*) FROM bars WHERE board='LIVE' AND ts BETWEEN ? AND ? "
+        "GROUP BY symbol_id", [START, last_exp]).fetchall()}
+    new_syms = [s for s in syms if row_counts.get(s, 0) == 0]
+    heal_syms = [s for s in syms if 0 < row_counts.get(s, 0) < exp_days]
+    rep["delta"] = {"existing_in_universe": len(syms) - len(new_syms),
+                    "new_symbols": new_syms, "new_count": len(new_syms),
+                    "heal_symbols": heal_syms, "heal_count": len(heal_syms)}  # B247/EM-14
     print(f"[delta] existing={rep['delta']['existing_in_universe']} "
-          f"new={len(new_syms)}", flush=True)
+          f"new={len(new_syms)} heal={len(heal_syms)}", flush=True)
     if mode == "plan":
         rep["elapsed_s"] = round(time.time() - t0, 1)
         store.close()
@@ -105,51 +144,47 @@ def run(mode: str) -> dict:
                           NEED, day=dt.date.today().isoformat())
     agg = {"rows": 0, "errors": 0, "gap_syms": 0, "bs_delta_rows": 0, "residual_gaps": 0}
     for i, sym in enumerate(new_syms, 1):
-        rec: dict = {"sym": sym, "board": board_of(sym)}
         try:
-            fetch_end = dt.date.today().isoformat()
-            r = pipe.bars("LIVE", (sym,), START, fetch_end, last_exp,
-                          dt.datetime.now(dt.timezone.utc).isoformat())
-            store.con.execute("DELETE FROM bars WHERE board='LIVE' AND symbol_id=? AND ts >= ?",
-                              [sym, fetch_end])                      # K011 防线
-            got = len(store.read_bars("LIVE", sym, START, last_exp))
-            rec["rows"] = got
-            agg["rows"] += got
-            missing = missing_days(store, sym, START, last_exp)
-            if missing:
-                rec["gap_before"] = len(missing)
-                b = BaostockProvider()
-                raw = b.fetch_bars((sym,), START, last_exp)
-                rep_g = gate_bars(raw)
-                gap_set = {(sym, d) for d in missing}
-                delta = [x for x in rep_g.accepted if (x.symbol_id, x.ts) in gap_set]  # D31 差集
-                ing = dt.datetime.now(dt.timezone.utc)
-                n = store.upsert_bars([
-                    dict(board="LIVE", season_id=None, symbol_id=x.symbol_id, ts=x.ts,
-                         open=x.open, high=x.high, low=x.low, close=x.close,
-                         volume=x.volume, amount=x.amount, adj_factor=x.adj_factor,
-                         halted=x.halted, limit_up=x.limit_up, limit_down=x.limit_down,
-                         source_id="baostock", as_of=None, ingested_at=ing,
-                         freshness="DELAYED") for x in delta])
-                rec["bs_delta"] = n
-                agg["bs_delta_rows"] += n
-                agg["gap_syms"] += 1
-                rec["residual"] = len(missing_days(store, sym, START, last_exp))
-                agg["residual_gaps"] += rec["residual"]
+            rec = rebuild_symbol(store, pipe, sym, START, last_exp)
         except Exception as e:
-            rec["error"] = str(e)[:200]
+            rec = {"sym": sym, "board": board_of(sym), "error": str(e)[:200]}
             agg["errors"] += 1
+        agg["rows"] += rec.get("rows", 0)
+        if "gap_before" in rec:
+            agg["gap_syms"] += 1
+            agg["bs_delta_rows"] += rec.get("bs_delta", 0)
+            agg["residual_gaps"] += rec.get("residual", 0)
         rep["results"].append(rec)
         print(f"[expand] {i}/{len(new_syms)} sym={sym} board={rec.get('board')} "
               f"rows={rec.get('rows')} gap={rec.get('gap_before')} bs={rec.get('bs_delta')} "
               f"err={bool(rec.get('error'))} t={time.time()-t0:.1f}s", flush=True)
 
-    # 终审计：v2 全宇宙覆盖 + 板别构成 + 源分布
-    exp_days = store.con.execute(
-        "SELECT count(*) FROM trade_dates WHERE market='CN_A' AND is_trading AND d BETWEEN ? AND ?",
-        [START, last_exp]).fetchone()[0]
+    # B247/EM-14 heal 段：存量部分覆盖符号走同款回补（delta 与 heal 共用
+    # rebuild_symbol——D31 差集口径/残差复算零漂移）；独立 heal_totals 口径
+    #（⛔ 与 delta agg 混计——rows 语义不同：delta 新符号 = 全窗行数，heal = 缺口修复面）。
+    heal_agg = {"syms": len(heal_syms), "gap_days_before": 0, "bs_delta_rows": 0,
+                "residual_gaps": 0, "errors": 0}
+    rep["heal_results"] = []
+    rep["heal_totals"] = heal_agg
+    for i, sym in enumerate(heal_syms, 1):
+        try:
+            rec = rebuild_symbol(store, pipe, sym, START, last_exp)
+        except Exception as e:
+            rec = {"sym": sym, "board": board_of(sym), "error": str(e)[:200]}
+            heal_agg["errors"] += 1
+        heal_agg["gap_days_before"] += rec.get("gap_before", 0)
+        heal_agg["bs_delta_rows"] += rec.get("bs_delta", 0)
+        heal_agg["residual_gaps"] += rec.get("residual", 0)
+        rep["heal_results"].append(rec)
+        print(f"[heal] {i}/{len(heal_syms)} sym={sym} board={rec.get('board')} "
+              f"gap={rec.get('gap_before')} bs={rec.get('bs_delta')} "
+              f"residual={rec.get('residual')} err={bool(rec.get('error'))} "
+              f"t={time.time()-t0:.1f}s", flush=True)
+
+    # 终审计：v2 全宇宙覆盖 + 板别构成 + 源分布（exp_days 已前置 B247/EM-14——
+    # delta/heal 判定与终审计同一期望基准 ⛔ 两处计算漂移）。
     audit: dict = {"expected_days": exp_days, "symbols_total": len(syms),
-                   "full_symbols": 0, "gap_symbols": [], "by_board": {}}
+                    "full_symbols": 0, "gap_symbols": [], "by_board": {}}
     for sym in syms:
         n = len(store.read_bars("LIVE", sym, START, last_exp))
         bd = board_of(sym)

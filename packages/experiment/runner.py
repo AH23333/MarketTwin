@@ -15,7 +15,11 @@ def px_matrix(bars) -> tuple:
     """bars（dict 行：symbol_id/ts/close）→ (tss, syms, px)。
     B179 抽出（G077 run_backtest 原内联段——语义零漂移）：T2 ml_lab 重跑同款
     px/R 构造复用本函数 ⛔ 第二份矩阵构造（K016 复制漂移防线）。
-    少于 2 ts / 缺格 raise ValueError（调用方归一 400/503）。"""
+    少于 2 ts / 缺格 / 非正价 raise ValueError（调用方归一 400/503）。
+    B247/EM-09：非正价闸补位——docstring 承诺「非正价 raise」此前只在 dsl.py:277-279
+    （DSL 路径）兑现，px_matrix 实现只查 NaN ⇒ T2 ml_lab weights 重跑路径零防御
+    （零 close→inf→NaN Sharpe 入 ExperimentLedger）；闸落本函数 = 一处修两路
+    （px_matrix 为 run_backtest/ml_lab 两路径唯一矩阵构造——K016 单源防线延伸）。"""
     tss = sorted({str(b["ts"]) for b in bars})
     syms = sorted({str(b["symbol_id"]) for b in bars})
     if len(tss) < 2:
@@ -27,6 +31,9 @@ def px_matrix(bars) -> tuple:
         px[tp[str(b["ts"])], sp[str(b["symbol_id"])]] = float(b["close"])
     if np.isnan(px).any():
         raise ValueError("bars ⛔ 缺格（每 symbol×ts 必须齐——回测前提）")
+    if (px <= 0).any():
+        # B247/EM-09：非正价闸（docstring 承诺兑现——NaN Sharpe 入账本根除）。
+        raise ValueError("bars ⛔ 非正价（px ≤ 0——回测前提）")
     return tss, syms, px
 
 
