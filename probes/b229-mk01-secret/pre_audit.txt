@@ -1,0 +1,7 @@
+DB LIVE CN syms: 911 | candidate space: 12357
+b028-blind-snapshot | season: S2026Q1 | bars: 11891 | rids: 517 | DEMO hits: 517
+b036-blind-resnapshot | season: S2026Q2 | bars: 11891 | rids: 517 | DEMO hits: 517
+b061-blind-snapshot | season: S2026Q1 | bars: 11891 | rids: 517 | DEMO hits: 517
+b085-snapshot-eval | season: S2026Q1 | bars: 13704 | rids: 571 | DEMO hits: 571
+b085-snapshot-with-signal | season: S2026Q1 | bars: 13704 | rids: 571 | DEMO hits: 571
+b224-rollover-snapshot | season: S2026Q4 | bars: 24327 | rids: 901 | DEMO hits: 901

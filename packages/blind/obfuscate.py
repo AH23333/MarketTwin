@@ -3,9 +3,17 @@
 # date→rel_idx：`B-0001` 相对索引（⛔ 原始日期）。
 # 映射表 secret_map 服务端持有 ⛔ 序列化进响应/日志/客户端；reveal 逆映射为服务端功能。
 # leak_scan = 泄漏检测（变异臂主人）：blind_bars 序列化面出现原始 symbol/ts ⇒ 命中。
+# B229/MK-01：secret 口径收口——load_or_make_blind_secret（D55 serve.py 同款协议）；
+# brute_force_guard = 已泄露 secret 暴举复原检测（leak_scan 的暴举扩展——MK-01 实证：
+# 在库 demo secret ⇒ 517/517 全量复原，字面 secret 进 git = 盲属性整体失效）。
 import hashlib
 import hmac
 import json
+import os
+import secrets
+from pathlib import Path
+
+BLIND_SECRET_FILE = Path(__file__).resolve().parents[2] / "secrets" / "local_blind_secret.txt"
 
 
 def rand_id(symbol_id: str, season_id: str, secret: str) -> str:
@@ -73,3 +81,42 @@ def leak_scan(blind_bars, original_symbols, original_ts_list) -> list:
             hits.append(f"ts:{ts}")
             seen.add(f"ts:{ts}")
     return hits
+
+
+def load_or_make_blind_secret(secret_file=None) -> str:
+    """B229/MK-01：BLIND 混淆 secret 口径（D55 serve.py 同款协议）——
+    env MARKETTWIN_BLIND_SECRET 优先；缺省读 secrets/local_blind_secret.txt
+    （.gitignore 盖 secrets/——本地复用免每次重产，⛔ 入库）；两者皆无 ⇒
+    token_hex 生成落盘。⛔ 演示字面量硬编码进 git（MK-01：在库 demo secret
+    ⇒ 暴举 517/517 全量复原——盲属性失效）。secret_file 参数 = 证人注入
+    tmp 路径（⛔ 测试触真 secrets/ 实物）。"""
+    env = os.environ.get("MARKETTWIN_BLIND_SECRET", "").strip()
+    if env:
+        return env
+    p = Path(secret_file) if secret_file else BLIND_SECRET_FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.exists():
+        v = p.read_text(encoding="utf-8").strip()
+        if v:
+            return v
+    v = "mt-blind-" + secrets.token_hex(16)
+    p.write_text(v, encoding="utf-8")
+    return v
+
+
+def brute_force_guard(blind_bars, original_symbols, season_id,
+                      compromised_secrets) -> dict:
+    """B229/MK-01：已泄露 secret 暴举复原检测（leak_scan 的暴举扩展）——
+    compromised secret 对真实代码空间逐符号 HMAC 派生 rand_id，命中快照任一
+    rand_id 即计数（>0 = 该 secret 仍可去匿名 ⇒ ⛔ 落盘/发布）。
+    返回 {secret: hits}；空列表 ⇒ {}。正用 = 生产前自检（命中 raise 在
+    调用方——管道/旋转工具各自定错面语义）。"""
+    rids = {str(b["symbol_id"]) for b in blind_bars}
+    report: dict = {}
+    for sec in compromised_secrets:
+        hits = 0
+        for sym in original_symbols:
+            if rand_id(str(sym), season_id, sec) in rids:
+                hits += 1
+        report[sec] = hits
+    return report

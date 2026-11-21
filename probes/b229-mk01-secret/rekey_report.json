@@ -1,0 +1,68 @@
+{
+ "new_secret_source": "env/secrets（⛔ 入库）",
+ "report": [
+  {
+   "path": "probes\\b028-blind-snapshot\\snapshot.json",
+   "season": "S2026Q1",
+   "rids": 517,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 517,
+   "status": "already-rotated"
+  },
+  {
+   "path": "probes\\b036-blind-resnapshot\\snapshot.json",
+   "season": "S2026Q2",
+   "rids": 517,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 517,
+   "status": "already-rotated"
+  },
+  {
+   "path": "probes\\b061-blind-snapshot\\snapshot.json",
+   "season": "S2026Q1",
+   "rids": 517,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 517,
+   "status": "already-rotated"
+  },
+  {
+   "path": "probes\\b085-snapshot-eval\\snapshot.json",
+   "season": "S2026Q1",
+   "rids": 571,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 571,
+   "status": "already-rotated"
+  },
+  {
+   "path": "probes\\b085-snapshot-with-signal\\snapshot.json",
+   "season": "S2026Q1",
+   "rids": 571,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 571,
+   "status": "already-rotated"
+  },
+  {
+   "path": "probes\\b224-rollover-snapshot\\snapshot.json",
+   "season": "S2026Q4",
+   "rids": 901,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 901,
+   "status": "already-rotated"
+  },
+  {
+   "path": "apps\\web\\snapshot.json",
+   "season": "S2026Q1",
+   "rids": 517,
+   "sentiment_signals_remapped": 0,
+   "old_after": 0,
+   "new_after": 517,
+   "status": "already-rotated"
+  }
+ ]
+}

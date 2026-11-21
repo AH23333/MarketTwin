@@ -48,5 +48,15 @@
  },
  "roundtrip_spot_check": {
   "ok": true
+ },
+ "mk01_rekey": {
+  "batch": "B229",
+  "rotated_from": "demo-server-secret-B028（已泄露——旋转源）",
+  "rids_rekeyed": 517,
+  "sentiment_signals_remapped": 0,
+  "old_secret_recover_after": 0,
+  "new_secret_recover_after": 517,
+  "new_secret_source": "MARKETTWIN_BLIND_SECRET env → secrets/（⛔ 入库）",
+  "content_preserved": "bars/rel_idx/reveal_schedule 原窗原样——仅 rand_id 重派生"
  }
 }

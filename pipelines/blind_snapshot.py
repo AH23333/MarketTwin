@@ -13,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages"))
 
-from blind.obfuscate import leak_scan, obfuscate, reveal  # noqa: E402
+from blind.obfuscate import (  # noqa: E402
+    brute_force_guard, leak_scan, load_or_make_blind_secret, obfuscate, reveal)
 from blind.split import assert_no_overlap, blind_period  # noqa: E402
 from season.reveal import reveal_schedule  # noqa: E402
 from sentiment import sentiment_enabled  # noqa: E402
@@ -27,7 +28,12 @@ VALID_END = "2026-09-30"
 EMBARGO = 5
 HOLDOUT_LEN = 60
 SEASON_ID = "S2026Q1"
-SECRET = "demo-server-secret-B028"   # MVP 演示值（⛔ 生产——生产=环境变量随 M4 API 层）
+# B229/MK-01 收口：secret ⛔ 演示字面量进 git（在库 demo secret ⇒ 暴举 517/517
+# 全量复原实证）——env MARKETTWIN_BLIND_SECRET 优先 → secrets/local_blind_secret.txt
+# （⛔ 入库）→ 皆无 ⇒ token_hex 生成落盘（D55 serve.py 同款协议）。
+SECRET = load_or_make_blind_secret()
+# 已泄露 secret 名册（MK-01 历史在库值——git 史永在 = 公共知识，作暴举检测向量）
+COMPROMISED = ("demo-server-secret-B028",)
 
 
 def run(season_id=SEASON_ID, out_name="b028-blind-snapshot",
@@ -94,6 +100,15 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot",
     rep["leak_scan"] = {"clean": len(hits) == 0, "hits": hits[:5]}
     print(f"[leak] clean={len(hits) == 0}", flush=True)
 
+    # B229/MK-01：已泄露 secret 暴举复原检测——名册内任一 secret 可复原快照 ⇒
+    # 破防 raise（⛔ 落盘盲盘产物——先换 secret 重产）
+    bf = brute_force_guard(blind_bars, symbols, season_id, COMPROMISED)
+    rep["brute_force_guard"] = bf
+    if any(bf.values()):
+        raise ValueError(
+            f"MK-01 破防：已泄露 secret 仍可复原快照 {bf}——⛔ 落盘（换 secret 重产）")
+    print(f"[guard] brute_force={bf}", flush=True)
+
     # ④ 揭示调度（G046/D46——确定性逐日）
     n_days = len(secret_map["dates"])
     schedule = reveal_schedule(season_id, n_days)
@@ -115,6 +130,7 @@ def run(season_id=SEASON_ID, out_name="b028-blind-snapshot",
         "blind_bars": len(blind_bars), "rand_ids": len(secret_map["symbols"]),
         "rel_days": len(secret_map["dates"]),
         "leak_clean": len(hits) == 0, "roundtrip_ok": roundtrip_ok,
+        "brute_force_guard_clean": all(v == 0 for v in bf.values()),   # B229/MK-01：已泄露 secret 暴举复原 = 0
         "secret_map_serialized_in_snapshot": False,   # I6：⛔ secret_map 进快照
         "sentiment_enabled": sentiment_enabled(season_id),   # D89 一期骨架记录
         "sentiment_signals": abstract_for_blind(news_signals or [], secret_map, season_id),   # D120 接线骨架（news_signals=None ⇒ 现状 []——显式注入 + 门控 True ⇒ 真实映射）

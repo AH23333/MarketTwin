@@ -1,0 +1,9 @@
+candidate space: 12357
+[skip] b028-blind-snapshot: 已旋（旧钥 0 复原 + 新钥 517/517 复验）——幂等跳过
+[skip] b036-blind-resnapshot: 已旋（旧钥 0 复原 + 新钥 517/517 复验）——幂等跳过
+[skip] b061-blind-snapshot: 已旋（旧钥 0 复原 + 新钥 517/517 复验）——幂等跳过
+[skip] b085-snapshot-eval: 已旋（旧钥 0 复原 + 新钥 571/571 复验）——幂等跳过
+[skip] b085-snapshot-with-signal: 已旋（旧钥 0 复原 + 新钥 571/571 复验）——幂等跳过
+[skip] b224-rollover-snapshot: 已旋（旧钥 0 复原 + 新钥 901/901 复验）——幂等跳过
+[skip] web: 已旋（旧钥 0 复原 + 新钥 517/517 复验）——幂等跳过
+done: 7 snapshots rekeyed → D:\Visual Studio Code\Something\MarketTwin\probes\b229-mk01-secret\rekey_report.json
