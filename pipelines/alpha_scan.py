@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages"))
 
 from blind.split import blind_period  # noqa: E402
+from synth.gate import stylized_facts_gate  # noqa: E402
 from synth.generate import generate  # noqa: E402
 from store import Store  # noqa: E402
 
@@ -58,6 +59,21 @@ def _cols(rows):
     return [[close[i, j] for i in range(len(ts))] for j in range(len(sy))]
 
 
+def _gate_check(anchor_rows) -> dict:
+    """B236/DS-01（D242）：风格化事实闸门接线（D9「不达标 ⛔ 开盘」——原生产
+    快照管线 generate 后直接落盘，gate 全仓零调用——8 项统计保真无闸放行）。
+    verdict 非 OK ⇒ RuntimeError 拒绝落盘 synth_snapshot.json（任一 FAIL 整批
+    作废 ⛔ 差一点就放行——同构 CI 99% 带 G028/G029）。"""
+    gate = stylized_facts_gate(anchor_rows, t_anchor=TRAIN_END, seed=SYNTH_SEED,
+                               n_days=SYNTH_DAYS, block=30)
+    if gate["verdict"] != "OK":
+        fails = sorted(f for f, it in gate["items"].items() if not it["passed"])
+        raise RuntimeError(
+            f"synth 快照 ⛔ 落盘：风格化事实闸门 VOID（FAIL：{', '.join(fails)}"
+            "——D9 不达标 ⛔ 开盘）")
+    return gate
+
+
 def run() -> dict:
     store = Store(DATA / "market.duckdb")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -78,12 +94,14 @@ def run() -> dict:
         raise RuntimeError("锚点 ⛔ 空（训练段库内无数据——先跑回填管道）")
     synth_bars = generate(anchor_rows, t_anchor=TRAIN_END, n_days=SYNTH_DAYS,
                           block=30, seed=SYNTH_SEED)
+    gate = _gate_check(anchor_rows)   # B236/DS-01：闸门先行（VOID 拒落盘——D9）
     (OUT / "synth_snapshot.json").write_text(json.dumps(
         {"season_id": SEASON_ID, "synth_bars": synth_bars}, ensure_ascii=False),
         encoding="utf-8")
     rep["steps"].append({"step": "synth", "anchor_syms": len(syms),
                          "anchor_bars": len(anchor_rows),
-                         "synth_bars": len(synth_bars), "seed": SYNTH_SEED})
+                         "synth_bars": len(synth_bars), "seed": SYNTH_SEED,
+                         "stylized_gate": gate["verdict"]})
     print(f"[1] synth: anchor {len(syms)} syms/{len(anchor_rows)} bars → "
           f"{len(synth_bars)} synth bars", flush=True)
 
@@ -122,9 +140,10 @@ def run() -> dict:
     audit = {"season_id": SEASON_ID, "synth_bars": len(synth_bars), "seed": SYNTH_SEED,
              "anchor_syms": len(syms), "anchor_window": [ANCHOR_START, TRAIN_END],
              "live_window": live_window, "live_symbols": len(live_syms),
-             "live_bars": len(live_rows), "sharpe_synth_audit": sa,
-             "sharpe_live_audit": la, "sharpe_live_note": la_note,
-             "note": "audit 对照面——服务端 rank 运行时重算为准（D83 ⛔ 读预计算 α）"}
+              "live_bars": len(live_rows), "sharpe_synth_audit": sa,
+              "sharpe_live_audit": la, "sharpe_live_note": la_note,
+              "stylized_gate_verdict": gate["verdict"],
+              "note": "audit 对照面——服务端 rank 运行时重算为准（D83 ⛔ 读预计算 α）"}
     (OUT / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=1),
                                     encoding="utf-8")
     print(f"[3] audit: sharpe_synth={sa} sharpe_live={la}（{la_note}）", flush=True)

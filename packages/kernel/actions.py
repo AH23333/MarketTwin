@@ -34,6 +34,11 @@ def apply_action(state: AccountState, action: CorporateAction,
         return st
 
     if action.type == "DIVIDEND":
+        # B236/DS-03（D242）：值域未知行动 = 信息面（ST_HAT 同族）——per_share_cash
+        # None ⇒ no-op 现金零变动 ⛔ Decimal(None) TypeError（原崩溃路径 500——
+        # AP-03 兜底收口后本体修复）。
+        if action.per_share_cash is None:
+            return st
         if pos.qty > 0:
             gross = money(Decimal(pos.qty) * Decimal(action.per_share_cash))
             if profile.dividend_tax_tiered:
@@ -59,6 +64,11 @@ def apply_action(state: AccountState, action: CorporateAction,
             st = replace(st, cash=st.cash - comp)
 
     elif action.type == "SPLIT":
+        # B236/DS-03（D242）：baostock SPLIT 落库 split_ratio=None（比例语义 M2
+        # 精化前「先记事件」）⇒ 信息面 no-op：持仓/净值零变动 ⛔ Decimal(None)
+        # TypeError（真拆股 ratio 在场照常应用——G138 ③ 误杀臂）。
+        if action.split_ratio is None:
+            return st
         r = Decimal(action.split_ratio)
         # int 截断：股数为整数面（D148——送转零碎股舍去简化注记）；⛔ 裸乘 ——
         # int × Decimal = Decimal 会污染序列化（死线期从未到账故未暴露——接线后实锤）。
