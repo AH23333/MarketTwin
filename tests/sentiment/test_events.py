@@ -45,13 +45,22 @@ def test_generate_with_events_pulse():
     base = _gen()
     assert len(out) == len(base)
     ev_keys = {(e["symbol"], "SYNTH-%04d" % (e["day_idx"] + 1)) for e in ev}
+    # B248/EM-10 随动面：事件次日 open 接冲击后收盘（原「只事件日变」断言钉死伤形）
+    nxt_keys = {(e["symbol"], "SYNTH-%04d" % (e["day_idx"] + 2)) for e in ev
+                if e["day_idx"] + 1 < 8}
     changed = {(r["symbol_id"], r["ts"]) for r, b in zip(out, base)
                if r["close"] != b["close"]}
     for k in ev_keys:
         assert k in changed                        # 事件日 close 必变
     for r, b in zip(out, base):
-        if (r["symbol_id"], r["ts"]) not in ev_keys:
-            assert r == b                          # 非事件行逐字段不变
+        k = (r["symbol_id"], r["ts"])
+        if k in ev_keys:
+            continue                               # 事件日本体（上文 close 断言）
+        if k in nxt_keys:                          # 次日：open 随动 + close 链不随动
+            assert float(r["open"]) != float(b["open"])   # open=冲击后收盘 ⛔ 旧 close
+            assert r["close"] == b["close"]        # close 生成链独立 ⛔ 事件外溢
+            continue
+        assert r == b                              # 其余行逐字段不变
     for r in out:                                  # 脉冲后 OHLC 自洽
         o, h, l, c = (float(r["open"]), float(r["high"]),
                       float(r["low"]), float(r["close"]))

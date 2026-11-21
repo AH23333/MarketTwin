@@ -555,11 +555,14 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     D104：加 pending_orders——CREATE TABLE IF NOT EXISTS ⛔ 给已存在表加列——
     PRAGMA table_info 检查 + ALTER）。
     D173：多玩家 rebuild 迁移（一期刀二）——旧形表单列 PK season_id ⛔ ALTER 改
-    复合 PK (season_id, player_id) ⇒ rename→重建→搬运→drop 四步（原子性由调用方
-    commit 收口；搬运失败 sqlite 报错诚实上抛 ⛔ 半迁移静默）。旧行 player_id=
-    'mvp-player'（MVP_ACCOUNT_ID——隐式在籍语义延续；api_models.db 实底 28KB
-    首请求自动迁移无损）。"""
-    _legacy = False
+    复合 PK (season_id, player_id) ⇒ rename→重建→搬运→drop 四步（搬运失败 sqlite
+    报错诚实上抛 ⛔ 半迁移静默）。旧行 player_id='mvp-player'（MVP_ACCOUNT_ID——
+    隐式在籍语义延续；api_models.db 实底 28KB 首请求自动迁移无损）。
+    B248/EM-12：崩溃恢复面——原序 RENAME→executescript（隐式 COMMIT）→搬运，若
+    RENAME/建表持久后搬运前崩溃 ⇒ 下轮新形表在场 _legacy=False 永不重试，旧账户
+    孤儿化（D173 迁移崩溃窗口）。修法：检测改「account_states_legacy 表在场」即
+    收口（本轮 RENAME 与历史崩溃残留同路）；搬运 INSERT OR REPLACE（重试幂等）+
+    DROP 同一 commit 收口（崩溃任何点位 ⇒ legacy 表仍在 ⇒ 下轮自动续收）。"""
     _pre = con.execute("SELECT 1 FROM sqlite_master WHERE type='table'"
                        " AND name='account_states'").fetchone()
     if _pre is not None:
@@ -568,13 +571,15 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
         if "player_id" not in _pre_cols:            # 旧形表（D102 单列 PK）
             con.execute("ALTER TABLE account_states"
                         " RENAME TO account_states_legacy")
-            _legacy = True
     con.executescript(_DDL)
-    if _legacy:
+    if con.execute("SELECT 1 FROM sqlite_master WHERE type='table'"
+                   " AND name='account_states_legacy'").fetchone() is not None:
+        # B248/EM-12：legacy 表在场 = 本轮 RENAME 或历史崩溃残留（恢复面同路收口）。
         # 显式列名搬运（legacy 已全列——D103/D104/D147/D154 各批 ALTER 实底形态；
-        # 缺列 sqlite 诚实报错 ⛔ 假装迁移成功）+ player_id 补缺省玩家。
+        # 缺列 sqlite 诚实报错 ⛔ 假装迁移成功）+ player_id 补缺省玩家；
+        # INSERT OR REPLACE 幂等（崩溃重试 ⛔ 主键冲突假失败）+ DROP 同 commit。
         con.execute(
-            "INSERT INTO account_states (season_id, player_id, account_id,"
+            "INSERT OR REPLACE INTO account_states (season_id, player_id, account_id,"
             " cash, positions, shorts, loan_principal, loan_interest_accrued,"
             " last_trade_date, last_price, pending_orders, last_action_date,"
             " updated_at)"
