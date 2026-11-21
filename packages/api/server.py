@@ -782,8 +782,8 @@ def _leaderboard_equity(st, live_store):
         if rows:
             st = st.with_price(sym, money(_D(str(rows[-1]["close"]))))
     nav = st.nav()
-    debt = st.loan_principal + st.loan_interest_accrued
-    return nav, debt, money(nav - debt)
+    debt = st.debt()                          # D246：kernel 单源（⛔ 手写第二套）
+    return nav, debt, st.equity()             # D246/NC-04：equity 同 kernel 单源
 
 
 def _pending_view(st) -> list:
@@ -1296,11 +1296,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
                         "pending_orders": _pending_view(st),
-                        "margin_ratio": str(_ratio) if _ratio is not None else None,
-                        "nav": str(st.nav())})
+                         "margin_ratio": str(_ratio) if _ratio is not None else None,
+                        "nav": str(st.nav()),
+                        "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
+                        "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
                 if len(parts) in (3, 4) and parts[0] == "season" \
                         and parts[2] == "loan":
-                    # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；
+
+                     # D100 四期（D96 兑现）：贷款状态读端点（⛔ secret——快照同款公开语义）；
                     # **D102 改造：数据源 = account_states（loans 表退役——⛔ 双写漂移——
                     # D102 裁决：读写全改 account_states，loans 表结构保留历史兼容 ⛔ 读写）**；
                     # 强平仪表 ⛔ 假接线注记延续（真接线 = D102 GET /account——前端升级留四期后）。
@@ -2463,8 +2466,10 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                     for rj in res.rejects],
                         "actions_applied": actions_applied,      # D147 可见性
                         "pending": _pending_view(res.new_state),
-                        "cash": str(res.new_state.cash), "nav": str(res.nav),
-                        "shorts": _shorts_view(res.new_state),   # D154 空头视图
+                         "cash": str(res.new_state.cash), "nav": str(res.nav),
+                         "debt": str(res.new_state.debt()),        # D246/NC-04 additive
+                         "equity": str(res.new_state.equity()),    # D246/NC-04：净值=nav−负债（回执与 leaderboard 同口径）
+                         "shorts": _shorts_view(res.new_state),   # D154 空头视图
                         "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                        "avail_qty": p.avail_qty,
                                        "cost_basis": str(p.cost_basis)}
@@ -2680,6 +2685,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "events": events_out,                     # D184 揭晓面（additive）
                     "pending": _pending_view(st),
                     "cash": str(st.cash), "nav": str(st.nav()),
+                    "debt": str(st.debt()),        # D246/NC-04 additive
+                    "equity": str(st.equity()),    # D246/NC-04：净值=nav−负债（与 leaderboard 同口径）
                     "shorts": _shorts_view(st),               # D154 空头视图
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,

@@ -418,7 +418,8 @@ async function refreshHud(): Promise<void> {
     // B225/卷13 M-01：HUD 双格式——宽屏全量段（现金/净值/行情日/赛季余），
     // ≤760px 换紧凑段（净值 X.X万 · 余 N 天）；两段同源同刷（⛔ 第二套数据口径）。
     const long = el("span", { className: "hud-long" });
-    long.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.nav)));
+    // D246/NC-04：HUD「净值」= equity（nav − 负债——借入 ⛔ 虚增；leaderboard 同口径）
+    long.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.equity)));
     if (liveMax) long.append(seg("行情至 ", liveMax));
     // B221/C5：赛季余量刻度——季末 − 行情至（世界今天）；行情日不可得 ⇒ 无刻度
     //（与「行情至」同降级 ⛔ 半真半假）；过季 ⇒ 如实「季末已过」。
@@ -431,7 +432,7 @@ async function refreshHud(): Promise<void> {
       q.title = `${SEASON} 季末 ${qEnd}（日历天 · 展示派生）`;
       long.append(q);
     }
-    const navNum = parseFloat(a.nav);
+    const navNum = parseFloat(a.equity);   // D246/NC-04：净值短段同 equity 口径
     const shortParts = [`净值 ${Number.isFinite(navNum) ? `${(navNum / 10000).toFixed(1)}万` : "—"}`];
     if (daysLeft !== null) shortParts.push(daysLeft >= 0 ? `余 ${daysLeft} 天` : "季末已过");
     const short = el("span", { className: "hud-short", text: shortParts.join(" · ") });

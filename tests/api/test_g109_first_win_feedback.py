@@ -90,6 +90,6 @@ def test_g109_4_positions_anchor() -> None:
 
 def test_g109_5_status_error_channel_kept() -> None:
     panels = _panels()
-    assert "现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}" in panels, "回执脚现金/净值在卡内"
+    assert "现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.equity)}" in panels, "回执脚现金/净值在卡内（B240/D246 文案随 equity 口径漂移）"
     assert "下单失败：" in panels and "推进失败：" in panels, "status 错误通道保留"
     assert 'status.textContent = "";' in panels, "成功路径清忙碌面（错误/成功分通道）"

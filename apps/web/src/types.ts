@@ -124,6 +124,8 @@ export interface AccountStateView {
   pending_orders: PendingOrderView[];
   margin_ratio: string | null;
   nav: string;
+  debt: string;      // D246/NC-04：负债合计（本金+应计息）
+  equity: string;    // D246/NC-04：净值 = nav − 负债（展示面统一口径——借入 ⛔ 虚增净值）
 }
 
 export interface LoanState {
@@ -175,6 +177,7 @@ export interface TradeResult {
   events?: TradeEventView[];   // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）
   bots?: BotTurnView[];        // B216/D223：AI 对手回合（D181 bots 键上屏——推进 = 全场回合）
   cash: string; nav: string;
+  debt: string; equity: string;   // D246/NC-04：净值 = nav − 负债（回执展示与 leaderboard 同口径）
   positions?: PositionView[];
 }
 

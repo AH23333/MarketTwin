@@ -100,14 +100,15 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   gapCard.append(gapBody);
   host.append(gapCard);
   const myRet = acctNow ? (() => {
-    const navNum = parseFloat(acctNow.nav);
-    return Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
+    // D246/NC-04：盈亏口径 = equity（nav − 负债）——借入 ⛔ 虚增（leaderboard 同口径）
+    const eqNum = parseFloat(acctNow.equity);
+    return Number.isFinite(eqNum) ? (eqNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null;
   })() : null;
   if (acctNow && myRet !== null) {
     gbMy.append(
       el("div", { className: `twin-k${myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
       el("div", { className: `twin-num mono${myRet >= 0 ? " up" : " down"}`, text: arrowTxt(myRet, fmt.pct(myRet)) }),
-      el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acctNow.nav)}` }),
+      el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acctNow.equity)}` }),
     );
   } else {
     gbMy.append(el("div", { className: "twin-k", text: "你的盈亏（较入季初始 100 万）" }),

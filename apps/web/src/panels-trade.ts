@@ -78,8 +78,9 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     el("div", { className: "twin-sub hint", text: "盲盘 = 真实历史换马甲（排名只认它）" }),
   );
   twinBody.append(twinMy, twinBlind, twinGap);
-  const navNum = parseFloat(S.acct.nav);
-  paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.nav);
+  // D246/NC-04：盈亏口径 = equity（nav − 负债）——借入 ⛔ 「+100%」虚增（leaderboard 同口径）
+  const eqNum = parseFloat(S.acct.equity);
+  paintTwinMy(Number.isFinite(eqNum) ? (eqNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.equity);
   void fillTwinBlind(twinBlind);
 
   // B193/D198（游戏外壳批三·核心循环一屏）：行情速览卡——涨跌榜 + 迷你 K 线
@@ -437,7 +438,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const cards = el("div", { className: "cards" });
     cards.append(
       numCard("现金", +S.acct.cash),
-      numCard("净值", +S.acct.nav),
+      numCard("净值", +S.acct.equity),   // D246/NC-04：equity 口径（= nav − 负债）
     );
     const ratio = S.acct.margin_ratio === null ? null : Number(S.acct.margin_ratio);
     if (ratio === null) {
@@ -646,7 +647,7 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
   // 「操作成功但无事件」与「操作未生效」。
   if (!r.fills.length && !r.rejects.length && !r.pending.length && !r.events?.length && !r.bots?.length) body.append(el("div", { className: "hint", text: "本回合无事发生：无挂单撮合、无拒单" }));
   const foot = el("div", { className: "fill-receipt-foot" });
-  foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.nav)}` }));
+  foot.append(el("span", { className: "mono", text: `现金 ${fmt.money(r.cash)} → 净值 ${fmt.money(r.equity)}` }))   // D246/NC-04：回执净值 = equity 口径;
   const goto = el("button", { text: "去持仓看 ↓", className: "fill-goto" });
   goto.addEventListener("click", () => {
     document.getElementById("trade-positions")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -661,21 +662,21 @@ export async function refreshTwin(): Promise<void> {
   if (!S.twinRefs) return;
   try {
     S.acct = await api.account();
-    const navNum = parseFloat(S.acct.nav);
-    paintTwinMy(Number.isFinite(navNum) ? (navNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.nav);
+    const eqNum = parseFloat(S.acct.equity);   // D246/NC-04：盈亏口径 = equity
+    paintTwinMy(Number.isFinite(eqNum) ? (eqNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.equity);
   } catch { /* 现读失败——保旧值（下次账户事件再试） */ }
 }
 
 
 // B212/D219：我方盈亏块重绘（renderTrade 首绘 + mt:acct-changed 随动共用单点）
-function paintTwinMy(myRet: number | null, nav: string): void {
+function paintTwinMy(myRet: number | null, equity: string): void {
   S.twinLastMyRet = myRet;
   if (!S.twinRefs) return;
   S.twinRefs.my.textContent = "";
   S.twinRefs.my.append(
     el("div", { className: `twin-k${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
     el("div", { className: `twin-num mono${myRet === null ? "" : myRet >= 0 ? " up" : " down"}`, text: myRet === null ? "—" : arrowTxt(myRet, fmt.pct(myRet)) }),
-    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(nav)}` }),
+    el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(equity)}` }),
   );
   paintTwinGap();
 }

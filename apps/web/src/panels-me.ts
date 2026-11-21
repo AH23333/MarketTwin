@@ -36,7 +36,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     S.acct = await api.account();   // pid 缺省 = getPlayerId()（api 层贯穿——D178）
     const s = await ensureSnapshot();
     const cards = el("div", { className: "cards" });
-    cards.append(numCard("现金", +S.acct.cash), numCard("净值", +S.acct.nav));
+    cards.append(numCard("现金", +S.acct.cash), numCard("净值", +S.acct.equity));   // D246/NC-04：净值 = equity（nav − 负债）
     cards.append(numCard("负债合计", +S.acct.loan_principal + +S.acct.loan_interest_accrued, 2,
       `本金 ${fmt.money(S.acct.loan_principal)} + 应计息 ${fmt.money(S.acct.loan_interest_accrued)}`));
     const ratio = S.acct.margin_ratio === null ? null : Number(S.acct.margin_ratio);

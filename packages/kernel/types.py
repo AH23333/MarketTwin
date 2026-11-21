@@ -236,6 +236,17 @@ class AccountState:
             smv += Decimal(s.qty) * (lp if lp is not None else s.avg_entry_price)
         return money(self.cash + mv - smv)
 
+    def debt(self) -> Decimal:
+        """D246/NC-04：debt = loan_principal + loan_interest_accrued（负债合计——
+        account/trade/advance/leaderboard 各面同源单源 ⛔ 各处手写第二套）。"""
+        return money(self.loan_principal + self.loan_interest_accrued)
+
+    def equity(self) -> Decimal:
+        """D246/NC-04：equity = nav() − debt()（净值 = 总资产 − 负债——杠杆玩家
+        公平口径；_leaderboard_equity D174 口径展示面归一：借入现金 ⛔ 虚增「净值」
+        ——对照卡/HUD/回执与排行榜同屏一致）。"""
+        return money(self.nav() - self.debt())
+
 
 @dataclass(frozen=True)
 class StepResult:
