@@ -17,6 +17,22 @@ import {
   symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
 } from "./panels-core.js";
 
+// ============================================================
+// B250/T-03（loomy-found 卷 19 注记 ②）：拒因卡「去上课」跳知识角对应关。
+// 跨模块切 tab 复用 mt:goto-tab 事件（panels ⛔ import main——单向依赖）；
+// 懒加载面板重访不重渲染（tabWire 去重），已渲染的知识角持 host 引用直画
+// （goto-tab 单发对已渲染面板不足以触发重画）。
+// ============================================================
+const TEACH_FOCUS_KEY = "mt.teach.focus";
+let cornerHost: HTMLElement | null = null;
+let cornerRender: ((host: HTMLElement) => Promise<void>) | null = null;
+
+export function focusTeachLevel(level: number): void {
+  try { localStorage.setItem(TEACH_FOCUS_KEY, String(level)); } catch { /* file:// 沙箱 */ }
+  window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel: "p-teach" } }));
+  if (cornerHost && cornerRender) void cornerRender(cornerHost);   // 已渲染 ⇒ 立即消费焦点
+}
+
 export async function renderTeaching(host: HTMLElement): Promise<void> {
   // D190（B181）：主线第一局任务链 + 知识角选修 + 自证附录三层。
   host.textContent = "";
@@ -81,6 +97,8 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   const cbox = el("div");
   corner.append(cbox);
   host.append(corner);
+  cornerHost = cbox;   // B250/T-03：焦点跳转持引用（focusTeachLevel 已渲染路径直画）
+  cornerRender = renderKnowledgeCorner;
   await renderKnowledgeCorner(cbox);
   await appendTeachAudit(host);
 }
@@ -94,6 +112,15 @@ async function renderKnowledgeCorner(host: HTMLElement): Promise<void> {
   const { levels } = await api.teachingLevels();
   let done = loadTeachProgress();
   let active: number = levels.find(l => !done.includes(l.level))?.level ?? levels[levels.length - 1].level;
+  // B250/T-03：拒因卡「去上课」焦点——存-取-清（目标关在场才让位——跳转优先于顺序缺省）
+  try {
+    const focusRaw = localStorage.getItem(TEACH_FOCUS_KEY);
+    if (focusRaw !== null) {
+      localStorage.removeItem(TEACH_FOCUS_KEY);
+      const focus = Number(focusRaw);
+      if (Number.isInteger(focus) && levels.some(l => l.level === focus)) active = focus;
+    }
+  } catch { /* file:// 沙箱 */ }
 
   const bar = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
   bar.append(el("div", { className: "card-k", text: `通关进度：${done.length} / ${levels.length}` }));

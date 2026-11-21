@@ -55,3 +55,118 @@ function stripLedger(s: string): string {
 function cut(s: string): string {
   return s.length > 90 ? s.slice(0, 90) + "…" : s;
 }
+
+// ============================================================
+// B250/T-03（loomy-found 卷 19/26）：拒单原因翻译表——玩家每次被拒单
+// 都在看裸枚举（LIMIT_UP_NO_FILL 类），本表把 15 条拒因码译成「发生了什么 +
+// 为什么 + 下一步」。文案逐字取自卷 19 成品（与 kernel RejectReason 枚举一一对
+// 应——服务端新增枚举时本表须随动，tests/api/test_g152 ①臂守门「表 ⊇ 枚举」）。
+// 措辞纪律（卷 19 注记 ④）：第一人称对玩家说话；工程词（引擎/服务端/画像/闸）
+// ⛔ 入表——工程面留本注释。
+// ============================================================
+
+export interface RejectLesson {
+  level: number;   // 知识角关号（panels-teach focusTeachLevel 跳转目标）
+  label: string;   // 按钮文案（含实际关题——tests/api/test_g152 ⑥臂对拍 teaching.py）
+}
+
+export interface RejectCopy {
+  title: string;        // 一句话：发生了什么
+  why: string;          // 为什么会这样
+  next: string;         // 下一步
+  lesson?: RejectLesson;  // 关联课跳转（卷 19 注记 ②：新关 16/17 落地前该四条先隐藏——lesson 缺席即隐藏）
+}
+
+export const REJECT_COPY: Record<string, RejectCopy> = {
+  "T1_RESTRICT": {
+    title: "今天买的，今天不能卖",
+    why: "A 股 T+1 制度：当日买入的仓位要到下一个交易日才解锁卖出。这是市场的规矩，不是 bug。",
+    next: "等一天再卖——推进后持仓的「可卖」列会自动解锁",
+    lesson: { level: 2, label: "关 2「T+1 锁定」" },
+  },
+  "LIMIT_UP_NO_FILL": {
+    title: "涨停了，没人卖给你",
+    why: "封板价上卖盘稀薄——想买的人排长队，卖的人一个没有。交易所不允许价格超过涨停价，你的买单只能排队等。",
+    next: "挂 GTC 限价单等它打开，或换一只",
+    lesson: { level: 1, label: "关 1「涨停买不进」" },
+  },
+  "LIMIT_DOWN_NO_FILL": {
+    title: "跌停了，没人接你的货",
+    why: "涨停的镜像：跌停价上买盘稀薄，卖单排队没人吃。",
+    next: "挂 GTC 等开板；接受\"跌停卖不掉\"就是这一课",
+    lesson: { level: 1, label: "关 1 镜像「涨停买不进」" },
+  },
+  "HALTED_PENDING": {
+    title: "停牌了——市场关门",
+    why: "该股票暂停交易（数据缺失 ≠ 价格没变，是交易所按下了暂停键）。",
+    next: "等复牌；你的 GTC 挂单会保留，复牌后继续撮合",
+    lesson: { level: 4, label: "关 4「停牌挂起」" },
+  },
+  "INSUFFICIENT_CASH": {
+    title: "现金不够",
+    why: "这笔单的钱 + 手续费超过了你的现金。小提醒：低于 2 万的单，5 元最低佣金会把实际费率抬高不少。",
+    next: "减少数量；或去「两融借款」借一笔（利息看借贷页的每季口径）",
+    lesson: { level: 13, label: "关 13「成本侵蚀」" },
+  },
+  "INSUFFICIENT_POSITION": {
+    title: "你手里没有这么多",
+    why: "卖出数量超过了持仓——注意「可卖」列：今天买入的部分被 T+1 锁着。",
+    next: "按「可卖」列的数量卖，或等明天解锁",
+    lesson: { level: 2, label: "关 2「T+1 锁定」" },
+  },
+  "LOT_SIZE": {
+    title: "A 股按\"手\"买卖",
+    why: "A 股买入数量必须是 100 股（1 手）的整数倍——这是报价单位的规矩。",
+    next: "把数量改成 100 的整数倍",
+  },
+  "EXPIRED_DAY": {
+    title: "收盘了，这张单到期作废",
+    why: "你选的是「当日单（DAY）」——只在信号日有效，收盘未成交就自动作废。这是正常语义，不是故障。",
+    next: "想让挂单跨天存活，下单时选「长单有效（GTC）」",
+  },
+  "NO_TRIGGER": {
+    title: "价格一直没碰到你设的线",
+    why: "限价/止损单的触发价在推进窗口内没有被触及——单子还挂着，什么都没发生（这不是错误）。",
+    next: "让限价更接近现价，或再等几天",
+  },
+  "NOT_FOK": {
+    title: "要全成，市场只吃得下一半",
+    why: "FOK（全成交否则撤单）要求立刻全部成交；市场容量不够时整单撤销，一股都不成交。",
+    next: "接受部分成交就改用 DAY/GTC",
+    lesson: { level: 6, label: "关 6「大单冲击（容量）」" },
+  },
+  "NOT_IOC_REMAINDER": {
+    title: "成交了一部分，剩下的自动撤了",
+    why: "IOC（立即成交余量撤销）只吃不立即能成交的量，余量不留——部分成交是它的正常语义。",
+    next: "想让余量挂着等，改用 GTC",
+    lesson: { level: 6, label: "关 6「大单冲击（容量）」" },
+  },
+  // 注记 ④ 适配：卷 19 原格「融券功能按市场画像开关」的「画像」为工程词 ⛔ 玩家面——
+  // 改「不是每个盘都开」（语义等价——开关逻辑在盘层配置，玩家不需要知道词）。
+  "SHORTING_DISABLED": {
+    title: "这个盘不开融券做空",
+    why: "融券不是每个盘都开——当前这个盘（造境盘/面具盘）没有券源可借。",
+    next: "做空去「真市」",
+  },
+  "INSUFFICIENT_SHORT": {
+    title: "还的比借的多",
+    why: "买券还券的数量超过了你当前的空头持仓——没借来的券还不了。",
+    next: "查空头台账的数量，按 ≤ 持仓量还券",
+  },
+  "INSUFFICIENT_MARGIN": {
+    title: "做空要交押金",
+    why: "融券开仓需要保证金；你的可用保证金不足（真市规则：借券不是免费的）。",
+    next: "减少做空数量，或先还一部分券释放保证金",
+  },
+  "INSUFFICIENT_BORROW": {
+    title: "可借的券被借光了",
+    why: "每只票的可借池有容量上限——你的借券请求超过了剩余容量。热门做空标的经常发生。",
+    next: "减少借券量，或换一只票",
+  },
+};
+
+// 查表出口：未匹配 ⇒ undefined（调用方保持现状透传原始码——⛔ 白屏兜底，
+// 服务端新增枚举而表未随动时玩家仍能看到码而非空白）。
+export function rejectCopy(reason: string): RejectCopy | undefined {
+  return REJECT_COPY[reason];
+}

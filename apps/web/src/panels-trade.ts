@@ -1,7 +1,8 @@
 // src/panels-trade.ts —— P2 交易台（核心循环一屏）+ 对照卡 twin 机器（B212/D219 刷新通道）——B219 拆分批自 panels.ts 迁出。
 
 import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
-import { errText } from "./copy.js";
+import { errText, rejectCopy } from "./copy.js";
+import { focusTeachLevel } from "./panels-teach.js";
 import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
@@ -622,7 +623,27 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
         : el("div", { className: "fill-fees mono", text: `费用合计：${fmt.money(total.toFixed(2))}` }));
     }
   }
-  if (r.rejects.length) body.append(el("div", { className: "fill-reject mono", text: `拒单：` + r.rejects.map(x => `${x.reason} ×${fmt.int(x.attempted_qty)}`).join("，") }));
+  // B250/T-03（loomy-found 卷 19/26）：拒因翻译表消费——裸枚举 ⛔ 上屏，
+  // 每条拒单按码查表出「发生了什么 / 为什么 / 下一步」（+可跳的关联课）；
+  // 查不到的码保持现状透传（⛔ 白屏兜底——服务端新枚举而表未随动时玩家仍见原始码）。
+  if (r.rejects.length) {
+    for (const x of r.rejects) {
+      const c = rejectCopy(x.reason);
+      const qty = fmt.int(x.attempted_qty);
+      if (c) {
+        body.append(el("div", { className: "fill-reject mono", text: `拒单：${c.title}（×${qty}）` }));
+        body.append(el("div", { className: "hint", text: `为什么：${c.why}` }));
+        body.append(el("div", { className: "hint", text: `下一步：${c.next}` }));
+        if (c.lesson) {
+          const lb = el("button", { text: `去上课 → ${c.lesson.label}`, className: "fill-goto" });
+          lb.addEventListener("click", () => focusTeachLevel(c.lesson!.level));
+          body.append(lb);
+        }
+      } else {
+        body.append(el("div", { className: "fill-reject mono", text: `拒单：${x.reason} ×${qty}` }));
+      }
+    }
+  }
   if (r.pending.length) body.append(el("div", { className: "fill-pending mono", text: `挂单中 ${r.pending.length} 单` }));
   // B201/C24：advance 揭晓面（D184 additive——opt-in 季才有）——「每次推进可能爆出
   // 市场事件」留存钩子上屏；因子/波及面纯展示（定价已由服务端 EventStore 权威算毕）。
