@@ -5,8 +5,9 @@
 # body 不带 = 批量全员（该季 account_states 全行含 MVP 逐账户完整管线——
 # 行动/融券费/计息/强平 _settle_account 单源 + 尾部 RUNNING→SETTLED D172 维持）；
 # 顶层字段 = 主账户结果（批量 = MVP 缺省账户——既有证人零破坏；单结算 = 指定玩家）；
-# players 键 additive 按 player_id 分组；重复结算如实（无 per-账户幂等标记——
-# 单结算后批量再结算利息重复计提如实暴露——双发防线 = D172 闸兜底）。
+# players 键 additive 按 player_id 分组；重复结算利息幂等（D249/MK-04：窗口
+# 游标计提——单结算后批量再结算同窗 no-op；D98/D102 flat 一日双计旧形废止——
+# NC-02 重结算幂等同族；双发防线 = D172 闸兜底维持）。
 # leaderboard：GET /season/{sid}/leaderboard 真玩家池排行（D171 ② rank 面升级——
 # 现 /rank 演示池口径 ⛔ 不动 additive 双语义并行）；池 = players ⋈ account_states
 # 内连（仅显式注册玩家——隐式 mvp-player 无 players 行 ⛔ 列）；度量 = equity =
@@ -129,16 +130,19 @@ def test_g080_settle_single_player_no_transition(srv):
     _register_join(url, "alice", "Alice")
     assert _post(url + "/player/register",
                  {"player_id": "bob", "display_name": "Bob"})[0] == 200  # 注册未入季
+    assert _post(url + "/season/S2026Q1/trade/buy",   # D249/MK-04：游戏日 01-06（borrow 计息游标锚）
+                 {"symbol_id": "3000002", "qty": 10,
+                  "trade_date": "2026-01-05", "player_id": "alice"})[0] == 200
     code, _b = _post(url + "/season/S2026Q1/loan/borrow",
                      {"amount": 1000, "player_id": "alice"})
-    assert code == 200                                    # alice 负债 1000
+    assert code == 200                                    # alice 负债 1000（游标 = 游戏日 01-06）
     code, obj = _post(url + "/season/S2026Q1/settle",
                       {"player_id": "alice",
                        "client_claim": _expected_metrics()})
     assert code == 200
     assert set(obj["players"].keys()) == {"alice"}         # players 单键分组
     assert D(obj["loan"]["loan_principal"]) == D("1000")   # 顶层 = alice（非 MVP）
-    assert D(obj["loan"]["interest_accrued"]) == D("0.5")  # money(1000×0.0005)
+    assert D(obj["loan"]["interest_accrued"]) == D("0.5")  # D249/MK-04 窗口计提（游标 01-06→窗末 01-07 = 1 日 × 1000 × 0.0005）
     assert obj["players"]["alice"]["loan"] == obj["loan"]  # 分组与顶层同源
     code, st1 = _get(url + "/season/S2026Q1/status")
     assert code == 200 and st1["status"] == "RUNNING"      # ⛔ 状态转移
@@ -174,6 +178,15 @@ def test_g080_settle_batch_all_players_settled(srv):
     url, _ = srv
     _register_join(url, "alice", "Alice")
     _register_join(url, "bob", "Bob")
+    assert _post(url + "/season/S2026Q1/trade/buy",   # D249/MK-04：游戏日 01-06（三账户计息游标锚）
+                 {"symbol_id": "3000002", "qty": 10,
+                  "trade_date": "2026-01-05", "player_id": "alice"})[0] == 200
+    assert _post(url + "/season/S2026Q1/trade/buy",
+                 {"symbol_id": "3000002", "qty": 10,
+                  "trade_date": "2026-01-05", "player_id": "bob"})[0] == 200
+    assert _post(url + "/season/S2026Q1/trade/buy",
+                 {"symbol_id": "3000002", "qty": 10,
+                  "trade_date": "2026-01-05"})[0] == 200   # mvp 隐式（缺省玩家）
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": 1000, "player_id": "alice"})[0] == 200
     assert _post(url + "/season/S2026Q1/loan/borrow",
@@ -187,6 +200,8 @@ def test_g080_settle_batch_all_players_settled(srv):
     assert D(obj["loan"]["loan_principal"]) == D("500")    # 顶层 = MVP 缺省账户
     assert D(obj["players"]["alice"]["loan"]["loan_principal"]) == D("1000")
     assert D(obj["players"]["bob"]["loan"]["loan_principal"]) == D("2000")
+    assert D(obj["players"]["alice"]["loan"]["interest_accrued"]) == D("0.5")   # D249/MK-04 窗口 1 日
+    assert D(obj["players"]["bob"]["loan"]["interest_accrued"]) == D("1.0")
     assert D(obj["players"]["mvp-player"]["loan"]["interest_accrued"]) == D("0.25")
     code, st = _get(url + "/season/S2026Q1/status")
     assert code == 200 and st["status"] == "SETTLED"       # 尾部转移（D172 维持）
@@ -200,11 +215,15 @@ def test_g080_settle_batch_all_players_settled(srv):
                  secret=None)[0] == 401                     # 缺 secret
 
 
-def test_g080_settle_single_then_batch_double_accrual(srv):
-    """单结算 ⛔ 转移后批量收口：alice 利息重复计提如实暴露（无 per-账户
-    幂等标记——单结算 0.5 + 批量再结算 1.0——诚实双计）+ 批量尾部 SETTLED。"""
+def test_g080_settle_single_then_batch_interest_idempotent(srv):
+    """单结算 ⛔ 转移后批量收口：alice 利息窗口幂等（D249/MK-04——游标已推进
+    至窗末 ⇒ 批量再结算同窗 no-op；D98/D102 flat 一日双计旧形废止——NC-02
+    重结算幂等同族）+ 批量尾部 SETTLED。"""
     url, _ = srv
     _register_join(url, "alice", "Alice")
+    assert _post(url + "/season/S2026Q1/trade/buy",   # D249/MK-04：游戏日 01-06（计息游标锚）
+                 {"symbol_id": "3000002", "qty": 10,
+                  "trade_date": "2026-01-05", "player_id": "alice"})[0] == 200
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": 1000, "player_id": "alice"})[0] == 200
     code, _s1 = _post(url + "/season/S2026Q1/settle",
@@ -216,7 +235,7 @@ def test_g080_settle_single_then_batch_double_accrual(srv):
     assert code == 200
     code, loan = _get(url + "/season/S2026Q1/loan/alice")
     assert code == 200
-    assert D(loan["interest_accrued"]) == D("1.0")         # 重复计提如实（0.5+0.5）
+    assert D(loan["interest_accrued"]) == D("0.5")         # 重结算同窗 no-op（双计旧形 D249 废止）
     code, st = _get(url + "/season/S2026Q1/status")
     assert code == 200 and st["status"] == "SETTLED"       # 批量尾部转移
 

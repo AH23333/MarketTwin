@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS account_states (
   account_id TEXT NOT NULL, cash TEXT NOT NULL,
   positions TEXT NOT NULL, shorts TEXT NOT NULL DEFAULT '',
   loan_principal TEXT NOT NULL, loan_interest_accrued TEXT NOT NULL,
+  loan_interest_last_date TEXT NOT NULL DEFAULT '',
   last_trade_date TEXT NOT NULL DEFAULT '',
   last_price TEXT NOT NULL DEFAULT '',
   pending_orders TEXT NOT NULL DEFAULT '',
@@ -151,7 +152,8 @@ def _load_account(con: sqlite3.Connection, sid: str,
     from kernel.types import (AccountState, OrderIntent, OrderType, Position,
                               ShortPosition, Side, Tif)
     row = con.execute("SELECT account_id, cash, positions, loan_principal,"
-                      " loan_interest_accrued, last_trade_date, last_price,"
+                      " loan_interest_accrued, loan_interest_last_date,"
+                      " last_trade_date, last_price,"
                       " pending_orders, last_action_date, shorts"
                       " FROM account_states"
                       " WHERE season_id=? AND player_id=?",
@@ -167,26 +169,27 @@ def _load_account(con: sqlite3.Connection, sid: str,
                                )                     # D148：lots 反解（旧行缺键 ⇒ () 回退档）
                       for p in json.loads(row[2]))
     shorts = tuple(ShortPosition(symbol_id=s["symbol_id"], qty=int(s["qty"]),
-                                 avg_entry_price=_D(s["avg_entry_price"]),
-                                 fee_paid=_D(s["fee_paid"]),
-                                 fee_last_date=s.get("fee_last_date", ""))
-                   for s in json.loads(row[9])) if row[9] else ()   # D154 反解
-    last_price = tuple((k, _D(v)) for k, v in json.loads(row[6]).items()) \
-        if row[6] else ()
+                                  avg_entry_price=_D(s["avg_entry_price"]),
+                                  fee_paid=_D(s["fee_paid"]),
+                                  fee_last_date=s.get("fee_last_date", ""))
+                    for s in json.loads(row[10])) if row[10] else ()   # D154 反解
+    last_price = tuple((k, _D(v)) for k, v in json.loads(row[7]).items()) \
+        if row[7] else ()
     pending = tuple(OrderIntent(
         order_id=o["order_id"], symbol_id=o["symbol_id"], side=Side(o["side"]),
         type=OrderType(o["type"]), qty=int(o["qty"]), tif=Tif(o["tif"]),
         limit_price=_D(o["limit_price"]) if o.get("limit_price") else None,
         stop_price=_D(o["stop_price"]) if o.get("stop_price") else None,
         strategy_id=o.get("strategy_id", ""))
-        for o in json.loads(row[7])) if row[7] else ()
+                     for o in json.loads(row[8])) if row[8] else ()
     return AccountState(account_id=row[0], season_id=sid, cash=_D(row[1]),
                         positions=positions, shorts=shorts,
                         loan_principal=_D(row[3]),
                         loan_interest_accrued=_D(row[4]),
-                        last_trade_date=row[5] or "",
+                        loan_interest_last_date=row[5] or "",   # D249/MK-04：计息游标
+                        last_trade_date=row[6] or "",
                         last_price=last_price, pending_orders=pending,
-                        last_action_date=row[8] or "")
+                        last_action_date=row[9] or "")
 
 
 def _save_account(con: sqlite3.Connection, sid: str, st,
@@ -217,12 +220,14 @@ def _save_account(con: sqlite3.Connection, sid: str, st,
         sort_keys=True) if st.pending_orders else ""
     con.execute("INSERT OR REPLACE INTO account_states"
                 " (season_id, player_id, account_id, cash, positions, shorts,"
-                "  loan_principal, loan_interest_accrued, last_trade_date,"
+                "  loan_principal, loan_interest_accrued, loan_interest_last_date,"
+                "  last_trade_date,"
                 "  last_price, pending_orders, last_action_date, updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (sid, pid, st.account_id, str(st.cash), positions_json,
                  shorts_json, str(st.loan_principal),
-                 str(st.loan_interest_accrued), st.last_trade_date,
+                 str(st.loan_interest_accrued), st.loan_interest_last_date,
+                 st.last_trade_date,
                  last_price_json, pending_json, st.last_action_date,
                  _dt.datetime.now(_dt.timezone.utc).isoformat()))
 
@@ -307,6 +312,20 @@ def _accrue_short_fees(st, as_of: str):
     for s in list(st.shorts):
         st = accrue_short_fee(st, s.symbol_id, as_of, _profile_for(s.symbol_id))
     return st
+
+
+def _accrue_loan_interest(st, as_of: str):
+    """D249/MK-04：贷款利息窗口计提 checkpoint（advance/settle 单源 ⛔ 两处
+    漂移——_accrue_short_fees 先例镜像）：kernel.loan.accrue_interest_days——
+    游标 loan_interest_last_date（borrow 置位 = 游戏日〔apply_borrow as_of〕；
+    '' = 窗未起 ⇒ 此处惰性起算 = as_of 零计提〔borrow 时游戏日未起——计息窗
+    不可知 ⛔ 假窗〕），days = 自然日窗，单利只对本金（D97），as_of ≤ 游标
+    幂等（重复结算/同窗重推进 ⛔ 重复计息——NC-02 重结算幂等同族）。"""
+    from dataclasses import replace as _replace
+    if st.loan_principal > 0 and not st.loan_interest_last_date:
+        st = _replace(st, loan_interest_last_date=as_of)   # 惰性起算（零计提）
+    from kernel.loan import accrue_interest_days
+    return accrue_interest_days(st, as_of)
 
 
 def _maybe_liquidate_shorts(live_store, st, as_of: str):
@@ -581,6 +600,11 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if cols and "shorts" not in cols:
         con.execute("ALTER TABLE account_states ADD COLUMN"
                     " shorts TEXT NOT NULL DEFAULT ''")   # D154 融券空头台账列
+    if cols and "loan_interest_last_date" not in cols:
+        # D249（B243/MK-04）：account_states 加 loan_interest_last_date（计息
+        # 游标——PRAGMA + ALTER 同款 additive 迁移；旧行 '' = 窗未起 ⛔ 假窗）。
+        con.execute("ALTER TABLE account_states ADD COLUMN"
+                    " loan_interest_last_date TEXT NOT NULL DEFAULT ''")
     _scols = [r[1] for r in con.execute("PRAGMA table_info(seasons)").fetchall()]
     if _scols and "archived_at" not in _scols:
         # D175（B154 二期刀一）：seasons 加 archived_at（归档转移时间戳 I4——
@@ -653,6 +677,7 @@ def _settle_account(con: sqlite3.Connection, live_store, liq_config_path,
     margin_call = None
     liquidation = None
     settle_actions: list = []
+    end_ts: str | None = None   # D249/MK-04：计息窗锚（盲盘窗末——无窗/非日期形 = None ⛔ 计息）
     # D150：settle 尾部行动应用（D146 ④——盲盘快照窗口整合）：计息/强平前
     # (cursor, 盲盘窗末] 行动到账——建仓后不再交易直接 settle 的窗内
     # 分红/拆股死线（窗口端 = 盲盘快照 max ts——赛季数据面边界 ⛔ 越季）。
@@ -676,9 +701,13 @@ def _settle_account(con: sqlite3.Connection, live_store, liq_config_path,
     # ⛔ body 传利息）；强平检查 = check_margin_call（margin_call = 警告字段
     # ⛔ 自动强平执行——完整强平见下）。
     if st.loan_principal + st.loan_interest_accrued > 0:
-        from kernel.loan import (accrue_interest, apply_repay,
+        from kernel.loan import (apply_repay,
                                  check_margin_call, margin_ratio)
-        st2 = accrue_interest(st)              # 默认 DAILY_RATE（D97 签名）
+        # D249（B243/MK-04）：flat 一日计提（accrue_interest——D98 旧形）退场——
+        # 窗口计提（游标→盲盘窗末——advance 沿途已计部分游标推进 ⛔ 重复计息；
+        # 重结算幂等〔G080③ 双计旧形废止——NC-02 重结算幂等同族〕；无窗锚
+        # 〔快照空/live_store 未注入/盲 ts 非日期形 B158〕⇒ ⛔ 计息——诚实缺省）。
+        st2 = _accrue_loan_interest(st, end_ts) if end_ts else st
 
         margin_call = check_margin_call(st2)   # D98 收缩注记兑现——检查接线
         if margin_call and live_store is not None:
@@ -2244,8 +2273,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
                     st = _load_account(con, sid, pid)      # D102：账户状态真加载（cash 联动 ✓）
                     try:
-                        st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
-                            st, body["amount"])
+                        if parts[3] == "borrow":
+                            # D249（B243/MK-04）：borrow 带计息游标锚（as_of =
+                            # 游戏日——旧窗先收再置游标 ⛔ 加借后旧窗超收；
+                            # '' = 窗未起 ⛔ 假窗——首 advance 惰性起算）。
+                            st2 = apply_borrow(st, body["amount"],
+                                               as_of=st.last_trade_date)
+                        else:
+                            st2 = apply_repay(st, body["amount"])
                     except ValueError as e:
                         con.close()
                         return self._json(400, {"error": f"loan {parts[3]} ⛔ {str(e)[:120]}"})
@@ -2604,6 +2639,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     st, actions_applied = _apply_due_actions(es, st,
                                                              adv_day.isoformat())
                     st = _accrue_short_fees(st, adv_day.isoformat())   # D154：融券费 checkpoint
+                    st = _accrue_loan_interest(st, adv_day.isoformat())   # D249/MK-04：贷款利息 checkpoint（计息先于撮合——shorts 先例；赛季内免息修复）
                     fills_all: list = []
                     rejects_all: list = []
                     for sym in sorted({o.symbol_id for o in st.pending_orders}):

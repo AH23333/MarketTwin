@@ -88,6 +88,7 @@ export interface AccountState {
   last_action_date?: string;
   loan_principal?: string;
   loan_interest_accrued?: string;
+  loan_interest_last_date?: string;
 }
 
 export interface StepResult {

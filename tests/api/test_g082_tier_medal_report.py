@@ -165,7 +165,7 @@ def test_g082_tier_table_and_frozen_tiers(srv):
     assert len(rows) == 3
     assert rows[0][0] == "alice" and rows[0][3] == "STAR"       # 1000094.99 → +0.00095
     assert rows[1][0] == "bob" and rows[1][3] == "STAR"         # 1000000 → 恰 0（含）
-    assert rows[2][0] == "carol" and rows[2][3] == "STEADY"     # 999999.50 → 0 下探
+    assert rows[2][0] == "carol" and rows[2][3] == "STAR"       # 1000000 → 恰 0（含）——D249/MK-04：borrow 无游戏日 ⇒ 零计息（bob 平局字典序后）
     assert "mvp-player" not in [r[0] for r in rows]             # 池口径（D171 ②）
     assert all(r[4] == settled_at for r in rows)                # created_at = settled_at（I4）
 
@@ -201,12 +201,12 @@ def test_g082_medals_gold_silver_bronze(srv):
     con.close()
     assert [(r[0], r[1]) for r in rows] == [
         ("alice", 1), ("bob", 2), ("carol", 3), ("dave", 4)]    # 平局字典序 c < d
-    assert D(rows[2][2]) == D(rows[3][2]) == D("999999.50")     # carol/dave 同 equity
+    assert D(rows[2][2]) == D(rows[3][2]) == D("1000000")  # carol/dave 同 equity（D249/MK-04：无游标零计息——bob 三平局字典序 b < c < d）
     assert rows[0][3] == "GOLD" and rows[1][3] == "SILVER"
     assert rows[2][3] == "BRONZE" and rows[3][3] is None        # rank4 ⛔ 牌
     code, pl = _get(url + "/player/dave")                       # 无牌玩家档案
     assert code == 200
-    assert pl["seasons"][0]["tier"] == "STEADY"                 # tier 仍在
+    assert pl["seasons"][0]["tier"] == "STAR"                   # tier 仍在（恰 0 含 STAR）
     assert "medal" not in pl["seasons"][0]                      # medal 键省略
 
 
@@ -237,7 +237,7 @@ def test_g082_report_endpoint(srv):
     assert rep["season_id"] == "S2026Q1" and rep["status"] == "SETTLED"
     assert rep["settled_at"] and rep["archived_at"] is None
     assert rep["count"] == 3
-    assert rep["tiers"] == {"STAR": 2, "STEADY": 1}             # 段位分布计数
+    assert rep["tiers"] == {"STAR": 3}                          # 段位分布计数（D249：carol 零计息 1000000 恰 0 → STAR）
     assert [e["rank"] for e in rep["entries"]] == [1, 2, 3]     # 按 final_rank 排序
     e1, e2, e3 = rep["entries"]
     assert e1["player_id"] == "alice" and e1["display_name"] == "Alice"
@@ -246,9 +246,9 @@ def test_g082_report_endpoint(srv):
     assert D(e1["return"]) == D("0.00009499")                   # equity/100 万 − 1
     assert e2["player_id"] == "bob" and e2["tier"] == "STAR"
     assert e2["medal"] == "SILVER" and D(e2["return"]) == D("0")
-    assert e3["player_id"] == "carol" and e3["tier"] == "STEADY"
+    assert e3["player_id"] == "carol" and e3["tier"] == "STAR"
     assert e3["medal"] == "BRONZE"
-    assert D(e3["return"]) == D("-0.0000005")                   # Decimal str 表示容忍
+    assert D(e3["return"]) == D("0")                            # 零计息 ⇒ 恰 0（D249 随动）
     assert _post(url + "/season/S2026Q1/archive", {})[0] == 200
     code, rep2 = _get(url + "/season/S2026Q1/report")           # ARCHIVED 后仍可读
     assert code == 200 and rep2["status"] == "ARCHIVED"

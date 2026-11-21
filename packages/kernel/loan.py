@@ -14,18 +14,26 @@ BORROW_LIMIT = Decimal("1000000")         # 贷款累计额度上限（= 默认�
 MARGIN_CALL_RATIO = Decimal("0.30")       # 强平线（D97 定案）
 
 
-def apply_borrow(state: AccountState, amount) -> AccountState:
+def apply_borrow(state: AccountState, amount, as_of: str = "") -> AccountState:
     """借入：cash += amount、loan_principal += amount——⛔ amount ≤ 0 raise；
     ⛔ 非有限（NaN/Infinity）raise（B233/AP-02 卷 09 改判后真面：字符串形
     "nan" 绕 JSON 门卫直达此处——NaN 有序比较抛 InvalidOperation 逃
     except ValueError 即断连（AP-03 簇）；Infinity 有序可比较、真穿透金额面
     ——is_finite 前置归一 400；本层 = money 数学最终防线〔卷 10 NC-14 收口〕）；
-    累计额度 ⛔ 超 BORROW_LIMIT raise（⛔ 静默 cap——显式拒绝）。"""
+    累计额度 ⛔ 超 BORROW_LIMIT raise（⛔ 静默 cap——显式拒绝）。
+    D249/MK-04：as_of（游戏日——'' = 窗未起 ⛔ 假窗）先计提旧窗再置游标——
+    加借前旧本金窗先收（⛔ 加借后旧窗按新本金计=超收）。"""
     amount = Decimal(str(amount))
     if not amount.is_finite():
         raise ValueError("borrow amount ⛔ 非有限数（NaN/Infinity）")
     if amount <= 0:
         raise ValueError("borrow amount ⛔ ≤ 0")
+    if as_of and (not state.loan_interest_last_date
+                  or as_of > state.loan_interest_last_date):
+        # 游标单调（⛔ 回退：advance 无成交不推游戏日——陈 last_trade_date
+        # 作 as_of ⛔ 窗口倒计双收；游标已前于 as_of ⇒ 窗已收直加借）。
+        state = accrue_interest_days(state, as_of)
+        state = replace_state(state, loan_interest_last_date=as_of)
     total = state.loan_principal + amount
     if total > BORROW_LIMIT:
         raise ValueError(f"borrow ⛔ 累计额度超上限（{total} > {BORROW_LIMIT}——D97）")
@@ -57,6 +65,26 @@ def accrue_interest(state: AccountState, daily_rate: Decimal = DAILY_RATE) -> Ac
     ⛔ 复利（应计利息不计息）；日息按 money() 精度。"""
     acc = state.loan_interest_accrued + money(state.loan_principal * daily_rate)
     return replace_state(state, loan_interest_accrued=acc)
+
+
+def accrue_interest_days(state: AccountState, as_of: str,
+                         daily_rate: Decimal = DAILY_RATE) -> AccountState:
+    """D249/MK-04：贷款利息窗口计提（游标 loan_interest_last_date——自然日窗，
+    shorts.accrue_short_fee/fee_last_date 先例镜像）：days = as_of − 游标
+    （≤ 0 幂等直返 ⛔ 回退/重复）；interest += principal × days × daily_rate
+    （单利只对本金——D97 定案）；游标 = as_of。无游标（''）/零本金 ⇒ 直返
+    （窗未起 ⛔ 假窗——游戏日未起计息窗不可知）。"""
+    import datetime as _dt
+    if state.loan_principal <= 0 or not state.loan_interest_last_date:
+        return state
+    days = (_dt.date.fromisoformat(as_of)
+            - _dt.date.fromisoformat(state.loan_interest_last_date)).days
+    if days <= 0:
+        return state                                    # 幂等（as_of ≤ 游标）
+    acc = state.loan_interest_accrued \
+        + money(state.loan_principal * Decimal(days) * daily_rate)
+    return replace_state(state, loan_interest_accrued=acc,
+                         loan_interest_last_date=as_of)
 
 
 def margin_ratio(state: AccountState) -> Decimal | None:

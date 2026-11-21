@@ -212,7 +212,7 @@ def test_g087_settle_definitive_achievements(srv):
     _register_join(url, "alice", "Alice")                  # LEGEND + 金
     _register_join(url, "bob", "Bob")                      # 100 万 noop + 银
     _register_join(url, "carol", "Carol")                  # 100 万 noop + 铜（平局字典序）
-    _register_join(url, "dave", "Dave")                    # 借款计息 ⇒ 999999 + rank 4 无牌
+    _register_join(url, "dave", "Dave")                    # 借款零计息（D249/MK-04：无游标）⇒ 100 万三平局 + rank 4 无牌
     code, obj = _post(url + "/season/S2026Q1/trade/buy",   # 重仓 45000 股（非封板
                       {"symbol_id": "3000002", "qty": 45000,   # bar 21.5 ⇒ 全额成交）
                        "trade_date": "2026-01-05", "player_id": "alice"})
@@ -237,7 +237,7 @@ def test_g087_settle_definitive_achievements(srv):
     assert res["alice"] == (1, "LEGEND", "GOLD")
     assert res["bob"] == (2, "STAR", "SILVER")
     assert res["carol"] == (3, "STAR", "BRONZE")
-    assert res["dave"] == (4, "STEADY", None)
+    assert res["dave"] == (4, "STAR", None)                # 1000000 恰 0 含（D249 零计息随动）
     code, prof = _get(url + "/player/alice")               # 档案面（跨季全集）
     assert code == 200
     assert {(a["achievement_id"], a["name"], a["season_id"])

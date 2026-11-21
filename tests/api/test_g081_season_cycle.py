@@ -159,7 +159,7 @@ def test_g081_results_frozen_on_batch_settle(srv):
     assert rows[1][0] == "bob" and rows[1][1] == 2
     assert D(rows[1][2]) == D("1000000")                        # noop 玩家
     assert rows[2][0] == "carol" and rows[2][1] == 3
-    assert D(rows[2][2]) == D("999999.50")                      # 1001000 − 1000.5 计息先行
+    assert D(rows[2][2]) == D("1000000")    # 1001000 − 1000 本金（D249/MK-04：borrow 无游戏日 ⇒ 无游标——settle 惰性起算零计息 ⛔ 假窗；bob 平局字典序后）
     assert "mvp-player" not in [r[0] for r in rows]             # 池口径（D171 ②）
     assert all(r[3] == settled_at for r in rows)                # created_at = settled_at（I4）
     code, lb = _get(url + "/season/S2026Q1/leaderboard")        # 运行时现算语义 D174 不变
@@ -281,11 +281,11 @@ def test_g081_settle_without_livestore_freezes(srv, tmp_path):
                            " FROM season_results WHERE season_id='S2026Q1'").fetchall()
         con.close()
         assert len(rows) == 1 and rows[0][0] == "alice" and rows[0][1] == 1
-        assert D(rows[0][2]) == D("999999.50")                  # 1001000 − 1000.5 计息后
+        assert D(rows[0][2]) == D("1000000")    # 1001000 − 1000 本金（D249/MK-04：live_store 未注入 ⇒ 无窗锚 ⛔ 计息——诚实缺省）
         code, pl = _get(url2 + "/player/alice")
         assert code == 200
         assert pl["seasons"][0]["results_frozen"] is True       # 定版战绩可查
-        assert D(pl["seasons"][0]["equity"]) == D("999999.50")
+        assert D(pl["seasons"][0]["equity"]) == D("1000000")
         code, err = _get(url2 + "/season/S2026Q1/leaderboard")  # 运行时现算 503 不变
         assert code == 503 and "live_store" in err["error"]
     finally:

@@ -434,13 +434,15 @@ def test_loan_borrow_401(srv_url):
 
 
 def test_loan_settle_accrual_200(srv_url):
-    """D98：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——⛔ body 传利息）。"""
+    """D98：settle 贷款利息结算接线（服务端权威计息——D71/D72/D83 同族——⛔ body 传利息）。
+    D249/MK-04：本 fixture 盲 ts 非日期形（B158 同族）⇒ 无窗锚 ⛔ 计息——0 诚实
+    缺省（窗口计提正面 Coverage = G145 e2e/日期形 fixture）。"""
     from decimal import Decimal as D
     _post(srv_url + "/season/S2026Q1/loan/borrow", {"amount": "1000000"})
     code, obj = _post(srv_url + "/season/S2026Q1/settle",
                       {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
     assert code == 200 and obj["loan"] is not None
-    assert D(obj["loan"]["interest_accrued"]) == D("500")     # 0.05% × 100 万 = 500（money 精度）
+    assert D(obj["loan"]["interest_accrued"]) == D("0")     # D249/MK-04：盲 ts 非日期形 ⇒ 无窗锚 ⛔ 计息
 
 def test_loan_get_200(srv_url):
     """D100：GET /loan 状态读端点（⛔ secret——快照同款公开语义——B072 前端面板数据源）。"""
@@ -549,7 +551,7 @@ def test_loan_settle_margin_call_200(srv_db):
                       {"client_claim": {"sharpe": 1.0, "cum_ret": 0.05, "max_dd": -0.08}})
     assert code == 200
     assert obj["margin_call"] is True                     # ratio ≈ 0.05 < 0.30 强平报警
-    assert D(obj["loan"]["interest_accrued"]) == D("500")   # 计息接线（D98 语义不变——money 精度）
+    assert D(obj["loan"]["interest_accrued"]) == D("0")   # D249/MK-04：盲 ts 非日期形 ⇒ 无窗锚 ⛔ 计息
 
 # ---------- D103：交易端点一期（B075 四期分期——用户拍板：市价单 MVP + 信号日次日 open 口径） ----------
 
@@ -756,8 +758,8 @@ def test_settle_liquidation_200(srv_db):
     assert liq["sold"][0]["costs_total"] == "5.61"        # 佣金 5 + 印花 0.60 + 过户 0.01
     assert liq["auto_repay"] is True                      # 缺省（无 config 文件）
     assert liq["repaid"]["amount"] == "1194.39"           # 1200 − 5.61（卖券还款专项）
-    assert D(obj["loan"]["loan_principal"]) == D("148880.61")   # 150000 − (1194.39 − 75 利息)
-    assert D(obj["loan"]["interest_accrued"]) == D("0")   # 利息优先已清（D20 尾零——B074 断言精度先例）
+    assert D(obj["loan"]["loan_principal"]) == D("148805.61")   # 150000 − 1194.39（无窗锚 ⛔ 计息——还款全抵本金 D249/MK-04）
+    assert D(obj["loan"]["interest_accrued"]) == D("0")   # 无计息（盲 ts 非日期形——D20 尾零——B074 断言精度先例）
     assert liq["ratio_after"] is not None
     assert obj["margin_call"] is True                     # ratio ≈ 0.269 仍触发——如实暴露
 
@@ -783,7 +785,7 @@ def test_settle_liquidation_no_repay_200(srv_liq):
     assert liq["repaid"] is None                          # 只变现负债不动
     assert liq["sold"][0]["price"] == "12.00"
     assert D(obj["loan"]["loan_principal"]) == D("150000")   # ⛔ 未自动还贷
-    assert D(obj["loan"]["interest_accrued"]) == D("75")     # 计息照常（150000 × 0.0005）
+    assert D(obj["loan"]["interest_accrued"]) == D("0")      # D249/MK-04：盲 ts 非日期形 ⇒ 无窗锚 ⛔ 计息
 
 def test_check_13_trade_cost_drag():
     """D105：关 13 机检（交易成本侵蚀——B077 三期——D99 关 12 先例照抄——证人归域

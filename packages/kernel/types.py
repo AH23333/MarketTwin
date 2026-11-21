@@ -160,6 +160,7 @@ class AccountState:
     last_action_date: str = ""                # 企业行动游标（D147——(cursor, as_of] 窗口——'' = 未起算 ⛔ 追溯）
     loan_principal: Decimal = ZERO            # 贷款未偿本金（D97 一期——Decimal 原生 D39）
     loan_interest_accrued: Decimal = ZERO     # 贷款应计利息（单利——只对本金计息）
+    loan_interest_last_date: str = ""         # D249/MK-04：计息游标（borrow 置位=游戏日；'' = 窗未起 ⛔ 假窗——shorts.fee_last_date 先例）
 
     # —— 便捷访问（不可变风格：一切返回新对象）——
     def pos(self, symbol_id: str) -> Position:
