@@ -1642,11 +1642,24 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 return self._json(500, {"error": "internal"})
 
         def do_POST(self):
+            # B235/AP-03（D241）：do_POST 兜底 catch-all——路由体任一未捕获异常
+            # 归一 500 JSON（do_GET 归一 500 同构）——⛔ 断连黑盒化（异常冒泡
+            # socketserver ⇒ 打栈 stderr 后连接重置——客户端无任何 HTTP 响应；
+            # 实害面：SQLite database is locked（AP-09）/positions JSON 反解失败/
+            # _read_liq_config 解析失败 raise/未来新抛点——AP-02 改判出口 + DS-03 +
+            # MK-13 三条异常链同批收口〔top5 队列④〕；用户输入面抛点归一 400
+            # 另修〔freeze experiment_N——本批〕——内错（500）/外输（400）两分面）。
             try:
                 n = int(self.headers.get("Content-Length", "0") or 0)
             except ValueError:
                 n = 0
             raw_body = self.rfile.read(n) if n else b""   # 先消费 body（⛔ 未读即响应 ⇒ 连接重置）
+            try:
+                return self._do_post_route(raw_body)
+            except Exception:
+                return self._json(500, {"error": "internal"})
+
+        def _do_post_route(self, raw_body):
             parts = [p for p in self.path.split("/") if p]
             if len(parts) == 4 and parts[0] == "teaching" and parts[1] == "level" \
                     and parts[3] == "attempt":
@@ -1777,6 +1790,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                           "experiment_N"):
                     if k not in body:
                         return self._json(400, {"error": f"body ⛔ 缺 {k}"})
+                # B235/AP-03（D241）：experiment_N 类型闸——int() 裸转原抛
+                # ValueError ⇒ 断连（本兜底后归 500）；用户输入面归一 400
+                # （内错 500 / 外输 400 两分面——卷 04 AP-03 确证抛点①）。
+                try:
+                    exp_n = int(body["experiment_N"])
+                except (ValueError, TypeError):
+                    return self._json(400, {"error": "experiment_N ⛔ 非整数"
+                                             "（B235/AP-03——输入面归一 400）"})
                 import datetime as dt
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
@@ -1793,7 +1814,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 con.execute("INSERT INTO models VALUES (?,?,?,?,?,?)",
                             (str(body["strategy_hash"]), str(body["params_hash"]), sid,
                              json.dumps(body["feature_versions"], sort_keys=True),
-                             int(body["experiment_N"]), frozen_at))
+                             exp_n, frozen_at))
                 con.commit()
                 con.close()
                 return self._json(200, {"idempotent": False, "season_id": sid,

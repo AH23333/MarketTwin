@@ -52,6 +52,7 @@
 - 影响: 异常冒泡到 socketserver → 打栈到 stderr 后直接断连——客户端表现为连接重置而非 4xx/5xx，故障黑盒化。
 - 建议方向: do_POST 末尾补与 do_GET 同构的 catch-all 500；freeze/loan 等 int()/Decimal() 转换补 400 归一。
 - 置信: 确证。
+- **✅ 已修留档（B235/D241/G137）：** 建议全兑——① **do_POST 兜底 catch-all**（路由体改 `_do_post_route` + 外层 wrapper：任一未捕获异常归一 500 `{"error": "internal"}`——do_GET 同构；AP-02 改判出口〔未捕获异常断连簇〕+ DS-03/MK-13 异常链出口同批收口——内错 500 / 外输 400 两分面）；② **freeze experiment_N 类型闸**（确证抛点①——`int("abc")` 原 ValueError 冒泡断连 ⇒ 输入面归一 400「非整数」+ models 表零行）。G137 六臂棘轮：① freeze "abc" 400 + DB 零行 ② monkeypatch `_season_status` raise ⇒ 500 internal（⛔ 断连——拆兜底变异 urlopen URLError 即红）③ wrapper 透明性（正常 trade/advance/account 全 200 + B234 同日 no-op 保持）④ 尾 404 面保持（兜底 ⛔ 吞 404）⑤ freeze 合法整数回归（幂等继承 G045 零漂移）⑥ 源码四锚。变异背书 ×2（同跑）：拆兜底（except re-raise）+ 拆类型闸 ⇒ ①②⑥红（3 红 3 绿——③④⑤恒绿）→ revert 复绿 6/6。全量 906/906。残余：路由内 con 泄漏（异常中途未 close——GC 兜底）+ do_GET/do_POST 500 无日志面（stderr 栈不可控）= 后续运维批。
 
 ### [AP-04] 定价读面无赛季窗口钳制：registered window 只被 rank 尊重，其余端点读穿「库内最新」
 - 严重度: S2
