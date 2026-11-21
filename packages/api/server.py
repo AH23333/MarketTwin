@@ -355,6 +355,16 @@ def _bots_turn(con: sqlite3.Connection, live_store, sid: str, adv_day) -> list:
         if last_act >= day_iso:
             continue                       # 幂等闸（同日 ⛔ 双行动——D181）
         with _player_lock(sid, bot_id):    # D238：per-bot 写锁（两并发 advance 各跑 bot 回合竞态面）
+            # NC-03（B242/D248）：锁内抢占式幂等闸——claim 形 UPDATE ...
+            # WHERE last_act_date<?：写串行化于 sqlite 单写者（纯 SELECT 重读
+            # ⛔ 阻塞等待——每请求独立连接，并发未提交写互不可见），WHERE 判
+            # 定即并发提交序；rowcount=0 = 并发先到者已占日 ⇒ 跳过（同日 ⛔
+            # 双行动双扣款——卷 10 :28-33）。
+            if con.execute(
+                    "UPDATE bots SET last_act_date=? WHERE season_id=?"
+                    " AND bot_id=? AND last_act_date<?",
+                    (day_iso, sid, bot_id, day_iso)).rowcount != 1:
+                continue
             universe = json.loads(universe_s)
             st = _load_account(con, sid, bot_id)
             st, _acts = _apply_due_actions(live_store, st, day_iso)
@@ -412,8 +422,7 @@ def _bots_turn(con: sqlite3.Connection, live_store, sid: str, adv_day) -> list:
                               "price": str(f.price), "costs_total": str(f.costs.total),
                               "symbol_id": sym} for f in res.fills)
             _save_account(con, sid, st, bot_id)
-            con.execute("UPDATE bots SET last_act_date=? WHERE season_id=? AND bot_id=?",
-                        (day_iso, sid, bot_id))
+            # NC-03：last_act_date 已由锁内 claim 闸置位（尾部重复 UPDATE 退场）
             out.append({"bot_id": bot_id, "strategy": strategy, "fills": fills,
                         "cash": str(st.cash), "nav": str(st.nav())})
     return out
@@ -2906,64 +2915,75 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 es = _event_store(con, live_store, sid)
                 players_out: dict = {}
                 if pid is None:                             # 批量全员 + 赛季收口
-                    for (p_,) in con.execute(
-                            "SELECT player_id FROM account_states"
-                            " WHERE season_id=? ORDER BY player_id",
-                            (sid,)).fetchall():
-                        with _player_lock(sid, p_):   # D238：per-player 写锁（AP-01——RMW 互斥）
+                    # NC-02（B242/D248）：批量结算改持全锁序——本季全部玩家锁
+                    # 按 player_id 字典序一次抢占（排序 = ⛔ 死锁；单锁持有者
+                    # trade/advance ⛔ 成环），settle + 尾部定版写全程锁内、
+                    # commit 后才放锁。旧形「逐玩家取放锁 + 尾部 :2980 锁外
+                    # commit」⇒ 竞态窗：settle 释放玩家锁后未提交，并发 trade
+                    # 读旧值覆写已结算行（计息/强平回退——卷 10 :20-26）。
+                    import contextlib as _cl
+                    _pids = [p_ for (p_,) in con.execute(
+                        "SELECT player_id FROM account_states"
+                        " WHERE season_id=? ORDER BY player_id",
+                        (sid,)).fetchall()]
+                    with _cl.ExitStack() as _locks:
+                        for p_ in _pids:
+                            _locks.enter_context(_player_lock(sid, p_))
+                        for p_ in _pids:
                             players_out[p_] = _settle_account(
                                 con, es, liq_config_path, snap, sid, p_)
-                    # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
-                    # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
-                    # trade/advance/settle 全闸拒）。
-                    import datetime as _dt
-                    _settled_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
-                    if con.execute("SELECT 1 FROM seasons WHERE season_id=?",
-                                   (sid,)).fetchone() is not None:
-                        con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
-                                    " WHERE season_id=?", (_settled_at, sid))
-                    else:
-                        con.execute("INSERT INTO seasons"
-                                    " (season_id, status, opened_at, settled_at,"
-                                    " archived_at) VALUES (?,?,?,?,?)",
-                                    (sid, "SETTLED", None, _settled_at, None))
-                    # D175（B154 二期刀一）：批量结算尾部战绩定版落表（question 拍板③）
-                    # ——leaderboard 定版镜像（players ⋈ account_states 内连——
-                    # mvp-player ⛔ 列；排序 equity 降序 + 平局 player_id 字典序
-                    # I2 同构 D174）；定版存档面 = 历史可查 ⛔ live_store 依赖
-                    # （None ⇒ nav() 持久化价/成本估兜底——_leaderboard_equity
-                    # D175 容忍）；created_at = settled_at 同刻（I4 服务端权威）；
-                    # 运行时现算 leaderboard 语义 D174 不变（两语义有意并行）；
-                    # INSERT OR REPLACE = 定版幂等重写（闸门后单次落——双发防线
-                    # = D172 结算闸门兜底——G055 同族）。
-                    _pool = con.execute(
-                        "SELECT a.player_id FROM account_states a"
-                        " JOIN players p ON p.player_id = a.player_id"
-                        " WHERE a.season_id=? ORDER BY a.player_id",
-                        (sid,)).fetchall()
-                    _frozen = []
-                    for (p_,) in _pool:
-                        _nav, _debt, _eq = _leaderboard_equity(
-                            _load_account(con, sid, p_), es)   # D184 事件价定版
-                        _frozen.append((p_, _eq))
-                    _frozen.sort(key=lambda e: (-e[1], e[0]))
-                    for _i, (p_, _eq) in enumerate(_frozen):
-                        _tier = _tier_for(_eq)
-                        _medal = _medal_for(_i + 1)
-                        con.execute(
-                            "INSERT OR REPLACE INTO season_results"
-                            " (season_id, player_id, final_rank, equity, tier,"
-                            " medal, created_at) VALUES (?,?,?,?,?,?,?)",
-                            (sid, p_, _i + 1, str(_eq), _tier,
-                             _medal, _settled_at))
-                        # D183（B172 成就检测三）：定版三成就——赛季完成（定版
-                        # 参与者）/奖牌得主（final_rank ≤ 3——金/银/铜 D176）/
-                        # 传奇段位（return ≥ +10% LEGEND D176 四档绝对收益）。
-                        _grant_achievement(con, p_, sid, "survivor")
-                        if _medal is not None:
-                            _grant_achievement(con, p_, sid, "medalist")
-                        if _tier == "LEGEND":
-                            _grant_achievement(con, p_, sid, "tier_legend")
+                        # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
+                        # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
+                        # trade/advance/settle 全闸拒）。
+                        import datetime as _dt
+                        _settled_at = _dt.datetime.now(_dt.timezone.utc).isoformat()
+                        if con.execute("SELECT 1 FROM seasons WHERE season_id=?",
+                                       (sid,)).fetchone() is not None:
+                            con.execute("UPDATE seasons SET status='SETTLED', settled_at=?"
+                                        " WHERE season_id=?", (_settled_at, sid))
+                        else:
+                            con.execute("INSERT INTO seasons"
+                                        " (season_id, status, opened_at, settled_at,"
+                                        " archived_at) VALUES (?,?,?,?,?)",
+                                        (sid, "SETTLED", None, _settled_at, None))
+                        # D175（B154 二期刀一）：批量结算尾部战绩定版落表（question 拍板③）
+                        # ——leaderboard 定版镜像（players ⋈ account_states 内连——
+                        # mvp-player ⛔ 列；排序 equity 降序 + 平局 player_id 字典序
+                        # I2 同构 D174）；定版存档面 = 历史可查 ⛔ live_store 依赖
+                        # （None ⇒ nav() 持久化价/成本估兜底——_leaderboard_equity
+                        # D175 容忍）；created_at = settled_at 同刻（I4 服务端权威）；
+                        # 运行时现算 leaderboard 语义 D174 不变（两语义有意并行）；
+                        # INSERT OR REPLACE = 定版幂等重写（闸门后单次落——双发防线
+                        # = D172 结算闸门兜底——G055 同族）。
+                        _pool = con.execute(
+                            "SELECT a.player_id FROM account_states a"
+                            " JOIN players p ON p.player_id = a.player_id"
+                            " WHERE a.season_id=? ORDER BY a.player_id",
+                            (sid,)).fetchall()
+                        _frozen = []
+                        for (p_,) in _pool:
+                            _nav, _debt, _eq = _leaderboard_equity(
+                                _load_account(con, sid, p_), es)   # D184 事件价定版
+                            _frozen.append((p_, _eq))
+                        _frozen.sort(key=lambda e: (-e[1], e[0]))
+                        for _i, (p_, _eq) in enumerate(_frozen):
+                            _tier = _tier_for(_eq)
+                            _medal = _medal_for(_i + 1)
+                            con.execute(
+                                "INSERT OR REPLACE INTO season_results"
+                                " (season_id, player_id, final_rank, equity, tier,"
+                                " medal, created_at) VALUES (?,?,?,?,?,?,?)",
+                                (sid, p_, _i + 1, str(_eq), _tier,
+                                 _medal, _settled_at))
+                            # D183（B172 成就检测三）：定版三成就——赛季完成（定版
+                            # 参与者）/奖牌得主（final_rank ≤ 3——金/银/铜 D176）/
+                            # 传奇段位（return ≥ +10% LEGEND D176 四档绝对收益）。
+                            _grant_achievement(con, p_, sid, "survivor")
+                            if _medal is not None:
+                                _grant_achievement(con, p_, sid, "medalist")
+                            if _tier == "LEGEND":
+                                _grant_achievement(con, p_, sid, "tier_legend")
+                        con.commit()   # NC-02：锁内提交——放锁后 ⛔ 未提交窗
                 else:                                       # 单结算指定玩家
                     if not PLAYER_RE.fullmatch(pid):
                         con.close()
@@ -2974,6 +2994,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 互斥）
                         players_out[pid] = _settle_account(
                             con, es, liq_config_path, snap, sid, pid)   # D184 事件价
+                        con.commit()   # NC-02（B242/D248）：commit 移入玩家锁内——放锁后 ⛔ 未提交窗（并发 trade 读旧值覆写已结算行）
                 top = players_out.get(MVP_ACCOUNT_ID if pid is None else pid,
                                       {"actions_applied": [], "loan": None,
                                        "margin_call": None, "liquidation": None})
