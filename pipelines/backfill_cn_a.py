@@ -19,6 +19,11 @@ sys.path.insert(0, str(ROOT / "packages"))
 from data import BaostockProvider, gate_bars  # noqa: E402
 from store import Store  # noqa: E402
 
+# B241/EM-04：want_days 全依赖 trade_dates——日历尾耗尽即「永报 NO-GAP」死面；
+# ensure_calendar 缺尾补拉（ingest_cn_a 单源 ⛔ 复制第二套）先于 want_days 执行。
+sys.path.insert(0, str(ROOT / "pipelines"))
+from ingest_cn_a import ensure_calendar  # noqa: E402
+
 DATA = ROOT / "data"
 BATCH = 50
 
@@ -32,6 +37,7 @@ def run(start=None, end=None, out_name="b036-backfill", lo=0, hi=None) -> dict:
     settled_max = str(store.con.execute(
         "SELECT max(ts) FROM bars WHERE board='LIVE' AND symbol_id NOT LIKE 'US.%'"
         " AND symbol_id NOT LIKE '%.%'").fetchone()[0])
+    rep["cal"] = ensure_calendar(store, None)   # B241/EM-04：日历缺尾补拉先于 want_days
     yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
     w0 = start or (dt.date.fromisoformat(settled_max) + dt.timedelta(days=1)).isoformat()
     w1 = end or yesterday

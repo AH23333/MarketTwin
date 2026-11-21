@@ -39,15 +39,29 @@ def last_expected_trading_day(store: Store, market: str) -> str:
     return str(r[0])
 
 
+def calendar_needs_refresh(max_d, today: dt.date) -> bool:
+    """B241/EM-04：日历尾覆盖不足即需补拉——max_d None（空表首拉）或日历尾落后于今天
+    （一次性快照耗尽——原 count>0 短路死面：2027 起缺口补取体系期望基准全死）。
+    尾恰盖今天（max_d == today）不需要刷新——今天在历内即覆盖完整。"""
+    return max_d is None or str(max_d) < today.isoformat()
+
+
 def ensure_calendar(store: Store, day: str) -> dict:
-    """交易日历入规范存储（E018 实测端点 ak.tool_trade_date_hist_sina）。"""
-    if store.con.execute("SELECT count(*) FROM trade_dates WHERE market='CN_A'").fetchone()[0] > 0:
-        return {"cal_rows": "already-present"}
+    """交易日历入规范存储（E018 实测端点 ak.tool_trade_date_hist_sina）。
+    B241/EM-04：count>0 短路废弃——「一次性快照永不刷新」是缺口补取体系基准死亡根因
+    （last_expected/coverage_gap/backfill want_days 全依赖本历）；改缺尾补拉：
+    日历尾 < 今天即重拉全量 upsert（幂等——PK (market, d) INSERT OR REPLACE 去重）。"""
+    max_d = store.con.execute(
+        "SELECT max(d) FROM trade_dates WHERE market='CN_A'").fetchone()[0]
+    if not calendar_needs_refresh(max_d, dt.date.today()):
+        return {"cal_rows": "already-present", "cal_max": str(max_d)}
     import akshare as ak
     df = ak.tool_trade_date_hist_sina()
     rows = [(dt.date.fromisoformat(str(x)), True) for x in df["trade_date"]]
     n = store.upsert_trade_dates("CN_A", rows, "akshare-sina")
-    return {"cal_rows": n}
+    new_max = str(store.con.execute(
+        "SELECT max(d) FROM trade_dates WHERE market='CN_A'").fetchone()[0])
+    return {"cal_rows": n, "cal_max": new_max}
 
 
 def universe_full() -> tuple[list[str], str]:
