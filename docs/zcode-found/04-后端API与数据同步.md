@@ -4,7 +4,7 @@
 > **编号：** AP-01~AP-20（原编号 A-01~A-20——避让 loomy 卷 12/13 既有 A/单字前缀）
 > **范围：** packages/api/server.py（2908 行全文）+ events.py + bots.py + teaching.py + ml_lab.py + scripts/serve.py，交叉 store/db.py、kernel/loan.py、experiment/ledger.py
 > **口径：** S1=劝退/资损/安全；S2=体验/可靠性；S3=打磨
-> **现读复核注记：** AP-01（server.py 全文零 Lock + ThreadingHTTPServer:2892）、AP-02（全文件无 parse_constant/is_finite，借款分支直透 body["amount"]）两条 S1 于 2026-11-21 当前树复核**存活**。
+> **现读复核注记：** AP-01 **已修**（2026-11-21 B232/D238——per-(season,player) RLock 写锁注册表五面接线 + G134 五臂棘轮，见 AP-01 条 ✅ 已修留档）；AP-02（全文件无 parse_constant/is_finite，借款分支直透 body["amount"]）S1 于 2026-11-21 当前树复核**存活**。
 
 ---
 
@@ -24,6 +24,7 @@
 - 建议方向: 引入 per-player（或全局写）互斥锁包住 load→mutate→save 全程，或改单写线程队列；SQLite 开 WAL + busy_timeout 作第二道防线。
 - 置信: 确证（代码层竞态窗口客观存在；SQLite 默认 deferred 事务不串行化读-改-写）。
 - **现读复核 2026-11-21: 存活**（ThreadingHTTPServer 在位、全文件无锁原语）。
+- **✅ 已修留档（B232/D238/G134，2026-11-21）：** per-(season,player) `threading.RLock` 写锁注册表（`_PLAYER_LOCKS` + `_PLAYER_LOCKS_GUARD` + `_player_lock()`——guard 锁内 get-or-create，同键恒同锁对象）——**五面 RMW 段全程互斥**：trade（claim 闸起 → commit）、loan（joined 闸起 → commit）、advance（D172 闸起 → commit）、settle（批量循环 + 单结算调用侧包锁）、_bots_turn（per-bot 二级锁——两并发 advance 各跑 bot 回合的 bot 账户竞态面）；粒度 = 玩家级（异玩家并发 ⛔ 互阻）；RLock = 同线程重入容忍（pid == bot_id 退化面 ⛔ 自死锁）；锁序恒「主玩家锁 → bot 锁」无死锁（每线程至多持 pid + 一 bot 锁、settle 单锁即释 ⇒ 无环）；G134 五臂棘轮（同玩家并发异 oid 双买全持久化 DB 直读持仓 200 现金 997789.98 / 白锁注册表同键恒同对象 / per-player 粒度持异玩家锁 trade 照常 / 持 MVP 锁 trade 阻塞 release 后完成 / borrow 同锁面阻塞）+ 变异背书（`_player_lock` 绕注册表 ⇒ 白盒/持锁阻塞 trade/borrow 三确定性臂红）。残余如实留档：锁为进程内互斥（MVP 单进程——多进程部署需另收口）；join 初始资金发放「行存在即跳过」TOCTOU 未在本条证据面（zcode 自注幂等——如并发双发实证有损即后续批）。
 - **收敛注记:** FE-02（卷 06——前端无 disabled 防抖）正是触发本竞态的第一现场；两卷合读 = 双击 → 双请求 → last-writer-wins 全链路。
 
 ### [AP-02] NaN 金额穿透鉴权与校验，持久化 NaN 现金——账本永久损坏

@@ -16,6 +16,7 @@ import re
 import secrets
 import sqlite3
 import sys
+import threading
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,6 +33,30 @@ GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 # 多玩家/注册面 = 后续刀 ⛔ 假设）。
 MVP_ACCOUNT_ID = "mvp-player"
 PLAYER_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")   # D173：player_id 格式（用户自选 id）
+
+# B232/AP-01（D238）：per-(season,player) 写锁注册表——ThreadingHTTPServer 下
+# 同玩家并发请求（双击/双标签页/重试）RMW（load→mutate→save）串行化——⛔
+# last-writer-wins 整行覆写吞交易（zcode-found S1 AP-01）。粒度 = 玩家级（异玩家
+# 并发 ⛔ 互阻）；跨端点共享（trade/loan/advance/settle/_bots_turn 同注册表）；
+# 进程内互斥（MVP 单进程——多进程部署 = 遗留注记 ⛔ 假设）；RLock = 同线程重入
+# 容忍（pid == bot_id 退化面 ⛔ 自死锁）；锁序恒「主玩家锁 → bot 锁」
+# （_bots_turn per-bot 二级锁——两并发 advance 各跑 bot 回合无死锁：每线程至多
+# 持「pid + 一 bot」锁、settle 单锁即释 ⇒ 无环）。
+_PLAYER_LOCKS: dict = {}            # (season_id, player_id) -> threading.RLock
+_PLAYER_LOCKS_GUARD = threading.Lock()
+
+
+def _player_lock(sid: str, pid: str) -> threading.RLock:
+    """B232/AP-01（D238）：per-(season,player) 写锁取用——guard 锁内
+    get-or-create（惰性建锁；同键恒同 RLock 对象 = 跨端点共享互斥面；
+    注册表即锁接线白盒锚——G134 臂②/④/⑤）。"""
+    with _PLAYER_LOCKS_GUARD:
+        lk = _PLAYER_LOCKS.get((sid, pid))
+        if lk is None:
+            lk = threading.RLock()
+            _PLAYER_LOCKS[(sid, pid)] = lk
+        return lk
+
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS models (
@@ -318,67 +343,68 @@ def _bots_turn(con: sqlite3.Connection, live_store, sid: str, adv_day) -> list:
     for bot_id, strategy, universe_s, last_act in rows:
         if last_act >= day_iso:
             continue                       # 幂等闸（同日 ⛔ 双行动——D181）
-        universe = json.loads(universe_s)
-        st = _load_account(con, sid, bot_id)
-        st, _acts = _apply_due_actions(live_store, st, day_iso)
-        st = _accrue_short_fees(st, day_iso)
-        hist = {sym: [_D(str(r["close"]))
-                      for r in live_store.read_bars("LIVE", sym,
-                                                    "1900-01-01", prev_iso)]
-                for sym in universe}
-        hist = {s: h for s, h in hist.items() if h}   # 无行情符号如实剔（⛔ 虚构价）
-        acts = _bots.decide(strategy, sid=sid, bot_id=bot_id, adv_day=day_iso,
-                            cash=st.cash,
-                            positions={p.symbol_id: p.qty for p in st.positions},
-                            hist=hist)
-        fills: list = []
-        for side, sym, qty in acts:
-            if side == "buy":             # 手数取整（lot 整数倍——kernel 拒面预防；
-                _prof = _profile_for(sym)  # D153 画像路由同源 ⛔ 第二套手数表）
-                _seg = ("star" if sym.startswith("688")
-                        else "bjb" if sym.startswith(("8", "4", "92"))
-                        else "main")
-                _lot = _prof.lot_size_buy
-                for _s, _l in _prof.segment_lots:
-                    if _s == _seg:
-                        _lot = _l
-                        break
-                qty = qty // _lot * _lot
-            if qty <= 0:
-                continue                   # 取整后零股 ⇒ 跳过（预算不足如实）
-            rows_b = live_store.read_bars("LIVE", sym, day_iso, day_iso)
-            if not rows_b:
-                continue                   # 无该日 bar ⇒ 跳过（次日重估——如实）
-            r0 = rows_b[0]
-            prev_rows = live_store.read_bars("LIVE", sym, "1900-01-01", prev_iso)
-            d_lu, d_ld = _derive_seal(live_store, sym,
-                                      prev_rows[-1] if prev_rows else None, r0)
-            bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
-                      open=_D(str(r0["open"])), high=_D(str(r0["high"])),
-                      low=_D(str(r0["low"])), close=_D(str(r0["close"])),
-                      volume=int(r0["volume"]), halted=bool(r0["halted"]),
-                      limit_up=bool(r0["limit_up"]) or d_lu,
-                      limit_down=bool(r0["limit_down"]) or d_ld)
-            segment = ("star" if sym.startswith("688")
-                       else "bjb" if sym.startswith(("8", "4", "92"))
-                       else "main")   # O8 板别判定先例 + D114 北交所 bjb
-            intent = OrderIntent(
-                order_id=f"bot:{bot_id}:{side}:{sym}:{day_iso}:{qty}",
-                symbol_id=sym,
-                side=Side.BUY if side == "buy" else Side.SELL,
-                type=OrderType.MARKET, qty=qty, tif=Tif.DAY,
-                limit_price=None, stop_price=None)
-            res = kernel_step(st, bar, (intent,), _profile_for(sym), segment,
-                              profile_for=_profile_for)   # D157 账户级保证金合并
-            st = res.new_state
-            fills.extend({"order_id": f.order_id, "qty": f.qty,
-                          "price": str(f.price), "costs_total": str(f.costs.total),
-                          "symbol_id": sym} for f in res.fills)
-        _save_account(con, sid, st, bot_id)
-        con.execute("UPDATE bots SET last_act_date=? WHERE season_id=? AND bot_id=?",
-                    (day_iso, sid, bot_id))
-        out.append({"bot_id": bot_id, "strategy": strategy, "fills": fills,
-                    "cash": str(st.cash), "nav": str(st.nav())})
+        with _player_lock(sid, bot_id):    # D238：per-bot 写锁（两并发 advance 各跑 bot 回合竞态面）
+            universe = json.loads(universe_s)
+            st = _load_account(con, sid, bot_id)
+            st, _acts = _apply_due_actions(live_store, st, day_iso)
+            st = _accrue_short_fees(st, day_iso)
+            hist = {sym: [_D(str(r["close"]))
+                          for r in live_store.read_bars("LIVE", sym,
+                                                        "1900-01-01", prev_iso)]
+                    for sym in universe}
+            hist = {s: h for s, h in hist.items() if h}   # 无行情符号如实剔（⛔ 虚构价）
+            acts = _bots.decide(strategy, sid=sid, bot_id=bot_id, adv_day=day_iso,
+                                cash=st.cash,
+                                positions={p.symbol_id: p.qty for p in st.positions},
+                                hist=hist)
+            fills: list = []
+            for side, sym, qty in acts:
+                if side == "buy":             # 手数取整（lot 整数倍——kernel 拒面预防；
+                    _prof = _profile_for(sym)  # D153 画像路由同源 ⛔ 第二套手数表）
+                    _seg = ("star" if sym.startswith("688")
+                            else "bjb" if sym.startswith(("8", "4", "92"))
+                            else "main")
+                    _lot = _prof.lot_size_buy
+                    for _s, _l in _prof.segment_lots:
+                        if _s == _seg:
+                            _lot = _l
+                            break
+                    qty = qty // _lot * _lot
+                if qty <= 0:
+                    continue                   # 取整后零股 ⇒ 跳过（预算不足如实）
+                rows_b = live_store.read_bars("LIVE", sym, day_iso, day_iso)
+                if not rows_b:
+                    continue                   # 无该日 bar ⇒ 跳过（次日重估——如实）
+                r0 = rows_b[0]
+                prev_rows = live_store.read_bars("LIVE", sym, "1900-01-01", prev_iso)
+                d_lu, d_ld = _derive_seal(live_store, sym,
+                                          prev_rows[-1] if prev_rows else None, r0)
+                bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
+                          open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                          low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                          volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                          limit_up=bool(r0["limit_up"]) or d_lu,
+                          limit_down=bool(r0["limit_down"]) or d_ld)
+                segment = ("star" if sym.startswith("688")
+                           else "bjb" if sym.startswith(("8", "4", "92"))
+                           else "main")   # O8 板别判定先例 + D114 北交所 bjb
+                intent = OrderIntent(
+                    order_id=f"bot:{bot_id}:{side}:{sym}:{day_iso}:{qty}",
+                    symbol_id=sym,
+                    side=Side.BUY if side == "buy" else Side.SELL,
+                    type=OrderType.MARKET, qty=qty, tif=Tif.DAY,
+                    limit_price=None, stop_price=None)
+                res = kernel_step(st, bar, (intent,), _profile_for(sym), segment,
+                                  profile_for=_profile_for)   # D157 账户级保证金合并
+                st = res.new_state
+                fills.extend({"order_id": f.order_id, "qty": f.qty,
+                              "price": str(f.price), "costs_total": str(f.costs.total),
+                              "symbol_id": sym} for f in res.fills)
+            _save_account(con, sid, st, bot_id)
+            con.execute("UPDATE bots SET last_act_date=? WHERE season_id=? AND bot_id=?",
+                        (day_iso, sid, bot_id))
+            out.append({"bot_id": bot_id, "strategy": strategy, "fills": fills,
+                        "cash": str(st.cash), "nav": str(st.nav())})
     return out
 
 
@@ -2168,18 +2194,19 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(401, {"error": "⛔ 鉴权失败"
                                              "（secret 或账号 token 拥有该玩家——其一）"})
-                if not _joined(con, sid, pid):             # D173：显式玩家须入季（隐式 MVP 免检）
-                    con.close()
-                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
-                st = _load_account(con, sid, pid)          # D102：账户状态真加载（cash 联动 ✓）
-                try:
-                    st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
-                        st, body["amount"])
-                except ValueError as e:
-                    con.close()
-                    return self._json(400, {"error": f"loan {parts[3]} ⛔ {str(e)[:120]}"})
-                _save_account(con, sid, st2, pid)          # D102：cash+loan 真联动保存（D173 pid）
-                con.commit()
+                with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 全程互斥）
+                    if not _joined(con, sid, pid):         # D173：显式玩家须入季（隐式 MVP 免检）
+                        con.close()
+                        return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                    st = _load_account(con, sid, pid)      # D102：账户状态真加载（cash 联动 ✓）
+                    try:
+                        st2 = (apply_borrow if parts[3] == "borrow" else apply_repay)(
+                            st, body["amount"])
+                    except ValueError as e:
+                        con.close()
+                        return self._json(400, {"error": f"loan {parts[3]} ⛔ {str(e)[:120]}"})
+                    _save_account(con, sid, st2, pid)      # D102：cash+loan 真联动保存（D173 pid）
+                    con.commit()
                 con.close()
                 return self._json(200, {"season_id": sid,
                                         "action": parts[3],
@@ -2311,104 +2338,105 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                            else "main")   # O8 板别判定先例 + D114 北交所 bjb（8xx/43x/920xxx）
                 con = sqlite3.connect(str(db_path))
                 _ensure_schema(con)
-                # B231/MK-03（D237）：order_id 幂等闸——claim-first（INSERT OR
-                # IGNORE 先占键：并发双发恰一执行——后到者阻塞至先到者 commit
-                # 后取回首笔回执；claim 与回执 UPDATE 同事务原子落库——闸拒绝
-                # 路径 close 不 commit = 占键回滚 ⛔ 烧键）。
-                if oid_explicit:
-                    _claimed = con.execute(
-                        "INSERT OR IGNORE INTO trade_receipts"
-                        " (season_id, player_id, order_id, response, created_at)"
-                        " VALUES (?, ?, ?, NULL, ?)",
-                        (sid, pid, oid,
-                         _dt.datetime.now(_dt.timezone.utc).isoformat())).rowcount
-                    if not _claimed:
-                        _row = con.execute(
-                            "SELECT response FROM trade_receipts"
-                            " WHERE season_id=? AND player_id=? AND order_id=?",
-                            (sid, pid, oid)).fetchone()
+                with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 全程互斥 ⛔ last-writer-wins）
+                    # B231/MK-03（D237）：order_id 幂等闸——claim-first（INSERT OR
+                    # IGNORE 先占键：并发双发恰一执行——后到者阻塞至先到者 commit
+                    # 后取回首笔回执；claim 与回执 UPDATE 同事务原子落库——闸拒绝
+                    # 路径 close 不 commit = 占键回滚 ⛔ 烧键）。
+                    if oid_explicit:
+                        _claimed = con.execute(
+                            "INSERT OR IGNORE INTO trade_receipts"
+                            " (season_id, player_id, order_id, response, created_at)"
+                            " VALUES (?, ?, ?, NULL, ?)",
+                            (sid, pid, oid,
+                             _dt.datetime.now(_dt.timezone.utc).isoformat())).rowcount
+                        if not _claimed:
+                            _row = con.execute(
+                                "SELECT response FROM trade_receipts"
+                                " WHERE season_id=? AND player_id=? AND order_id=?",
+                                (sid, pid, oid)).fetchone()
+                            con.close()
+                            if _row and _row[0] is not None:
+                                return self._json(200, json.loads(_row[0]))
+                            return self._json(409, {
+                                "error": f"⛔ order_id {oid} 正在处理中"
+                                         "（并发重复请求——稍后用同 order_id 重试取回执）"})
+                    # D172：交易闸门——非 RUNNING ⛔ 交易（400 归一 D172 ③；无行 = RUNNING
+                    # 向后兼容 D172 ②——既有交易证人零破坏）。
+                    _gate = _season_status(con, sid)
+                    if _gate != "RUNNING":
                         con.close()
-                        if _row and _row[0] is not None:
-                            return self._json(200, json.loads(_row[0]))
-                        return self._json(409, {
-                            "error": f"⛔ order_id {oid} 正在处理中"
-                                     "（并发重复请求——稍后用同 order_id 重试取回执）"})
-                # D172：交易闸门——非 RUNNING ⛔ 交易（400 归一 D172 ③；无行 = RUNNING
-                # 向后兼容 D172 ②——既有交易证人零破坏）。
-                _gate = _season_status(con, sid)
-                if _gate != "RUNNING":
-                    con.close()
-                    return self._json(400, {"error": f"season ⛔ {_gate}——交易闸门（D172）"})
-                if not _joined(con, sid, pid):       # D173：显式玩家须入季（隐式 MVP 免检）
-                    con.close()
-                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
-                st = _load_account(con, sid, pid)
-                # B230/MK-02（D236）：历史重放闸——成交 bar ts ⫌ 账户游戏日
-                #（last_trade_date = 最近成交/推进 bar ts——kernel 单调锁保证
-                # 只进不退）。exec bar 早于游戏日 = 对已知历史走势重放成交
-                #（前视套利——zcode-found S1 MK-02）⇒ 400 人话拒；同 bar 续单
-                #（exec == 游戏日——加仓/减仓同价续作）⫌ 放行——多单同信号日
-                # 既有测试语义零漂移。
-                if st.last_trade_date and bar.ts < st.last_trade_date:
-                    con.close()
-                    return self._json(400, {"error": f"⛔ 信号日 {sig_day} 的成交日"
-                                             f"（{bar.ts}）早于账户游戏日"
-                                             f" {st.last_trade_date}"
-                                             "（历史重放 ⛔——请用游戏日当日或之后的信号日）"})
-                # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
-                # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
-                # D184：行动窗口现读同走 es（read_actions 现金流透传 ⛔ 覆写）。
-                st, actions_applied = _apply_due_actions(es, st, bar.ts)
-                st = _accrue_short_fees(st, bar.ts)   # D154：融券费 checkpoint 计提
-                res = kernel_step(st, bar, (intent,), prof, segment,
-                                  profile_for=_profile_for)   # D157 账户级保证金合并
-                # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
-                _save_account(con, sid, res.new_state, pid)   # D173：pid 写回
-                # D183（B172 成就检测一）：赛季首笔成交（fills 非空——任意动作任意一边）
-                if res.fills:
-                    _grant_achievement(con, pid, sid, "first_trade")
-                # B231/MK-03（D237）：显式 order_id ⇒ 回执落库（与 claim/账户写
-                # 同事务——commit 原子可见；重放 = 首笔回执逐键深等——完美幂等
-                # 语义：重试方拿到的就是首笔响应本身）。
-                payload = {
-                    "season_id": sid, "action": action, "symbol_id": symbol_id,
-                    "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
-                    # B206/C4①（费用分项 additive）+ B220/C17（全分项）：回执卡
-                    # 九层逐项（7 费层 + 价差/冲击——Kernel CostBreakdown 全透传
-                    # + D22 estimated_costs 估计标记）——costs_total 权威合计不变
-                    # （Σ9 层 = costs_total 恒等；前端分项仅展示派生）。
-                    "fills": [{"order_id": f.order_id, "qty": f.qty,
-                               "price": str(f.price),
-                               "costs_total": str(f.costs.total),
-                               "commission": str(f.costs.commission),
-                               "stamp_tax": str(f.costs.stamp_tax),
-                               "transfer_fee": str(f.costs.transfer_fee),
-                               "handling_fee": str(f.costs.handling_fee),
-                               "regulatory_fee": str(f.costs.regulatory_fee),
-                               "sec_fee": str(f.costs.sec_fee),
-                               "finra_taf": str(f.costs.finra_taf),
-                               "spread_cost": str(f.costs.spread_cost),
-                               "impact_cost": str(f.costs.impact_cost),
-                               "estimated_costs": f.estimated_costs}
-                              for f in res.fills],
-                    "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
-                                 "attempted_qty": rj.attempted_qty}
-                                for rj in res.rejects],
-                    "actions_applied": actions_applied,      # D147 可见性
-                    "pending": _pending_view(res.new_state),
-                    "cash": str(res.new_state.cash), "nav": str(res.nav),
-                    "shorts": _shorts_view(res.new_state),   # D154 空头视图
-                    "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
-                                   "avail_qty": p.avail_qty,
-                                   "cost_basis": str(p.cost_basis)}
-                                  for p in res.new_state.positions]}
-                if oid_explicit:
-                    con.execute(
-                        "UPDATE trade_receipts SET response=?"
-                        " WHERE season_id=? AND player_id=? AND order_id=?",
-                        (json.dumps(payload, ensure_ascii=False),
-                         sid, pid, oid))
-                con.commit()
+                        return self._json(400, {"error": f"season ⛔ {_gate}——交易闸门（D172）"})
+                    if not _joined(con, sid, pid):       # D173：显式玩家须入季（隐式 MVP 免检）
+                        con.close()
+                        return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                    st = _load_account(con, sid, pid)
+                    # B230/MK-02（D236）：历史重放闸——成交 bar ts ⫌ 账户游戏日
+                    #（last_trade_date = 最近成交/推进 bar ts——kernel 单调锁保证
+                    # 只进不退）。exec bar 早于游戏日 = 对已知历史走势重放成交
+                    #（前视套利——zcode-found S1 MK-02）⇒ 400 人话拒；同 bar 续单
+                    #（exec == 游戏日——加仓/减仓同价续作）⫌ 放行——多单同信号日
+                    # 既有测试语义零漂移。
+                    if st.last_trade_date and bar.ts < st.last_trade_date:
+                        con.close()
+                        return self._json(400, {"error": f"⛔ 信号日 {sig_day} 的成交日"
+                                                 f"（{bar.ts}）早于账户游戏日"
+                                                 f" {st.last_trade_date}"
+                                                 "（历史重放 ⛔——请用游戏日当日或之后的信号日）"})
+                    # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
+                    # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
+                    # D184：行动窗口现读同走 es（read_actions 现金流透传 ⛔ 覆写）。
+                    st, actions_applied = _apply_due_actions(es, st, bar.ts)
+                    st = _accrue_short_fees(st, bar.ts)   # D154：融券费 checkpoint 计提
+                    res = kernel_step(st, bar, (intent,), prof, segment,
+                                      profile_for=_profile_for)   # D157 账户级保证金合并
+                    # D153：画像按 symbol 形态路由（G010 ⛔ 第二套成本实现——E007/E008 已核费率）
+                    _save_account(con, sid, res.new_state, pid)   # D173：pid 写回
+                    # D183（B172 成就检测一）：赛季首笔成交（fills 非空——任意动作任意一边）
+                    if res.fills:
+                        _grant_achievement(con, pid, sid, "first_trade")
+                    # B231/MK-03（D237）：显式 order_id ⇒ 回执落库（与 claim/账户写
+                    # 同事务——commit 原子可见；重放 = 首笔回执逐键深等——完美幂等
+                    # 语义：重试方拿到的就是首笔响应本身）。
+                    payload = {
+                        "season_id": sid, "action": action, "symbol_id": symbol_id,
+                        "trade_date": str(body["trade_date"]), "exec_date": bar.ts,
+                        # B206/C4①（费用分项 additive）+ B220/C17（全分项）：回执卡
+                        # 九层逐项（7 费层 + 价差/冲击——Kernel CostBreakdown 全透传
+                        # + D22 estimated_costs 估计标记）——costs_total 权威合计不变
+                        # （Σ9 层 = costs_total 恒等；前端分项仅展示派生）。
+                        "fills": [{"order_id": f.order_id, "qty": f.qty,
+                                   "price": str(f.price),
+                                   "costs_total": str(f.costs.total),
+                                   "commission": str(f.costs.commission),
+                                   "stamp_tax": str(f.costs.stamp_tax),
+                                   "transfer_fee": str(f.costs.transfer_fee),
+                                   "handling_fee": str(f.costs.handling_fee),
+                                   "regulatory_fee": str(f.costs.regulatory_fee),
+                                   "sec_fee": str(f.costs.sec_fee),
+                                   "finra_taf": str(f.costs.finra_taf),
+                                   "spread_cost": str(f.costs.spread_cost),
+                                   "impact_cost": str(f.costs.impact_cost),
+                                   "estimated_costs": f.estimated_costs}
+                                  for f in res.fills],
+                        "rejects": [{"order_id": rj.order_id, "reason": rj.reason.value,
+                                     "attempted_qty": rj.attempted_qty}
+                                    for rj in res.rejects],
+                        "actions_applied": actions_applied,      # D147 可见性
+                        "pending": _pending_view(res.new_state),
+                        "cash": str(res.new_state.cash), "nav": str(res.nav),
+                        "shorts": _shorts_view(res.new_state),   # D154 空头视图
+                        "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                       "avail_qty": p.avail_qty,
+                                       "cost_basis": str(p.cost_basis)}
+                                      for p in res.new_state.positions]}
+                    if oid_explicit:
+                        con.execute(
+                            "UPDATE trade_receipts SET response=?"
+                            " WHERE season_id=? AND player_id=? AND order_id=?",
+                            (json.dumps(payload, ensure_ascii=False),
+                             sid, pid, oid))
+                    con.commit()
                 con.close()
                 return self._json(200, payload)
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "trade" \
@@ -2449,113 +2477,114 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not self._auth_write(con, pid):
                     con.close()
                     return self._json(401, {"error": "⛔ 鉴权失败"
-                                             "（secret 或账号 token 拥有该玩家——其一）"})
-                # D172：推进闸门——非 RUNNING ⛔ 推进（挂单成交 = 交易面同族——400 归一
-                # D172 ③；无行 = RUNNING 向后兼容 D172 ②）。
-                _gate = _season_status(con, sid)
-                if _gate != "RUNNING":
-                    con.close()
-                    return self._json(400, {"error": f"season ⛔ {_gate}——推进闸门（D172）"})
-                if not _joined(con, sid, pid):           # D173：显式玩家须入季（隐式 MVP 免检）
-                    con.close()
-                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
-                st = _load_account(con, sid, pid)
-                # B230/MK-02（D236）：推进重放闸——推进日 ⫌ 账户游戏日
-                #（GTC 挂单在旧日 bar 成交/触发 = 同族历史重放面——挂单可
-                # 择已知低价日触发 = 前视套利）⇒ 400 人话拒；推进日 == 游戏日
-                #（同日重复推进幂等——D181 bot 闸同族）⫌ 放行。
-                if st.last_trade_date and \
-                        adv_day.isoformat() < st.last_trade_date:
-                    con.close()
-                    return self._json(400, {"error": f"⛔ 推进日 {adv_day} 早于账户游戏日"
-                                             f" {st.last_trade_date}"
-                                             "（历史重放 ⛔——请推进到游戏日当日或之后）"})
-                # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
-                # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
-                # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
-                # 透传零漂移）。
-                es = _event_store(con, live_store, sid)
-                # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
-                # 应用——窗口内除权除息先落账再触发挂单）。
-                st, actions_applied = _apply_due_actions(es, st,
-                                                         adv_day.isoformat())
-                st = _accrue_short_fees(st, adv_day.isoformat())   # D154：融券费 checkpoint
-                fills_all: list = []
-                rejects_all: list = []
-                for sym in sorted({o.symbol_id for o in st.pending_orders}):
-                    rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
-                                        adv_day.isoformat())
-                    if not rows:
-                        continue                       # 无该日 bar ⇒ 挂单保留（如实）
-                    r0 = rows[0]
-                    # D152：封板标记盘层派生（同 trade 端点——前收 = 推进日前最后
-                    # 一根 bar——停牌缺口日跨多日仍取最近前收，复牌涨跌幅参考正确）。
-                    prev_rows = es.read_bars(
-                        "LIVE", sym, "1900-01-01",
-                        (adv_day - _dt.timedelta(days=1)).isoformat())
-                    d_lu, d_ld = _derive_seal(es, sym,
-                                              prev_rows[-1] if prev_rows else None, r0)
-                    bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
-                              open=_D(str(r0["open"])), high=_D(str(r0["high"])),
-                              low=_D(str(r0["low"])), close=_D(str(r0["close"])),
-                              volume=int(r0["volume"]), halted=bool(r0["halted"]),
-                              limit_up=bool(r0["limit_up"]) or d_lu,
-                              limit_down=bool(r0["limit_down"]) or d_ld)
-                    segment = ("star" if sym.startswith("688")
-                               else "bjb" if sym.startswith(("8", "4", "92"))
-                               else "main")   # O8 板别判定先例 + D114 北交所 bjb
-                    # D153：逐 symbol 画像路由（CN/US 混合挂单账户）
-                    res = kernel_step(st, bar, (), _profile_for(sym), segment,
-                                      profile_for=_profile_for)   # D157 账户级保证金合并
-                    st = res.new_state
-                    # B206/C4①（费用分项 additive——同 trade 端点）+ B220/C17
-                    # （全分项）：advance 撮合成交同出九键 + 估计标记（回执卡消费）。
-                    fills_all.extend({"order_id": f.order_id, "qty": f.qty,
-                                      "price": str(f.price),
-                                      "costs_total": str(f.costs.total),
-                                      "commission": str(f.costs.commission),
-                                      "stamp_tax": str(f.costs.stamp_tax),
-                                      "transfer_fee": str(f.costs.transfer_fee),
-                                      "handling_fee": str(f.costs.handling_fee),
-                                      "regulatory_fee": str(f.costs.regulatory_fee),
-                                      "sec_fee": str(f.costs.sec_fee),
-                                      "finra_taf": str(f.costs.finra_taf),
-                                      "spread_cost": str(f.costs.spread_cost),
-                                      "impact_cost": str(f.costs.impact_cost),
-                                      "estimated_costs": f.estimated_costs,
-                                      "symbol_id": sym} for f in res.fills)
-                    rejects_all.extend({"order_id": rj.order_id,
-                                        "reason": rj.reason.value,
-                                        "attempted_qty": rj.attempted_qty}
-                                       for rj in res.rejects)
-                # D158：自动强平空头（advance 唯一 checkpoint——计提/撮合后
-                # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
-                # D184：强平定价同走 es（事件季强平价 = 事件价——全链一致）。
-                st, liquidations = _maybe_liquidate_shorts(
-                    es, st, adv_day.isoformat())
-                _save_account(con, sid, st, pid)         # D173：pid 写回
-                bots_turn = _bots_turn(con, es, sid, adv_day)   # D181 回合（D184 事件价）
-                # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
-                # > 初始资金 100 万——_leaderboard_equity 现读口径同源 ⛔ 第二套
-                # equity；es 定价 last_price 刷新仅检测用——不落账）。
-                _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
-                if _eq_p > Decimal("1000000"):
-                    _grant_achievement(con, pid, sid, "first_profit")
-                # D184（B173 序四）：市场事件揭晓面——advance 响应 events 键
-                #（additive——事件 (sid, adv_day) 纯函数先在，本请求只揭晓
-                # ⛔ 新掷；禁用季恒空列表；名称/描述 = api.events.EVENTS 注册表
-                # 单源 ⛔ 第二套文案）。
-                from api.events import EVENTS as _EVENTS, roll_event as _roll
-                _ev_today = (_roll(sid, adv_day.isoformat(),
-                                   live_store.list_symbols("LIVE"))
-                             if _events_enabled(con, sid) else None)
-                events_out = [] if _ev_today is None else [{
-                    "event_id": _ev_today["event_id"],
-                    "name": _EVENTS[_ev_today["event_id"]][0],
-                    "description": _EVENTS[_ev_today["event_id"]][1],
-                    "factor": str(_ev_today["factor"]),
-                    "symbols": _ev_today["symbols"]}]
-                con.commit()
+                                              "（secret 或账号 token 拥有该玩家——其一）"})
+                with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 全程互斥）
+                    # D172：推进闸门——非 RUNNING ⛔ 推进（挂单成交 = 交易面同族——400 归一
+                    # D172 ③；无行 = RUNNING 向后兼容 D172 ②）。
+                    _gate = _season_status(con, sid)
+                    if _gate != "RUNNING":
+                        con.close()
+                        return self._json(400, {"error": f"season ⛔ {_gate}——推进闸门（D172）"})
+                    if not _joined(con, sid, pid):           # D173：显式玩家须入季（隐式 MVP 免检）
+                        con.close()
+                        return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                    st = _load_account(con, sid, pid)
+                    # B230/MK-02（D236）：推进重放闸——推进日 ⫌ 账户游戏日
+                    #（GTC 挂单在旧日 bar 成交/触发 = 同族历史重放面——挂单可
+                    # 择已知低价日触发 = 前视套利）⇒ 400 人话拒；推进日 == 游戏日
+                    #（同日重复推进幂等——D181 bot 闸同族）⫌ 放行。
+                    if st.last_trade_date and \
+                            adv_day.isoformat() < st.last_trade_date:
+                        con.close()
+                        return self._json(400, {"error": f"⛔ 推进日 {adv_day} 早于账户游戏日"
+                                                 f" {st.last_trade_date}"
+                                                 "（历史重放 ⛔——请推进到游戏日当日或之后）"})
+                    # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
+                    # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
+                    # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
+                    # 透传零漂移）。
+                    es = _event_store(con, live_store, sid)
+                    # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
+                    # 应用——窗口内除权除息先落账再触发挂单）。
+                    st, actions_applied = _apply_due_actions(es, st,
+                                                             adv_day.isoformat())
+                    st = _accrue_short_fees(st, adv_day.isoformat())   # D154：融券费 checkpoint
+                    fills_all: list = []
+                    rejects_all: list = []
+                    for sym in sorted({o.symbol_id for o in st.pending_orders}):
+                        rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
+                                            adv_day.isoformat())
+                        if not rows:
+                            continue                       # 无该日 bar ⇒ 挂单保留（如实）
+                        r0 = rows[0]
+                        # D152：封板标记盘层派生（同 trade 端点——前收 = 推进日前最后
+                        # 一根 bar——停牌缺口日跨多日仍取最近前收，复牌涨跌幅参考正确）。
+                        prev_rows = es.read_bars(
+                            "LIVE", sym, "1900-01-01",
+                            (adv_day - _dt.timedelta(days=1)).isoformat())
+                        d_lu, d_ld = _derive_seal(es, sym,
+                                                  prev_rows[-1] if prev_rows else None, r0)
+                        bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
+                                  open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                                  low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                                  volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                                  limit_up=bool(r0["limit_up"]) or d_lu,
+                                  limit_down=bool(r0["limit_down"]) or d_ld)
+                        segment = ("star" if sym.startswith("688")
+                                   else "bjb" if sym.startswith(("8", "4", "92"))
+                                   else "main")   # O8 板别判定先例 + D114 北交所 bjb
+                        # D153：逐 symbol 画像路由（CN/US 混合挂单账户）
+                        res = kernel_step(st, bar, (), _profile_for(sym), segment,
+                                          profile_for=_profile_for)   # D157 账户级保证金合并
+                        st = res.new_state
+                        # B206/C4①（费用分项 additive——同 trade 端点）+ B220/C17
+                        # （全分项）：advance 撮合成交同出九键 + 估计标记（回执卡消费）。
+                        fills_all.extend({"order_id": f.order_id, "qty": f.qty,
+                                          "price": str(f.price),
+                                          "costs_total": str(f.costs.total),
+                                          "commission": str(f.costs.commission),
+                                          "stamp_tax": str(f.costs.stamp_tax),
+                                          "transfer_fee": str(f.costs.transfer_fee),
+                                          "handling_fee": str(f.costs.handling_fee),
+                                          "regulatory_fee": str(f.costs.regulatory_fee),
+                                          "sec_fee": str(f.costs.sec_fee),
+                                          "finra_taf": str(f.costs.finra_taf),
+                                          "spread_cost": str(f.costs.spread_cost),
+                                          "impact_cost": str(f.costs.impact_cost),
+                                          "estimated_costs": f.estimated_costs,
+                                          "symbol_id": sym} for f in res.fills)
+                        rejects_all.extend({"order_id": rj.order_id,
+                                            "reason": rj.reason.value,
+                                            "attempted_qty": rj.attempted_qty}
+                                           for rj in res.rejects)
+                    # D158：自动强平空头（advance 唯一 checkpoint——计提/撮合后
+                    # 存账前——loan.check_margin_call 边界对称的账户级风控新增面）。
+                    # D184：强平定价同走 es（事件季强平价 = 事件价——全链一致）。
+                    st, liquidations = _maybe_liquidate_shorts(
+                        es, st, adv_day.isoformat())
+                    _save_account(con, sid, st, pid)         # D173：pid 写回
+                    bots_turn = _bots_turn(con, es, sid, adv_day)   # D181 回合（D184 事件价）
+                    # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
+                    # > 初始资金 100 万——_leaderboard_equity 现读口径同源 ⛔ 第二套
+                    # equity；es 定价 last_price 刷新仅检测用——不落账）。
+                    _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
+                    if _eq_p > Decimal("1000000"):
+                        _grant_achievement(con, pid, sid, "first_profit")
+                    # D184（B173 序四）：市场事件揭晓面——advance 响应 events 键
+                    #（additive——事件 (sid, adv_day) 纯函数先在，本请求只揭晓
+                    # ⛔ 新掷；禁用季恒空列表；名称/描述 = api.events.EVENTS 注册表
+                    # 单源 ⛔ 第二套文案）。
+                    from api.events import EVENTS as _EVENTS, roll_event as _roll
+                    _ev_today = (_roll(sid, adv_day.isoformat(),
+                                       live_store.list_symbols("LIVE"))
+                                 if _events_enabled(con, sid) else None)
+                    events_out = [] if _ev_today is None else [{
+                        "event_id": _ev_today["event_id"],
+                        "name": _EVENTS[_ev_today["event_id"]][0],
+                        "description": _EVENTS[_ev_today["event_id"]][1],
+                        "factor": str(_ev_today["factor"]),
+                        "symbols": _ev_today["symbols"]}]
+                    con.commit()
                 con.close()
                 return self._json(200, {
                     "season_id": sid, "action": "advance",
@@ -2793,8 +2822,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             "SELECT player_id FROM account_states"
                             " WHERE season_id=? ORDER BY player_id",
                             (sid,)).fetchall():
-                        players_out[p_] = _settle_account(
-                            con, es, liq_config_path, snap, sid, p_)
+                        with _player_lock(sid, p_):   # D238：per-player 写锁（AP-01——RMW 互斥）
+                            players_out[p_] = _settle_account(
+                                con, es, liq_config_path, snap, sid, p_)
                     # D172：结算尾部状态转移——RUNNING → SETTLED（settled_at 服务端权威 I4；
                     # 无行 = RUNNING ⇒ 直接落 SETTLED 行——显式受状态机管：此后本季
                     # trade/advance/settle 全闸拒）。
@@ -2853,8 +2883,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if pid != MVP_ACCOUNT_ID and not _joined(con, sid, pid):
                         con.close()
                         return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
-                    players_out[pid] = _settle_account(
-                        con, es, liq_config_path, snap, sid, pid)   # D184 事件价
+                    with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 互斥）
+                        players_out[pid] = _settle_account(
+                            con, es, liq_config_path, snap, sid, pid)   # D184 事件价
                 top = players_out.get(MVP_ACCOUNT_ID if pid is None else pid,
                                       {"actions_applied": [], "loan": None,
                                        "margin_call": None, "liquidation": None})

@@ -97,7 +97,7 @@
 | MK-01 | BLIND secret 硬编码进 git——审查方暴举 **517/517 全量复原**（I6 失效） | 03 | ✅ 2026-11-21 已修（B229/G131——secret 协议换源 + 六快照原窗重钥 + 暴举检测闸） |
 | MK-02 | trade 端点接受任意过去 trade_date——历史重放前视套利 | 03 | ✅ 2026-11-21 已修（B230/G132——trade/advance 双端点 exec bar 单调闸 + kernel 时钟单调锁 + T+1 解锁仅新日触发） |
 | MK-03 | order_id 无去重——重复请求双扣款（幂等承诺失效） | 03 | ✅ 2026-11-21 已修（B231/G133——显式 order_id claim-first 幂等闸：同键重放返首笔回执恰一执行 + trade_receipts 表 + 409 并发占位 + 校验失败不烧键） |
-| AP-01 | 账户读-改-写跨线程竞态（server.py 零锁 + ThreadingHTTPServer）——last-writer-wins 吞交易 | 04 | ✅ 存活 |
+| AP-01 | 账户读-改-写跨线程竞态（server.py 零锁 + ThreadingHTTPServer）——last-writer-wins 吞交易 | 04 | ✅ 已修（B232/D238/G134——per-(sid,pid) RLock 写锁注册表五面 RMW 互斥 + 持锁阻塞/粒度/白盒三棘轮臂） |
 | AP-02 | NaN 穿透借款/限价校验——持久化 NaN 现金，账本永久损坏 | 04 | ✅ 存活 |
 | DS-01 | 风格化事实闸门生产零接线——「不达标 ⛔ 开盘」未通电 | 05 | ✅ 存活 |
 | DS-02 | T2 金丝雀列运行时判定未接线——位置引用绕过静态扫描，假 Sharpe 直进账本 | 05 | 未重核（包未动） |
@@ -130,4 +130,4 @@ kernel 确定性纯函数纪律 + 全 Decimal 资金数学 + 变异臂测试文�
 
 ### 第二波小结
 
-**112 条**：S1 **12**（见上表）/ S2 **46** / S3 **52** / 审查中已修留档 2 条（FE-15 顶栏 wrap——B225 M-01；DS-13 生成物新鲜度——G125②）/ 审查后已修 **3 条 S1**（MK-01——B229：secret 协议换源 env/secrets + COMPROMISED 名册暴举闸 + 六在库快照原窗重钥 demo 0 复原 + G131 五臂棘轮；MK-02——B230：trade/advance 历史 exec bar 早于账户游戏日 ⇒ 400 重放拒 + kernel `last_trade_date` 单调锁 + T+1 解锁 `>` 仅新日触发 + G132 五臂棘轮；MK-03——B231：显式 order_id claim-first 幂等闸（trade_receipts 表 + 同键重放返首笔回执恰一执行 + 409 并发占位 + 校验失败不烧键 + 缺省派生 oid 非幂等——加仓语义零漂移）+ G133 八臂棘轮）/ 正面资产 **40+**。最优先三刀建议：①~~**BLIND secret 换 env + 已发快照重产**（MK-01）~~ **已兑（B229）**；②**三闸一锁**（~~MK-02 时间钳制~~ **已兑（B230）** / ~~MK-03 order_id 去重~~ **已兑（B231）** / MK-05 advance 游标 / AP-01 per-player 写锁——对抗性玩法上线前置）；③**归因上桌 + N 折算文案收敛**（GP-01+02——「游戏性不显著」的机制层根源）。
+**112 条**：S1 **12**（见上表）/ S2 **46** / S3 **52** / 审查中已修留档 2 条（FE-15 顶栏 wrap——B225 M-01；DS-13 生成物新鲜度——G125②）/ 审查后已修 **4 条 S1**（MK-01——B229：secret 协议换源 env/secrets + COMPROMISED 名册暴举闸 + 六在库快照原窗重钥 demo 0 复原 + G131 五臂棘轮；MK-02——B230：trade/advance 历史 exec bar 早于账户游戏日 ⇒ 400 重放拒 + kernel `last_trade_date` 单调锁 + T+1 解锁 `>` 仅新日触发 + G132 五臂棘轮；MK-03——B231：显式 order_id claim-first 幂等闸（trade_receipts 表 + 同键重放返首笔回执恰一执行 + 409 并发占位 + 校验失败不烧键 + 缺省派生 oid 非幂等——加仓语义零漂移）+ G133 八臂棘轮；AP-01——B232：per-(season,player) `threading.RLock` 写锁注册表（trade/loan/advance/settle（批量+单）/_bots_turn（per-bot 二级锁）五面 RMW 全程互斥 ⛔ last-writer-wins 吞交易——G134 五臂棘轮：并发异 oid 双买全持久化 DB 直读持仓 200/白盒注册表同键恒同对象/per-player 粒度异玩家不互阻/持锁阻塞 trade/loan 同锁面——变异绕注册表三确定性臂红））/ 正面资产 **40+**。最优先三刀建议：①~~**BLIND secret 换 env + 已发快照重产**（MK-01）~~ **已兑（B229）**；②**三闸一锁**（~~MK-02 时间钳制~~ **已兑（B230）** / ~~MK-03 order_id 去重~~ **已兑（B231）** / MK-05 advance 游标 / ~~AP-01 per-player 写锁~~ **已兑（B232）**——对抗性玩法上线前置）；③**归因上桌 + N 折算文案收敛**（GP-01+02——「游戏性不显著」的机制层根源）。
