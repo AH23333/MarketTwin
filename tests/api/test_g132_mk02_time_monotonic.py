@@ -151,3 +151,7 @@ def test_g132_advance_before_game_day_400(srv):
     code, obj = _post(srv + "/season/S2026Q1/trade/advance",
                       {"trade_date": "2026-01-06"})
     assert code == 200                                 # 同日推进幂等放行
+    # B234/MK-05（V-01 同日臂升级——原只断 200 状态码 = 断言过窄：把非幂等效果
+    # 钉成「幂等」证人）：效果断言——同日推进 no-op（0 成交 + 现金零漂移）。
+    assert obj["fills"] == []                          # ⛔ 同日重撮合
+    assert D(obj["cash"]) == D("998894.99")            # 效果零漂移

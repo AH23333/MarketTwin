@@ -2517,6 +2517,48 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": f"⛔ 推进日 {adv_day} 早于账户游戏日"
                                                  f" {st.last_trade_date}"
                                                  "（历史重放 ⛔——请推进到游戏日当日或之后）"})
+                    # B234/MK-05（D240/V-01）：同日重入 no-op——推进日 == 账户游戏日
+                    # ⇒ 0 成交直返当前视图（⛔ 重跑该日 bar 撮合）。机理：该日 bar 的
+                    # 撮合面已被本日首个动作消费（trade/advance 任一入口各跑一次
+                    # kernel_step），而 matching 单 bar 无 per-(symbol, ts) 累计——
+                    # participation cap/seal_quota 每次 step 重算 ⇒ 同日 N 次推进 =
+                    # GTC 剩余量逐次再吃参与率配额 + 涨停封板逐次吃满封单配额
+                    # （封板稀缺性击穿——V-01 实锤：G132 原同日臂只钉 200 状态码未钉
+                    # 效果零漂移，状态码幂等 ≠ 效果幂等）。保留纯函数/幂等面：events
+                    # 揭晓（_roll 纯函数 ⛔ 新掷——响应契约键零漂移）+ 成就检测
+                    # （INSERT OR IGNORE 幂等）。
+                    if st.last_trade_date and \
+                            adv_day.isoformat() == st.last_trade_date:
+                        es = _event_store(con, live_store, sid)
+                        _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
+                        if _eq_p > Decimal("1000000"):
+                            _grant_achievement(con, pid, sid, "first_profit")
+                        from api.events import EVENTS as _EVENTS, roll_event as _roll
+                        _ev_today = (_roll(sid, adv_day.isoformat(),
+                                           live_store.list_symbols("LIVE"))
+                                     if _events_enabled(con, sid) else None)
+                        events_out = [] if _ev_today is None else [{
+                            "event_id": _ev_today["event_id"],
+                            "name": _EVENTS[_ev_today["event_id"]][0],
+                            "description": _EVENTS[_ev_today["event_id"]][1],
+                            "factor": str(_ev_today["factor"]),
+                            "symbols": _ev_today["symbols"]}]
+                        con.commit()
+                        con.close()
+                        return self._json(200, {
+                            "season_id": sid, "action": "advance",
+                            "trade_date": str(body["trade_date"]),
+                            "fills": [], "rejects": [],
+                            "actions_applied": [],
+                            "liquidations": [], "bots": [],
+                            "events": events_out,
+                            "pending": _pending_view(st),
+                            "cash": str(st.cash), "nav": str(st.nav()),
+                            "shorts": _shorts_view(st),
+                            "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
+                                           "avail_qty": p.avail_qty,
+                                           "cost_basis": str(p.cost_basis)}
+                                          for p in st.positions]})
                     # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
                     # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
                     # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
