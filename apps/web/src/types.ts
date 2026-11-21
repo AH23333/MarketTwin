@@ -178,6 +178,11 @@ export interface TradeResult {
   bots?: BotTurnView[];        // B216/D223：AI 对手回合（D181 bots 键上屏——推进 = 全场回合）
   cash: string; nav: string;
   debt: string; equity: string;   // D246/NC-04：净值 = nav − 负债（回执展示与 leaderboard 同口径）
+  // D255/AP-07（B249）：advance 面贷款保证金监控（服务端权威——⛔ 前端重算）；
+  // margin_call true ⇒ 推进时刻强平警告 toast（panels-trade adv）；margin_ratio
+  // = 维持担保比例（负债 0 ⇒ null ⛔ 伪比例）；旧响应缺键 ⇒ 跳过降级。
+  margin_call?: boolean;
+  margin_ratio?: string | null;
   positions?: PositionView[];
 }
 

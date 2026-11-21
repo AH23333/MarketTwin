@@ -420,6 +420,11 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
         ? `推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`
         : "推进完成：无挂单撮合（市价单在下单时已成交）", r.rejects.length ? "info" : "ok");
       if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
+      // D255/AP-07（B249）：推进时刻保证金监控警告（服务端权威 margin_call——
+      // 危险卡被动展示外补主动报警：深亏杠杆玩家在推进回执即时见警 ⛔ 等侧栏）。
+      if (r.margin_call) {
+        toast(`⚠ 保证金比例 ${r.margin_ratio ?? "?"} 已低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}——settle 将自动强平`, "err");
+      }
       void checkAchievements();          // B210/C11：首次盈利成就（advance 检测——服务端权威）
       S.acct = await api.account();
       await renderSide();

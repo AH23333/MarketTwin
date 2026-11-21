@@ -2608,6 +2608,13 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
                         if _eq_p > Decimal("1000000"):
                             _grant_achievement(con, pid, sid, "first_profit")
+                        # D255/AP-07（B249）：同日 no-op 分支同款贷款保证金监控
+                        # （B234 分支——警告面 additive ⛔ 强平执行同主分支；
+                        # G142 漏随动补刀：本分支先于 B240 落地——debt/equity
+                        # NC-04 键漏加此处一并补齐）。
+                        from kernel.loan import check_margin_call, margin_ratio
+                        _mc = check_margin_call(st)
+                        _mr = margin_ratio(st)
                         from api.events import EVENTS as _EVENTS, roll_event as _roll
                         _ev_today = (_roll(sid, adv_day.isoformat(),
                                            live_store.list_symbols("LIVE"))
@@ -2629,7 +2636,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             "events": events_out,
                             "pending": _pending_view(st),
                             "cash": str(st.cash), "nav": str(st.nav()),
-                            "shorts": _shorts_view(st),
+                             "debt": str(st.debt()),       # D255/G142 漏随动补刀（B249）
+                             "equity": str(st.equity()),   # D255/G142：净值=nav−负债（主分支同形）
+                             "margin_call": _mc,           # D255/AP-07：强平警告（同主分支）
+                             "margin_ratio": str(_mr) if _mr is not None else None,   # D255：负债 0 ⇒ None ⛔ 伪比例
+                             "shorts": _shorts_view(st),
                             "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                            "avail_qty": p.avail_qty,
                                            "cost_basis": str(p.cost_basis)}
@@ -2698,6 +2709,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # D184：强平定价同走 es（事件季强平价 = 事件价——全链一致）。
                     st, liquidations = _maybe_liquidate_shorts(
                         es, st, adv_day.isoformat())
+                    # D255/AP-07（B249）：advance 面贷款保证金监控接线（「杠杆无
+                    # 监控」另根收口——advance 响应原零贷款监控键：计息 checkpoint
+                    # （D249）只管账、settle 面（D98 检查/D104 强平）管执行、
+                    # /account 面（D106）管权威展示——推进回执 = 玩家主行动面却
+                    # 无监控）。警告面 additive ⛔ 强平执行（D97/D104 强平职权 =
+                    # settle——设计不变更）；kernel 单源（settle :717 /
+                    # account :1342 同源）。
+                    from kernel.loan import check_margin_call, margin_ratio
+                    _mc = check_margin_call(st)
+                    _mr = margin_ratio(st)
                     _save_account(con, sid, st, pid)         # D173：pid 写回
                     bots_turn = _bots_turn(con, es, sid, adv_day)   # D181 回合（D184 事件价）
                     # D183（B172 成就检测二）：赛季首次盈利（equity = nav − 负债
@@ -2737,6 +2758,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "cash": str(st.cash), "nav": str(st.nav()),
                     "debt": str(st.debt()),        # D246/NC-04 additive
                     "equity": str(st.equity()),    # D246/NC-04：净值=nav−负债（与 leaderboard 同口径）
+                    "margin_call": _mc,            # D255/AP-07：强平警告（服务端权威——⛔ 前端重算）
+                    "margin_ratio": str(_mr) if _mr is not None else None,   # D255：/account :1342 同形（负债 0 ⇒ None ⛔ 伪比例）
                     "shorts": _shorts_view(st),               # D154 空头视图
                     "positions": [{"symbol_id": p.symbol_id, "qty": p.qty,
                                    "avail_qty": p.avail_qty,
