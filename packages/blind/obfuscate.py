@@ -94,13 +94,47 @@ def leak_scan(blind_bars, original_symbols, original_ts_list) -> list:
     return hits
 
 
+def _atomic_write(p: Path, v: str) -> None:
+    """B260/V-06：tmp+os.replace 原子覆写——并发读者 ⛔ 半写窗读走残值。"""
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    tmp.write_text(v, encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _publish_secret(p: Path, v: str) -> str:
+    """B260/V-06：并发首跑竞态收口——原 check-then-write 非原子（两进程各
+    生成各写 ⇒ 后写者覆盘、先跑者持被覆盖的钥产快照 ⇒ 快照钥与落盘钥分裂、
+    复验红）。修法 = tmp 全量先写 + os.link 独占原子发布：恰一进程赢发布权
+    （发布即含全量内容——⛔ O_EXCL 裸建「创建-写入空窗」被 exists 支读成
+    空壳遭覆写分裂，8 线程锤实跑抓获）；输家让位读赢家值（⛔ 各写各值）；
+    盘上空壳 = degenerate（G131 空壳再生契约——单线程语义；双进程空壳
+    竞态保留，不在 V-06 证据面）。"""
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    try:
+        tmp.write_text(v, encoding="utf-8")
+        try:
+            os.link(tmp, p)            # 原子独占发布：p 不存在才成功
+            return v                   # 赢家：p 已含全量内容
+        except FileExistsError:
+            cur = p.read_text(encoding="utf-8").strip()
+            if cur:                    # 输家让位：赢家已全量发布（无空窗）
+                _assert_secret_strength(cur)
+                return cur
+            _atomic_write(p, v)        # degenerate 空壳再生（G131 契约）
+            return v
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def load_or_make_blind_secret(secret_file=None) -> str:
     """B229/MK-01：BLIND 混淆 secret 口径（D55 serve.py 同款协议）——
     env MARKETTWIN_BLIND_SECRET 优先；缺省读 secrets/local_blind_secret.txt
     （.gitignore 盖 secrets/——本地复用免每次重产，⛔ 入库）；两者皆无 ⇒
     token_hex 生成落盘。⛔ 演示字面量硬编码进 git（MK-01：在库 demo secret
     ⇒ 暴举 517/517 全量复原——盲属性失效）。secret_file 参数 = 证人注入
-    tmp 路径（⛔ 测试触真 secrets/ 实物）。"""
+    tmp 路径（⛔ 测试触真 secrets/ 实物）。
+    B260/V-06：无文件首跑竞态收口（详见 _publish_secret——link 独占发布
+    定胜负 + 输家让位）。"""
     env = os.environ.get("MARKETTWIN_BLIND_SECRET", "").strip()
     if env:
         _assert_secret_strength(env)
@@ -112,9 +146,7 @@ def load_or_make_blind_secret(secret_file=None) -> str:
         if v:
             _assert_secret_strength(v)
             return v
-    v = "mt-blind-" + secrets.token_hex(16)
-    p.write_text(v, encoding="utf-8")
-    return v
+    return _publish_secret(p, "mt-blind-" + secrets.token_hex(16))
 
 
 def brute_force_guard(blind_bars, original_symbols, season_id,
