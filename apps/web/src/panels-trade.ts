@@ -367,7 +367,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
         : await api.cover(body);
       retryStash = null;   // B237/V-03：成功 = 意图完成——再点新意图新 oid
       tradeReceipt(receipt, status, r);
-      receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：首胜 3 秒——回执卡滚进视口（成交即见 ⛔ 靠用户回头找）
+      receipt.scrollIntoView({ block: "center" });   // B225/卷12 G-03 + B255/R-06 后半：回执卡滚进视口——center 全卡居中（卷 23 取证：nearest 对含费用分项的高卡只露头半截 ⛔ 复辟）
       const ACT_TXT: Record<string, string> = { buy: "买入", sell: "卖出", short: "融券做空", cover: "买券还券" };
       toast(`${ACT_TXT[kind]}回执已入账户`, "ok");
       if (r.fills.length) {
@@ -414,7 +414,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     try {
       const r = await api.advance(advDay.value);
       tradeReceipt(receipt, status, r);
-      receipt.scrollIntoView({ block: "nearest" });   // B225/卷12 G-03：推进成交回执同滚进视口
+      receipt.scrollIntoView({ block: "center" });   // B225/卷12 G-03 + B255/R-06：推进成交回执同滚进视口（center 同修法①——高卡全卡可见）
       // B227/G-05：0 成交 0 拒单时裸「成交 0 / 拒单 0」= 玩家误读「刚才没买上」（走查实锤：
       // 市价单在下单时已即时成交，推进只处理挂单）——toast 分叉给语境。
       toast(r.fills.length || r.rejects.length

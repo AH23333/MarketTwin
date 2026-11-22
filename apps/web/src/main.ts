@@ -78,8 +78,14 @@ function maybeCoach(): void {
       coachMark("reg-nudge",
         "第一单成交！想保留战绩：到「我的·账号」注册（开局页也能注册）——档案自动就绪，再入季领 100 万初始资金", 7000);
     }
-    void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）——轨文本即时、spotlight 由 grace 拦
-    window.setTimeout(() => { if (!guideDismissed) void refreshGuide(); }, 3300);   // G-03：回执独占期尽——注册步骤 spotlight 接力亮
+    void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）——轨文本即时、spotlight 由让位门拦
+    // B255/R-06 后半（卷 23 修法②）：t=3.3s 接力抢滚根除——回执仍可见 ⇒ 推迟接力
+    //（回执出视口/玩家首次交互先到者），⛔ refreshGuide 原样抢滚复辟（t=4s scrollY 398→0 实锤）。
+    window.setTimeout(() => {
+      if (guideDismissed) return;
+      if (receiptInView()) { armGuideRelay(); return; }   // 回执可见期语义（修法③）——3.2s 只是下限
+      void refreshGuide();
+    }, 3300);   // G-03：回执独占期尽——注册步骤 spotlight 接力亮
     void refreshHud();     // B202/C16：成交后现金/净值即变——HUD 随动
   });
   // B197/F1（B194 开放项③入季臂）：入季成功（panels.ts 两 join 点派 mt:joined）——
@@ -463,8 +469,41 @@ let spotAutoTimer = 0;   // B227/G-08：一次性指位自动收计时——轨�
 // 窗内 syncSpotlight 让位（mask 同撤——回执不被压暗），窗尽由延迟 refreshGuide 接力亮。
 let receiptGraceUntil = 0;
 
+// B255/R-06 后半（卷 23 修法③）：可见期语义 = 「3.2s 起且回执可见期间」——
+// #fill-receipt 在 DOM、非 hidden 且与视口相交（getBoundingClientRect 零盒 = 面板
+// 切走/未渲染 ⇒ 不可见——祖先 display:none 同为零盒，无假阳）。
+function receiptInView(): boolean {
+  const el = document.getElementById("fill-receipt");
+  if (!el || el.hidden) return false;
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight;
+}
+
+// B255/R-06 后半（卷 23 修法②）：接力推迟——回执出视口 / 玩家首次交互（pointerdown/
+// keydown 一次性）先到者触发 refreshGuide；poll 800ms 兜底（回执被后续内容顶出视口同接力）。
+let guideRelayArmed = false;   // 单飞钉（多 fill 并发 ⛔ 重复武装双弹）
+function armGuideRelay(): void {
+  if (guideRelayArmed) return;
+  guideRelayArmed = true;
+  const relay = (): void => {
+    if (!guideRelayArmed) return;
+    guideRelayArmed = false;
+    window.removeEventListener("pointerdown", relay);
+    window.removeEventListener("keydown", relay);
+    if (!guideDismissed) void refreshGuide();
+  };
+  window.addEventListener("pointerdown", relay);
+  window.addEventListener("keydown", relay);
+  const poll = (): void => {
+    if (!guideRelayArmed) return;
+    if (!receiptInView()) { relay(); return; }
+    window.setTimeout(poll, 800);
+  };
+  window.setTimeout(poll, 800);
+}
+
 function syncSpotlight(key: string, panelId: string, tip: string): void {
-  if (performance.now() < receiptGraceUntil) { spotlightClear(); return; }   // G-03 回执可见期——让位（mask 同撤）
+  if (performance.now() < receiptGraceUntil || receiptInView()) { spotlightClear(); return; }   // G-03 回执可见期——让位（mask 同撤；B255：可见期语义延伸，3.2s 只是下限）
   if (spotKey !== key) { spotKey = key; spotDismissedKeys.delete(key); }   // 新步骤——重置收起记忆
   if (spotDismissedKeys.has(key)) { spotlightClear(); return; }
   const page = PAGE_OF_PANEL.get(panelId);
