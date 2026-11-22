@@ -48,12 +48,18 @@ def _admin_src() -> str:
 
 
 def test_g155_1_subtitle_split_state() -> None:
-    """① 刀一副标题分态：服务端权威状态源 + RUNNING 原文逐字 + 诚实缺省。"""
+    """① 刀一副标题分态：服务端权威状态源 + RUNNING 原文逐字 + 诚实缺省。
+    （B254/T-06 随动·卷 25 雷④ 兑现：状态源迁 panels-core syncSeasonStatus 单源
+    ——本面板消费 SEASON_SETTLED/SEASON_SETTLED_LABEL，⛔ 第二套 fetch。）"""
     pa = _admin_src()
-    assert "api.seasonStatus(SEASON)" in pa, "settled 状态源 = api.seasonStatus 服务端权威（卷 25 雷② fallback）"
-    assert 'st.status !== "RUNNING"' in pa, "settled 判定（ARCHIVED 同归终榜）"
-    assert "状态不可得——RUNNING 缺省" in pa, "状态不可得 ⇒ RUNNING 缺省（诚实缺省 ⛔ 假终榜）"
-    assert "st.settled_at.slice(0, 10)" in pa, "放榜日 = settled_at 日期面（展示派生）"
+    assert "await syncSeasonStatus()" in pa, "settled 状态源 = panels-core syncSeasonStatus 单源（卷 25 雷④）"
+    assert "const settled = SEASON_SETTLED;" in pa, "settled 消费共用单源（⛔ 本面板第二套 fetch）"
+    assert "api.seasonStatus(SEASON)" not in pa, "本地 fetch 退场（只读横幅同源）"
+    pc = (SRC / "panels-core.ts").read_text(encoding="utf-8")
+    assert "await api.seasonStatus(SEASON)" in pc, "服务端权威现读单源落 panels-core"
+    assert 'st.status !== "RUNNING"' in pc, "settled 判定（ARCHIVED 同归终榜）"
+    assert "状态不可得——RUNNING 缺省" in pc, "状态不可得 ⇒ RUNNING 缺省（诚实缺省 ⛔ 假终榜）"
+    assert "st.settled_at.slice(0, 10)" in pc, "放榜日 = settled_at 日期面（展示派生）"
     assert "终榜 · 已定格——名次不再随交易变动" in pa, "SETTLED 分支文案（卷 25 刀一）"
     assert "赛季放榜于 " in pa, "放榜日插值"
     assert "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）" in pa, \

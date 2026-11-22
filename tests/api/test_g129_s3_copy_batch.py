@@ -63,14 +63,15 @@ def test_g129_1_brand_three_boards() -> None:
 
 
 def test_g129_2_hero_season_404_split() -> None:
-    """② G-06：空表 404 ≠ 服务没开——分因文案 + 判据。"""
+    """② G-06：空表 ≠ 服务没开——分因文案 + 判据（B254/T-06·R-01 随动：hero 跟随
+    ?season= 共用状态源——seasonDefault 404 判据退场，空表判据 = SEASON === ""）。"""
     ov = _read("panels-overview.ts")
-    assert "seasonNone = e instanceof ApiError && e.code === 404" in ov, \
-        "404 空表判据（G099 臂 3 设计内诚实）"
+    assert ': SEASON === ""' in ov, "空表判据（SEASON 未解析——B254/R-01 随动）"
     assert "还没有开赛的赛季——管理员开赛后自动出现" in ov, "空表人话（⛔ 误诊成服务端问题）"
     assert "赛季状态不可得——服务端可能未启动或正忙，⟳ 刷新重试" in ov, "真不可得分因文案"
     assert "服务端未启动？" not in ov, "旧误诊面（走查实锤：新库无赛季行被指「检查服务端」）⛔ 复辟"
-    assert "ensurePlayerContext, ApiError }" in ov, "ApiError 入 import（判据依赖）"
+    assert "ensurePlayerContext }" in ov, "api import 收口（R-01：ApiError 404 判据退场随动）"
+    assert "api.seasonDefault()" not in ov, "R-01 负锚：hero ⛔ seasonDefault 第二套现读"
 
 
 def test_g129_3_advance_zero_context() -> None:

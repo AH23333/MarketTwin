@@ -53,12 +53,14 @@ def test_g116_2_three_zones() -> None:
 
 
 def test_g116_3_independent_faults() -> None:
-    """③ 五源独立容错。"""
+    """③ 五源独立容错（B254/T-06·R-01 随动：赛季源 = syncSeasonStatus 共用单源——
+    seasonDefault 第二套现读退场）。"""
     panels = _panels_family()
     seg = panels.split("export async function renderOverview", 1)[1].split("// P1 双盘行情", 1)[0]
-    for call in ("await api.seasonDefault()", "await api.player(pid)",
+    for call in ("await syncSeasonStatus()", "await api.player(pid)",
                  "await api.tutorialQuest(SEASON, pid)", "await api.account()"):
         assert call in seg, f"数据源 {call}"
+    assert "api.seasonDefault()" not in seg, "R-01：总览赛季卡跟随 ?season=（seasonDefault 退场）"
     assert seg.count("try {") >= 5, "五源独立容错（⛔ 一源炸全屏炸）"
     assert "blindEqualWeight(s.blind_bars)" in seg, "盲盘等权复用（展示派生口径同源）"
 

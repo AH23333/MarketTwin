@@ -10,6 +10,12 @@ export function errText(e: unknown): string {
   let msg = e instanceof Error ? e.message : String(e ?? "");
   msg = msg.replace(/^ApiError:\s*/i, "");
   msg = stripLedger(msg);
+  // B254/T-06（卷 24 L-02）：交易闸门工程词上屏翻译——服务端 400「season ⛔
+  // SETTLED——交易闸门（D172）」语法正确、玩家读不懂；卷 17 术语双轨 SETTLED→放榜。
+  // 成品句逐字取卷 24（调用方前缀「下单失败：」合成完整句——SETTLED/ARCHIVED 同译）。
+  if (/交易闸门/.test(msg)) {
+    return "本赛季已放榜，交易通道已关闭——想开新战局请切到进行中的赛季（顶栏可点）";
+  }
   switch (code) {
     case 401:
       // 登录/改密失败的服务端消息本身已是人话（「用户名/密码 不符」）——透传；

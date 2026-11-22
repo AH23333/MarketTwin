@@ -15,6 +15,7 @@ import {
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
   mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
   symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
+  syncSeasonStatus, SEASON_SETTLED,   // B254/T-06（卷 24 L-03）：持仓只读态——共用状态源单源（卷 25 雷④）
 } from "./panels-core.js";
 
 // ============================================================
@@ -48,6 +49,11 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     // B205/D211①（目检咬出）：本表 posPnl 消费前必喂缓存——原不喂 ⇒ ⟳ 在账户页
     // 后缓存空转，三列恒「—」（与交易台 renderSide 同族缺口，两表渲染路径共建单源）。
     await ensureQuotes();
+    // B254/T-06（卷 24 L-03）：只读态（已放榜赛季）——「可卖」列灰化 + 表头注记：
+    // 数字对（引擎记账）但闸门已关卖不了，裸数字语义误导。settled 消费共用状态源
+    // （panels-core syncSeasonStatus——只读横幅/总览同源 ⛔ 第二套现读）。
+    await syncSeasonStatus();
+    const ro = SEASON_SETTLED;
     // 持仓表 + 挂单表复用交易台逻辑（简化：直接内联表）
     const wrap = el("div", { className: "tbl-wrap", style: "margin-top:18px" });
     const tb = el("table");
@@ -56,7 +62,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
     // B187（LF-UX-07）：原列名「市值(成本)」实为 cost_basis × qty（成本合计）——
     // 「市值」误导玩家按市价理解（触碰口径诚实纪律）；/account 无现价字段 ⇒
     // 如实标「成本合计」，盈亏到行情/结算面看。
-    for (const t of ["股票代码", "数量", "可卖", "成本", "成本合计", "现价", "市值", "盈亏"]) h.append(el("th", { text: t }));
+    for (const t of ["股票代码", "数量", ro ? "可卖（赛季已放榜——持仓仅供回看）" : "可卖", "成本", "成本合计", "现价", "市值", "盈亏"]) h.append(el("th", { text: t }));
     thead.append(h);
     const tbody = el("tbody");
     for (const p of S.acct.positions) {
@@ -67,7 +73,7 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
       const pnlCls = pn === null || !Number.isFinite(pn.pnl) ? "" : pn.pnl >= 0 ? " up" : " down";
       tr.append(el("td", { className: "mono", text: p.symbol_id }),
         el("td", { className: "mono", text: fmt.int(p.qty) }),
-        el("td", { className: `mono ${locked ? "down" : ""}`, text: `${fmt.int(avail)}${locked ? " 🔒" : ""}` }),
+        el("td", { className: `mono ${locked ? "down" : ""}`, style: ro ? "opacity:0.55" : "", text: `${fmt.int(avail)}${locked ? " 🔒" : ""}` }),
         el("td", { className: "mono", text: fmt.money(p.cost_basis) }),
         el("td", { className: "mono", text: fmt.money(+p.cost_basis * p.qty) }),
         el("td", { className: "mono", text: pn === null ? "—" : fmt.money(pn.price) }),

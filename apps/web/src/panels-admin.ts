@@ -15,7 +15,7 @@ import {
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
   mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
   symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
-  seasonQuarterEnd,
+  seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL,
 } from "./panels-core.js";
 
 // ============================================================
@@ -194,19 +194,13 @@ async function titleFor(mvp: LeaderboardEntryView): Promise<string> {
 export async function renderLeaderboard(host: HTMLElement): Promise<void> {
   host.textContent = "";
   // T-07/刀一（卷 22 R-02 + 卷 25 弹药）：副标题分态——SETTLED 季「终榜 · 已定格」，
-  // RUNNING 季原文逐字保留（⛔ 仪式泄漏实时赛季）。settled 判定 = api.seasonStatus
-  // 服务端权威（卷 25 雷② fallback 现读落地：main.ts 无 SEASON_STATUS 现成符号——
-  // 顶栏「季末已过」纯日历派生 ⛔ 状态源；⛔ URL 劈分第二套现读）；状态不可得 ⇒
-  // 缺省实时口径（诚实缺省 ⛔ 假终榜）。放榜日 = settled_at 日期面（服务端定版时刻）。
-  let settled = false;
-  let settledLabel = "";
-  if (SRC === "api") {
-    try {
-      const st = await api.seasonStatus(SEASON);
-      settled = st.status !== "RUNNING";
-      if (settled && st.settled_at) settledLabel = st.settled_at.slice(0, 10);
-    } catch { /* 状态不可得——RUNNING 缺省 */ }
-  }
+  // RUNNING 季原文逐字保留（⛔ 仪式泄漏实时赛季）。B254/T-06（卷 25 雷④ 兑现）：
+  // settled 状态源迁 panels-core syncSeasonStatus 单源（只读横幅/总览/持仓/终榜共用
+  // ——api.seasonStatus 服务端权威 ⛔ 本面板第二套现读）；状态不可得 ⇒ 缺省实时口径
+  // （诚实缺省 ⛔ 假终榜）。放榜日 = settled_at 日期面（服务端定版时刻）。
+  await syncSeasonStatus();
+  const settled = SEASON_SETTLED;
+  const settledLabel = SEASON_SETTLED_LABEL;
   host.append(panelShell("排行榜", settled
     ? `终榜 · 已定格——名次不再随交易变动${settledLabel ? `（赛季放榜于 ${settledLabel}）` : ""}`
     : "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）"));

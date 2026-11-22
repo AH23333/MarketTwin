@@ -291,6 +291,19 @@ a { color: var(--accent); text-decoration: none; }
 .subtabs button[aria-selected="true"] { color: var(--accent); background: var(--bg-0); font-weight: 700; }
 .subtabs button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
+/* ===== B254/T-06（卷 24）：赛季只读横幅——SETTLED/ARCHIVED 全局「回看模式」条 ===== */
+.readonly-banner {
+  margin: 10px 18px 0;
+  padding: 8px 14px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--ink-1);
+  font-size: 13px;
+}
+.readonly-banner[hidden] { display: none; }
+
 /* ===== B207/W8：tab 条溢出提示——右缘渐隐常驻（还有更多可横滚），滚到尾淡出 ===== */
 .tabs-wrap { position: relative; }
 .tabs-wrap::after {

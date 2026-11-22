@@ -20,7 +20,7 @@ import {
   renderReveal, renderTeaching, renderSettle, renderLeaderboard, renderManual, renderBacktest, renderML, renderGameConsole, renderHealth, renderAuth, helpHTML, seasonLabel,
   resetPanelsCache, USERNAME_RE_FRONTEND,
 } from "./panels.js";
-import { seasonQuarterEnd, MT_ACCT_CHANGED } from "./panels-core.js";   // B221/C5：季末派生单源（B253/T-07 自本文件迁居 panels-core——放榜横幅同源消费）+ B238/NC-07（D244）：acct 事件名常量单源
+import { seasonQuarterEnd, MT_ACCT_CHANGED, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL, MT_SEASON_STATUS } from "./panels-core.js";   // B221/C5：季末派生单源（B253/T-07 自本文件迁居 panels-core——放榜横幅同源消费）+ B238/NC-07（D244）：acct 事件名常量单源 + B254/T-06（卷 24）：只读横幅状态源/事件单源（雷④——各视图共用）
 
 // ============================================================
 // boot：预检 + 装配
@@ -35,11 +35,13 @@ async function boot(): Promise<void> {
   themeWire();
   panelWire();
   wireTabsOverflow();   // B207/W8：tab 条溢出右缘渐隐——滚到尾淡出（at-end）
+  seasonStatusWire();   // B254/T-06：只读横幅事件接线（先接线后首刷——⛔ 漏事件窗口）
   entryGate();                 // B189 开局页（外壳批一）：标题页先行——不阻塞后台预检/首屏渲染
   await preflight();
   await renderActive();        // 缺省 = market
   syncChip();                  // 快照已加载——chip 终态（seasonLabel · src，B111 去 1.5s 盲等变脸）
   void refreshHud();           // B202/C16：HUD 首刷（boot）
+  void syncSeasonStatus();     // B254/T-06：只读横幅状态源首刷（事件驱动 paintReadonlyBanner）
   maybeCoach();                // B177 新手引导：情境化 coach（api 欢迎语已让位 B189 开局页——⛔ 双弹）
 }
 
@@ -517,6 +519,23 @@ function syncChip(): void {
   if (chip) chip.textContent = `${seasonLabel()} · ${SRC}`;
 }
 
+// ---------- B254/T-06（卷 24）：赛季只读横幅——SETTLED/ARCHIVED 全局「回看模式」条 ----------
+// 状态源 = panels-core syncSeasonStatus 单源（事件驱动重画——boot/⟳/各面板 sync 均触发）；
+// settled_at 缺 ⇒ 诚实无日期形（⛔ seasonQuarterEnd 季末假充放榜日——放榜日 = 定版时刻）。
+function paintReadonlyBanner(): void {
+  const b = document.getElementById("readonly-banner");
+  if (!b) return;
+  if (!SEASON_SETTLED) { b.hidden = true; b.textContent = ""; return; }
+  b.textContent = SEASON_SETTLED_LABEL
+    ? `回看模式 · ${SEASON} · 已于 ${SEASON_SETTLED_LABEL} 放榜`
+    : `回看模式 · ${SEASON} · 本季已放榜`;
+  b.hidden = false;
+}
+
+function seasonStatusWire(): void {
+  window.addEventListener(MT_SEASON_STATUS, paintReadonlyBanner);
+}
+
 // ---------- 顶栏：赛季/模式/刷新 ----------
 function chipWire(): void {
   const chip = document.getElementById("season-chip");
@@ -537,6 +556,7 @@ function chipWire(): void {
     await preflight(true);
     await renderActive(true);
     syncChip();
+    void syncSeasonStatus();   // B254/T-06：⟳ 同刷只读横幅状态源（事件驱动重画）
     void refreshGuide();   // B194 手动刷新同查引导轨（服务端事实重读）
     void refreshHud();     // B202/C16：⟳ 同刷 HUD
     toast("已刷新", "ok");

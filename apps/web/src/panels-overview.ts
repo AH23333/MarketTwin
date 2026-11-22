@@ -1,6 +1,6 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext, ApiError } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
@@ -9,12 +9,13 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 import {
   S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
   mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
   symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
+  syncSeasonStatus, SEASON_STATUS,   // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
 } from "./panels-core.js";
 
 // ============================================================
@@ -35,10 +36,10 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   }
 
   // —— 数据面（独立容错） ——
-  let season: SeasonDefaultView | null = null;
-  let seasonNone = false;   // B227/G-06：/season/default 404 = 空表设计内诚实（G099 臂 3）——⛔ 误诊「服务端未启动」
-  try { season = await api.seasonDefault(); }
-  catch (e) { seasonNone = e instanceof ApiError && e.code === 404; }
+  // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——hero 消费 SEASON + 共用状态源
+  // （panels-core syncSeasonStatus——只读横幅/持仓/终榜同源，卷 25 雷④）；
+  // ⛔ seasonDefault 第二套现读（R-01：?season=S2026Q1 时总览卡仍显缺省季）。
+  await syncSeasonStatus();
   const pid = getPlayerId();
   let prof: PlayerProfileView | null = null;
   if (pid) { try { prof = await api.player(pid); } catch { /* 档案不可得——如实 */ } }
@@ -59,17 +60,18 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   // ====== 一区 · 英雄：赛季身份 + 你的档案 ======
   const hero = el("div", { className: "card ov-hero" });
   const heroMain = el("div", { className: "ov-hero-main" });
-  heroMain.append(el("div", { className: "ov-season mono", text: season ? season.season_id : SEASON }));
-  heroMain.append(el("div", { className: "hint", text: season
-    ? `状态 ${statusBadge(season.status)}${season.source === "latest" ? "（最新历史季——续玩历史面）" : ""}`
-    // B227/G-06：404 空表 ≠ 服务没开——分因文案（走查实锤：新库无赛季行被误诊成「检查服务端」）；
+  heroMain.append(el("div", { className: "ov-season mono", text: SEASON }));
+  heroMain.append(el("div", { className: "hint", text: SEASON_STATUS
+    ? `状态 ${statusBadge(SEASON_STATUS)}`
+    // B227/G-06：空表（SEASON 未解析——/season/default 404 设计内）≠ 服务没开——
+    // 分因文案（走查实锤：新库无赛季行被误诊成「检查服务端」）；
     // 真不可得（超时/5xx/网络）才提服务端，且 ⛔ （服务端…）括注（G-09 禁词族）。
-    : seasonNone
+    : SEASON === ""
       ? "还没有开赛的赛季——管理员开赛后自动出现"
       : "赛季状态不可得——服务端可能未启动或正忙，⟳ 刷新重试" }));
   const heroSide = el("div", { className: "ov-hero-side" });
   if (pid && prof) {
-    const cur = prof.seasons.find((s) => s.season_id === (season?.season_id ?? SEASON));
+    const cur = prof.seasons.find((s) => s.season_id === SEASON);
     heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
     heroSide.append(el("div", { className: "ov-line", text: cur?.tier
       ? `段位 ${tierLabel(cur.tier)}${cur.medal ? ` · ${medalLabel(cur.medal)}` : ""}${cur.rank !== undefined ? ` · 名次 #${cur.rank}` : ""}`

@@ -315,6 +315,34 @@ export function seasonQuarterEnd(sid: string): string | null {
 export const PLAYER_RE_FRONTEND = /^[A-Za-z0-9_-]{1,32}$/;
 
 
+// ---------------- B254/T-06（卷 24）：赛季只读态共享状态源 ----------------
+// settled = status !== "RUNNING"（SETTLED/ARCHIVED 同归只读）；状态 = api.seasonStatus
+// (SEASON) 服务端权威单源 fetch（卷 25 雷④ 兑现：B253 renderLeaderboard 本地 fetch
+// 迁此共用——只读横幅/总览赛季卡/持仓只读态/终榜仪式各视图消费同一状态源 ⛔ 第二套
+// 现读）。状态不可得 ⇒ RUNNING 缺省（诚实缺省 ⛔ 假回看态 ⛔ 假终榜）；放榜日 =
+// settled_at 日期面（服务端定版时刻——slice(0,10) 展示派生，⛔ 季末标签混用）。
+export let SEASON_STATUS = "";            // "" = 状态不可得（RUNNING 缺省族）
+export let SEASON_SETTLED = false;
+export let SEASON_SETTLED_LABEL = "";     // 放榜日 YYYY-MM-DD（settled_at.slice(0,10)）
+// 状态同步事件（main 只读横幅随动重画——MT_ACCT_CHANGED 同款单源常量纪律）
+export const MT_SEASON_STATUS = "mt:season-status";
+
+export async function syncSeasonStatus(): Promise<void> {
+  try {
+    const st = await api.seasonStatus(SEASON);
+    SEASON_STATUS = st.status;
+    SEASON_SETTLED = st.status !== "RUNNING";
+    SEASON_SETTLED_LABEL = SEASON_SETTLED && st.settled_at ? st.settled_at.slice(0, 10) : "";
+  } catch {
+    // 状态不可得——RUNNING 缺省（file 模式未映射路径/网络不可达同归——诚实缺省）
+    SEASON_STATUS = "";
+    SEASON_SETTLED = false;
+    SEASON_SETTLED_LABEL = "";
+  }
+  window.dispatchEvent(new CustomEvent(MT_SEASON_STATUS));
+}
+
+
 // 展示层翻译（D176 拍板②：wire 枚举英文——展示层翻译 status 同款先例；
 // ⛔ 改判服务端枚举——仅展示映射，未知值如实「未知」）
 export const STATUS_LABEL: Record<string, string> = {
