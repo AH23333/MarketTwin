@@ -130,6 +130,9 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   username TEXT NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
+-- B261/V-08（D267）：回执保留策略 = 首笔回执永久（跨 settle/archive/reopen
+-- 生命周期保留 ⛔ archive 清退——reopen 循环后旧 oid 复用 = 双执行风险；
+-- joined 玩家 distinct oid 慢增长——刷表配额不在案）。
 CREATE TABLE IF NOT EXISTS trade_receipts (
   season_id TEXT NOT NULL, player_id TEXT NOT NULL, order_id TEXT NOT NULL,
   response TEXT, created_at TEXT NOT NULL,
@@ -2525,13 +2528,17 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # IGNORE 先占键：并发双发恰一执行——后到者阻塞至先到者 commit
                     # 后取回首笔回执；claim 与回执 UPDATE 同事务原子落库——闸拒绝
                     # 路径 close 不 commit = 占键回滚 ⛔ 烧键）。
+                    # B261/V-07（D267）：409 分支单进程仅崩溃残余可达（同玩家
+                    # per-player RLock 上方串行化 ⇒ 后到者拿首笔回执 200；多进程
+                    # 部署锁失效 ⇒ 后到者 busy_timeout 5s → OperationalError
+                    # 连接重置而非 409——claim-first 409 语义依赖单进程假设）。
                     if oid_explicit:
                         _claimed = con.execute(
                             "INSERT OR IGNORE INTO trade_receipts"
                             " (season_id, player_id, order_id, response, created_at)"
                             " VALUES (?, ?, ?, NULL, ?)",
-                            (sid, pid, oid,
-                             _dt.datetime.now(_dt.timezone.utc).isoformat())).rowcount
+                             (sid, pid, oid,
+                              _dt.datetime.now(_dt.timezone.utc).isoformat())).rowcount
                         if not _claimed:
                             _row = con.execute(
                                 "SELECT response FROM trade_receipts"

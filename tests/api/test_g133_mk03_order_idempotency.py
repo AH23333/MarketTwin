@@ -6,12 +6,18 @@
 # IS NULL 可恢复——残余如实留档 D237）。
 # 缺省派生 oid = 非幂等（每 POST = 独立新单——同 bar 加仓语义既有测试零漂移）。
 # 卖侧幂等（T+1）：sell 信号日 = buy 成交日 ⇒ exec 新日 step 先解锁 T+1 再卖。
+# B261/V-07+V-08（D267/G163——G133 八臂扩十一臂）：⑨ claim 后闸拒 = 占键回滚
+#（跳日 400 带 oid ⇒ 同 oid 相邻日重试 200——close 不 commit 实证）；⑩ 跨玩家
+# 同 oid 独立成交（PK 含 player_id——零 squatting DoS 零证人的补证）；⑪ 注记锚
+#（409 依赖单进程假设 + 回执保留策略 = 首笔回执永久——跨 settle/archive/reopen
+# ⛔ archive 清退（reopen 循环旧 oid 复用双执行风险））。
 import datetime as dt
 import json
 import threading
 import urllib.error
 import urllib.request
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 
@@ -71,7 +77,7 @@ def _get(url):
         return e.code, json.loads(e.read())
 
 
-# ---------------- 八臂（全服务面——trade 端点幂等语义） ----------------
+# ---------------- 八臂（全服务面——trade 端点幂等语义）+ B261 三臂 ----------------
 def test_g133_buy_replay_returns_first_receipt(srv):
     """① 买入重放返回首笔回执：同 order_id 二连 POST ⇒ 二回执逐键深等 +
     恰一扣款（现金锚 998894.99——exec 01-06 @11.0，G055/G132 同款锚）。"""
@@ -201,3 +207,63 @@ def test_g133_stuck_pending_claim_409(srv, tmp_path):
     assert code == 409 and "正在处理中" in obj["error"]
     code, acc = _get(srv + "/season/S2026Q1/account")
     assert code == 200 and D(acc["cash"]) == D("1000000")   # 零漂移
+
+
+# ---------------- B261/V-07+V-08（D267/G163）：⑨⑩⑪ 三臂 ----------------
+def test_g133_gate_reject_rolls_back_claim_same_oid_retry_ok(srv):
+    """⑨ claim 后闸拒 = 占键回滚（V-07①——原八臂零覆盖面）：跳日 400（claim
+    后闸——close 不 commit）带 oid ⇒ 400 键不烧；同 oid 相邻日重试 ⇒ 200 真成交
+    （闸拒路径 ⛔ 烧键烧回执——claim INSERT 随事务回滚实证）。"""
+    code, o1 = _post(srv + "/season/S2026Q1/trade/buy",
+                     {"symbol_id": "3000001", "qty": 100,
+                      "trade_date": "2026-01-05", "order_id": "ADV-1"})
+    assert code == 200 and len(o1["fills"]) == 1   # exec 01-06——游戏日/游标 01-06
+    code, obj = _post(srv + "/season/S2026Q1/trade/buy",
+                      {"symbol_id": "3000001", "qty": 100,
+                       "trade_date": "2026-01-08", "order_id": "G-1"})
+    assert code == 400 and "跳日" in obj["error"]  # exec 01-09 > 下一交易日 01-07
+    code, o2 = _post(srv + "/season/S2026Q1/trade/buy",
+                     {"symbol_id": "3000001", "qty": 100,
+                      "trade_date": "2026-01-06", "order_id": "G-1"})
+    assert code == 200 and len(o2["fills"]) == 1   # 同 oid 重试 200（键未烧）
+    code, acc = _get(srv + "/season/S2026Q1/account")
+    assert code == 200 and sum(p["qty"] for p in acc["positions"]) == 200
+
+
+def test_g133_cross_player_same_oid_independent(srv):
+    """⑩ 跨玩家同 oid 独立成交（V-07②——PK 含 player_id：零 squatting DoS 但
+    零证人的补证）：alice/bob 各自注册入季后同 oid "SHARED-1" 各买 ⇒ 双 200
+    各自成交各自持仓（⛔ 撞键 409/吃到他方回执）；alice 重放 ⇒ alice 首笔回执。"""
+    for p in ("alice", "bob"):
+        code, obj = _post(srv + "/player/register",
+                          {"player_id": p, "display_name": p})
+        assert code == 200, (p, code, obj)
+        code, obj = _post(srv + "/season/S2026Q1/join", {"player_id": p})
+        assert code == 200, (p, code, obj)
+    first = {}
+    for p in ("alice", "bob"):
+        code, o = _post(srv + "/season/S2026Q1/trade/buy",
+                        {"symbol_id": "3000001", "qty": 100,
+                         "trade_date": "2026-01-05", "order_id": "SHARED-1",
+                         "player_id": p})
+        assert code == 200 and len(o["fills"]) == 1, (p, code, o)
+        first[p] = o
+        code, acc = _get(srv + f"/season/S2026Q1/account/{p}")
+        assert code == 200 and sum(q["qty"] for q in acc["positions"]) == 100, p
+    code, o = _post(srv + "/season/S2026Q1/trade/buy",
+                    {"symbol_id": "3000001", "qty": 100,
+                     "trade_date": "2026-01-05", "order_id": "SHARED-1",
+                     "player_id": "alice"})
+    assert code == 200 and o == first["alice"]    # alice 重放 = alice 首笔（深等）
+
+
+def test_g133_v07_v08_note_anchors():
+    """⑪ 注记锚（V-07③/V-08——账本准确性防线）：409 依赖单进程假设注记（claim
+    位）+ 回执保留策略 = 首笔回执永久（DDL SQL 注释——跨 settle/archive/reopen
+    ⛔ archive 清退）在位（MC 变异锚）。"""
+    src = (Path(__file__).resolve().parents[2] / "packages" / "api" / "server.py"
+           ).read_text(encoding="utf-8")
+    assert "409 语义依赖单进程假设" in src        # V-07③（claim 位注记）
+    assert "-- B261/V-08（D267）" in src          # V-08 DDL 保留策略注记
+    assert "首笔回执永久" in src                   # 保留策略口径（DDL 注）
+    assert "reopen 循环" in src                    # archive 清退否决理由
