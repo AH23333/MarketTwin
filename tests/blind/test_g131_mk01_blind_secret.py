@@ -68,6 +68,13 @@ def test_g131_brute_force_guard_detects_compromised_secret():
 def test_g131_pipeline_secret_source_ratchet():
     # ⛔ SECRET 字面量赋值（MK-01 原缺陷形态——回退即红）
     assert not re.search(r'^SECRET\s*=\s*["\']', PIPELINE_SRC, re.M)
+    # V-05 收紧（B259）：旧负锚被括号/间接/重赋值形态绕过（`SECRET=("…")`
+    # 后写覆盖——旧臂 5/5 全绿旁路实证）——凡 SECRET 赋值行非 load_or_make
+    # 单源形即红（逐行判，含 `SECRET: T =` 注解形/`SECRET, x =` 解包形）。
+    for ln in PIPELINE_SRC.splitlines():
+        if re.match(r'\s*SECRET\b[^=]*=', ln):
+            assert "load_or_make_blind_secret" in ln, \
+                f"SECRET 非单源赋值形态（V-05）: {ln}"
     # 协议换源 + guard 闸接线
     assert re.search(r'^SECRET\s*=\s*load_or_make_blind_secret\(\)', PIPELINE_SRC, re.M)
     assert "brute_force_guard(" in PIPELINE_SRC

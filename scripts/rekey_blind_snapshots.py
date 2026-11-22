@@ -8,8 +8,8 @@
 #       ② 新 secret = load_or_make_blind_secret（env/secrets 文件——⛔ 入库）；
 #       ③ 重钥后自检 = 旧 secret 0 复原 + 新 secret 100% 复原（正反双证）。
 # 用法：python scripts/rekey_blind_snapshots.py [snapshot.json ...]
-#       缺省 = probes/*/snapshot.json 全扫；显式路径可含 apps/web/snapshot.json
-#       （gitignore 本地副本——服务面前端分发件同钥连坐）。
+#       缺省 = probes/*/snapshot.json 全扫 + apps/web/snapshot.json（存在即入扫
+#       ——B259/V-05：gitignore 本地副本缺省连坐，⛔ 靠人记得显式传参）。
 import json
 import sys
 from pathlib import Path
@@ -125,8 +125,15 @@ def rekey(path: Path, cands, new_secret) -> dict:
 
 def main() -> None:
     args = sys.argv[1:]
-    targets = [Path(a) for a in args] if args else \
-        sorted((ROOT / "probes").glob("*/snapshot.json"))
+    if args:
+        targets = [Path(a) for a in args]
+    else:
+        targets = sorted((ROOT / "probes").glob("*/snapshot.json"))
+        # B259/V-05 ③：gitignore 本地副本缺省入扫——apps/web/snapshot.json
+        # （服务面前端分发件同钥连坐）存在即追加，⛔ 靠人记得显式传参。
+        web = ROOT / "apps" / "web" / "snapshot.json"
+        if web.exists():
+            targets.append(web)
     new_secret = load_or_make_blind_secret()
     cands = candidate_symbols()
     print(f"candidate space: {len(cands)}", flush=True)
