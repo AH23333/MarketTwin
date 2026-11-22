@@ -135,15 +135,17 @@ export async function renderLoan(host: HTMLElement): Promise<void> {
   const bBtn = el("button", { text: "借入", className: "btn btn-buy" });
   const rBtn = el("button", { text: "还款（利息优先）", className: "btn btn-sell" });
   const st = el("div", { className: "status-line" });
-  bBtn.addEventListener("click", () => void doLoan("borrow", amt, st));
-  rBtn.addEventListener("click", () => void doLoan("repay", amt, st));
+  bBtn.addEventListener("click", () => void doLoan("borrow", amt, st, bBtn, rBtn));
+  rBtn.addEventListener("click", () => void doLoan("repay", amt, st, bBtn, rBtn));
   row.append(amt, bBtn, rBtn);
   host.append(row, st);
 }
 
 
-async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLElement): Promise<void> {
+async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLElement, bBtn: HTMLButtonElement, rBtn: HTMLButtonElement): Promise<void> {
   st.textContent = "…";
+  bBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖——借还双钮同禁（finally 复位 ⛔ 异常卡死）
+  rBtn.disabled = true;
   try {
     const r = kind === "borrow" ? await api.borrow(amt.value) : await api.repay(amt.value);
     st.textContent = `✓ ${kind} cash=${fmt.money(r.cash)} 本金=${fmt.money(r.loan_principal)} 应计=${fmt.money(r.interest_accrued)}`;
@@ -151,6 +153,7 @@ async function doLoan(kind: "borrow" | "repay", amt: HTMLInputElement, st: HTMLE
     await renderLoanHost();
     mtAcctChanged();   // B212/D219：借还后现金/负债变——HUD/twin/数据面板随动（走查实锤：HUD 旧值）
   } catch (e) { st.textContent = `操作失败：${errText(e)}`; }
+  finally { bBtn.disabled = false; rBtn.disabled = false; }
 }
 
 async function renderLoanHost(): Promise<void> {

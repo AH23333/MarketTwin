@@ -6,7 +6,7 @@
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createServer } from "node:net";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -41,9 +41,19 @@ const browser = spawn(EDGE, [
   "about:blank",
 ], { stdio: "ignore" });
 
+// B256 卫生刀：profile 用毕即清（rmSync maxRetries——Windows 浏览器子进程延迟放锁）；
+// B255 首版漏此步 ⇒ 每跑漏一份 Edge profile（~34MB）——C 盘塞满后 DuckDB 写 temp
+// 炸「磁盘空间不足」假红（全量裸跑实锤：1023 绿 + G127⑦ 环境伤）。
+const cleanupProfile = () => {
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
+  } catch { /* 尽力清——锁未放则留给系统 temp 清扫（⛔ 因此失败） */ }
+};
+
 const finish = (verdict) => {
   console.log(JSON.stringify(verdict));
   try { browser.kill(); } catch { /* 已退 */ }
+  cleanupProfile();
   process.exit(0);
 };
 
@@ -155,5 +165,6 @@ try {
 } catch (e) {
   console.error(String(e && e.stack ? e.stack : e));
   try { browser.kill(); } catch { /* 已退 */ }
+  cleanupProfile();
   process.exit(1);
 }

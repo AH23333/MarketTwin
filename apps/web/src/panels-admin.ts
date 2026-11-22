@@ -429,13 +429,14 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   openBtn.addEventListener("click", async () => {
     if (!needSecret() || !needSid()) return;
     openBtn.textContent = "…";
+    openBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖（finally 复位 ⛔ 异常卡死）
     try {
       const r = await api.openSeason(curSid(), { eventsEnabled: evChk.checked });
       toast(`开赛完成：${r.status}（${r.idempotent ? "此前已开赛，未重复操作" : `新赛季开始了${evChk.checked ? "——市场事件已启用" : ""}`}）`, "ok");
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`开赛被拒：${errText(e)}`, "err", 4200); }
-    openBtn.textContent = "开赛";
+    finally { openBtn.disabled = false; openBtn.textContent = "开赛"; }
   });
 
   settleAllBtn.addEventListener("click", async () => {
@@ -478,13 +479,14 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
     if (!await confirmModal("确认归档该赛季？",
       "archive：仅 SETTLED 可归档；SETTLED → ARCHIVED 终态——此后写面全闸拒（历史只读可查）。是否继续？")) return;
     archiveBtn.textContent = "…";
+    archiveBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖（finally 复位 ⛔ 异常卡死）
     try {
       const r = await api.archiveSeason(curSid());
       toast(`归档完成：${r.status}（${r.idempotent ? "此前已归档，未重复操作" : "已归档"}）`, "ok");
       await refreshStatus();
       await refreshSeasons();
     } catch (e) { toast(`归档被拒：${errText(e)}`, "err", 4200); }
-    archiveBtn.textContent = "归档";
+    finally { archiveBtn.disabled = false; archiveBtn.textContent = "归档"; }
   });
 
   // ---- 段 1.5（B185）：AI 对手（机器人玩家）——单玩家也有对手 ----

@@ -239,6 +239,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       return;
     }
     runBtn.textContent = "回测中…";
+    runBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖——双击回测 = 试验 N 虚增（finally 复位 ⛔ 异常卡死）
     try {
       const r = await api.backtest(dsl);
       out.textContent = "";
@@ -277,8 +278,10 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
         el("p", { className: "hint", text: diag }));
       out.append(c);
       toast(`回测被拒：${msg}`, "err", 5200);
+    } finally {
+      runBtn.disabled = false;
+      runBtn.textContent = "运行回测";
     }
-    runBtn.textContent = "运行回测";
   });
 
   // ---- 算子注册表参考（15 算子——与服务端 dsl.py _OPS 双写，D100 注记义务）----
@@ -523,6 +526,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
     submitBtn.disabled = true;
     if (!dataset) { trOut.append(el("div", { className: "empty", text: "请先 ① 拉取数据集" })); return; }
     trainBtn.textContent = "训练中…";
+    trainBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖——双击训练 = 双 Pyodide 重跑（finally 复位 ⛔ 异常卡死）
     try {
       const py = await ensurePyodide(s => { rtOut.textContent = s; });
       const code = ta.value;
@@ -555,8 +559,10 @@ export async function renderML(host: HTMLElement): Promise<void> {
       }
     } catch (e) {
       trOut.append(el("div", { className: "empty", text: `训练失败：${errText(e)}` }));
+    } finally {
+      trainBtn.disabled = false;
+      trainBtn.textContent = "训练（浏览器内）";
     }
-    trainBtn.textContent = "训练（浏览器内）";
   });
 
   submitBtn.addEventListener("click", async () => {
@@ -580,6 +586,7 @@ export async function renderML(host: HTMLElement): Promise<void> {
     const evalFrom = tsList[i0];
     const evalTo = tsList[Math.min(iLast + 1, tsList.length - 1)];
     submitBtn.textContent = "提交中…";
+    submitBtn.disabled = true;   // B256/FE-02 余量（D262）：in-flight 防抖——双击提交 = experiment_N 双记账（finally 复位 ⛔ 异常卡死）
     subOut.textContent = "";
     try {
       const r = await api.mlExperiment(ta.value, weights, evalFrom, evalTo);
@@ -602,8 +609,10 @@ export async function renderML(host: HTMLElement): Promise<void> {
       const msg = errText(e);
       subOut.append(el("div", { className: "empty", text: `提交被拒：${msg}` }));
       toast(`提交被拒：${msg}`, "err", 5600);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "提交实验";
     }
-    submitBtn.textContent = "提交实验";
   });
 }
 
