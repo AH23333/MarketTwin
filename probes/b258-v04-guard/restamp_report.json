@@ -1,0 +1,71 @@
+{
+ "batch": "B258/V-04",
+ "roster": [
+  "demo-server-secret-B028"
+ ],
+ "candidate_space": 12357,
+ "rule": "COMPROMISED 暴举 0 命中 ⇒ brute_force_guard_clean=true 盖戳",
+ "at": "2026-11-22T12:15:55.986405+00:00",
+ "snapshots": [
+  {
+   "dir": "b028-blind-snapshot",
+   "season_id": "S2026Q1",
+   "rids": 517,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  },
+  {
+   "dir": "b036-blind-resnapshot",
+   "season_id": "S2026Q2",
+   "rids": 517,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  },
+  {
+   "dir": "b061-blind-snapshot",
+   "season_id": "S2026Q1",
+   "rids": 517,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  },
+  {
+   "dir": "b085-snapshot-eval",
+   "season_id": "S2026Q1",
+   "rids": 571,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  },
+  {
+   "dir": "b085-snapshot-with-signal",
+   "season_id": "S2026Q1",
+   "rids": 571,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  },
+  {
+   "dir": "b224-rollover-snapshot",
+   "season_id": "S2026Q4",
+   "rids": 901,
+   "candidates": 12357,
+   "compromised_hits": {
+    "demo-server-secret-B028": 0
+   },
+   "stamped": true
+  }
+ ]
+}

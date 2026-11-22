@@ -67,7 +67,8 @@ def _write_probes(root: Path):
         ],
         "reveal_schedule": [["2026-01-06", 1]],
     }), encoding="utf-8")
-    (good / "audit.json").write_text(json.dumps({"leak_clean": True}),
+    (good / "audit.json").write_text(json.dumps(
+        {"leak_clean": True, "brute_force_guard_clean": True}),
                                       encoding="utf-8")
 
 

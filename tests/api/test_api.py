@@ -39,7 +39,8 @@ def _write_probes(root: Path, synth: bool = True):
         "reveal_schedule": [["B-0001", 1], ["B-0002", 2]],
     }), encoding="utf-8")
     (good / "audit.json").write_text(json.dumps(
-        {"leak_clean": True, "bars": 1}), encoding="utf-8")
+        {"leak_clean": True, "bars": 1,
+         "brute_force_guard_clean": True}), encoding="utf-8")
     dirty = root / "b999-dirty"
     dirty.mkdir()
     (dirty / "snapshot.json").write_text(json.dumps({
@@ -51,7 +52,8 @@ def _write_probes(root: Path, synth: bool = True):
     (nested / "snapshot.json").write_text(json.dumps({
         "season_id": "S2026Q3", "blind_bars": [], "reveal_schedule": []}), encoding="utf-8")
     (nested / "audit.json").write_text(json.dumps(
-        {"season_id": "S2026Q3", "leak_scan": {"clean": True, "hits": []}}),
+        {"season_id": "S2026Q3", "leak_scan": {"clean": True, "hits": []},
+         "brute_force_guard_clean": True}),
         encoding="utf-8")
     teach = root / "b037-teaching-demo"                      # B041：teaching 端点 fixture
     teach.mkdir(parents=True)

@@ -63,7 +63,8 @@ def _write_probes(root: Path):
         ],
         "reveal_schedule": [["2026-01-06", 1]],
     }), encoding="utf-8")
-    (good / "audit.json").write_text(json.dumps({"leak_clean": True}),
+    (good / "audit.json").write_text(json.dumps(
+        {"leak_clean": True, "brute_force_guard_clean": True}),
                                       encoding="utf-8")
 
 
@@ -315,6 +316,8 @@ def test_g079_settle_blind_ts_snapshot_no_crash(tmp_path):
             {"symbol_id": "B4A71EB8E", "ts": "B-0001", "close": "10.0"},
             {"symbol_id": "B4A71EB8E", "ts": "B-0002", "close": "11.0"},
         ]}))
+    (blind / "audit.json").write_text(json.dumps(      # B258：无审计 = 未检 ⛔ 服务
+        {"leak_clean": True, "brute_force_guard_clean": True}), encoding="utf-8")
     db = tmp_path / "b158.db"
     srv_ = make_server(probes_root=tmp_path, db_path=db,
                        secret=SECRET, live_store=st)

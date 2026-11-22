@@ -71,5 +71,6 @@
   "new_secret_recover_after": 571,
   "new_secret_source": "MARKETTWIN_BLIND_SECRET env → secrets/（⛔ 入库）",
   "content_preserved": "bars/rel_idx/reveal_schedule 原窗原样——仅 rand_id 重派生"
- }
+ },
+ "brute_force_guard_clean": true
 }

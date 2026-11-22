@@ -14,6 +14,17 @@ import secrets
 from pathlib import Path
 
 BLIND_SECRET_FILE = Path(__file__).resolve().parents[2] / "secrets" / "local_blind_secret.txt"
+BLIND_SECRET_MIN_LEN = 16   # B258/V-04：弱钥闸下限（生成路径 token_hex 天然达标）
+
+
+def _assert_secret_strength(v: str) -> None:
+    """B258/V-04：弱钥闸——env/file 注入值最小长度校验（原伤：`"1"` 也能全链绿
+    = 盲属性纸糊——HMAC 输入无任何强度约束）。生成路径（mt-blind-+32hex = 41
+    字符）天然达标 ⛔ 复检。"""
+    if len(v) < BLIND_SECRET_MIN_LEN:
+        raise ValueError(
+            f"BLIND secret ⛔ 弱钥（len={len(v)} < {BLIND_SECRET_MIN_LEN}"
+            f"——B258/V-04：env/file 注入值无强度闸）")
 
 
 def rand_id(symbol_id: str, season_id: str, secret: str) -> str:
@@ -92,12 +103,14 @@ def load_or_make_blind_secret(secret_file=None) -> str:
     tmp 路径（⛔ 测试触真 secrets/ 实物）。"""
     env = os.environ.get("MARKETTWIN_BLIND_SECRET", "").strip()
     if env:
+        _assert_secret_strength(env)
         return env
     p = Path(secret_file) if secret_file else BLIND_SECRET_FILE
     p.parent.mkdir(parents=True, exist_ok=True)
     if p.exists():
         v = p.read_text(encoding="utf-8").strip()
         if v:
+            _assert_secret_strength(v)
             return v
     v = "mt-blind-" + secrets.token_hex(16)
     p.write_text(v, encoding="utf-8")

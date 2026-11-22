@@ -931,7 +931,8 @@ def _new_salt_hex() -> str:
 
 def _load_snapshot(probes_root: Path, season_id: str) -> dict:
     """probes 扫描 season_id 匹配的快照（MVP 注册口径——生产 = 对象存储/库）；
-    ⛔ 服务脏快照（audit.leak_clean 必须为 True——I6 服务面防线）。"""
+    ⛔ 服务脏快照（audit.leak_clean + audit.brute_force_guard_clean 必须为 True
+    ——I6 服务面防线；B258/V-04：guard 键 ⛔ 只写不查——六审计键缺一 ⛔ 服务）。"""
     for d in sorted(probes_root.glob("*/snapshot.json")):
         try:
             snap = json.loads(d.read_text(encoding="utf-8"))
@@ -939,15 +940,29 @@ def _load_snapshot(probes_root: Path, season_id: str) -> dict:
             continue
         if snap.get("season_id") == season_id:
             audit_p = d.parent / "audit.json"
-            if audit_p.exists():
-                audit = json.loads(audit_p.read_text(encoding="utf-8"))
-                # B055 兼容修复：audit 两种形态等价读数（B043 重产版 = 嵌套 leak_scan.clean——
-                # 管道产物形态演进，服务面适配 ⛔ 改产物迁就；防线语义不变 = 泄漏扫描必须通过）
-                clean = audit.get("leak_clean") is True or \
-                    audit.get("leak_scan", {}).get("clean") is True
-                if not clean:
-                    raise ValueError(
-                        f"{d.parent.name} ⛔ leak_clean≠True——脏快照 ⛔ 服务（I6）")
+            if not audit_p.exists():
+                # B258/V-04 连坐收口：无审计 = 未检——快照面无豁免形态
+                raise ValueError(
+                    f"{d.parent.name} ⛔ 无 audit.json——未检快照 ⛔ 服务（I6/B258）")
+            audit = json.loads(audit_p.read_text(encoding="utf-8"))
+            # B055 兼容修复：audit 两种形态等价读数（B043 重产版 = 嵌套 leak_scan.clean——
+            # 管道产物形态演进，服务面适配 ⛔ 改产物迁就；防线语义不变 = 泄漏扫描必须通过）
+            clean = audit.get("leak_clean") is True or \
+                audit.get("leak_scan", {}).get("clean") is True
+            if not clean:
+                raise ValueError(
+                    f"{d.parent.name} ⛔ leak_clean≠True——脏快照 ⛔ 服务（I6）")
+            # B258/V-04：brute_force_guard_clean 必须为 True——已泄露 secret 暴举
+            # 去匿名检测 ⛔ 只写不查（blind_snapshot.py :133 写键、服务面原无消费方）。
+            # 双形态等价读数（B055 同款）：top-level（重钥/手戳形）∪ 嵌套 audit
+            # （B229 后管道产物形——rep["audit"]["brute_force_guard_clean"]）。
+            bf_clean = audit.get("brute_force_guard_clean") is True or \
+                (isinstance(audit.get("audit"), dict) and
+                 audit["audit"].get("brute_force_guard_clean") is True)
+            if not bf_clean:
+                raise ValueError(
+                    f"{d.parent.name} ⛔ brute_force_guard_clean≠True"
+                    f"——暴举未检/破防快照 ⛔ 服务（MK-01/B258）")
             return snap
     raise LookupError(f"season {season_id} ⛔ 无快照")
 

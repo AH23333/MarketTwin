@@ -55,7 +55,8 @@ def _write_probes(root: Path):
         "reveal_schedule": [["B-0001", 1], ["B-0002", 2]],
     }), encoding="utf-8")
     (blind / "audit.json").write_text(
-        json.dumps({"leak_clean": True, "bars": 1}), encoding="utf-8")
+        json.dumps({"leak_clean": True, "bars": 1,
+                    "brute_force_guard_clean": True}), encoding="utf-8")
     synth = root / "b105-synth"
     synth.mkdir()
     bars = [{"board": "SYNTH", "symbol_id": sym, "ts": f"T{i:02d}",

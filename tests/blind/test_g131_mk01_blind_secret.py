@@ -6,6 +6,7 @@
 #   ⇒ 517/517 全量复原实证——盲属性失效）；管道接 guard 闸；demo 字面量仅存于
 #   COMPROMISED 名册行（暴举检测向量——git 史公共知识）。
 # 变异臂：源码回退字面量赋值 ⇒ 棘轮红；env/文件双缺 ⇒ 生成落盘可复用。
+# B258/V-04 随动：loader 弱钥闸（<16 字符 raise）——env 值换 20 字符合格钥。
 import re
 from pathlib import Path
 
@@ -30,9 +31,9 @@ def _bars():
 
 def test_g131_secret_env_priority(tmp_path, monkeypatch):
     monkeypatch.delenv("MARKETTWIN_BLIND_SECRET", raising=False)
-    monkeypatch.setenv("MARKETTWIN_BLIND_SECRET", "env-wins-G131")
+    monkeypatch.setenv("MARKETTWIN_BLIND_SECRET", "env-wins-G131-strong")
     f = tmp_path / "s.txt"
-    assert load_or_make_blind_secret(f) == "env-wins-G131"   # env 优先
+    assert load_or_make_blind_secret(f) == "env-wins-G131-strong"  # env 优先
     assert not f.exists()                                    # env 命中 ⛔ 触文件
 
 
