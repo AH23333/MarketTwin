@@ -301,6 +301,17 @@ export const USERNAME_RE_FRONTEND = /^[A-Za-z0-9_-]{3,32}$/;   // 服务端 USER
 // 服务端 SEASON_RE/PLAYER_RE 同款（D100 双写注记义务：漂移 ⇒ 前置校验失真 ⛔ 静默——服务端仍终审）
 export const SEASON_RE_FRONTEND = /^S\d{4}Q[1-4]$/;
 
+// B221/C5（余量刻度收官——G123）：赛季余量纯派生——季末 = SYYYYQN 季度末日期
+// （Q1→3-31 / Q2→6-30 / Q3→9-30 / Q4→12-31——季号纯日历派生 ⛔ settle 口径）；
+// 非法季号 ⇒ 无刻度（⛔ 假数据）。B253/T-07 自 main.ts 迁居本模块（放榜横幅
+// 「季末」标签同源消费——单实现多导入 ⛔ 第二套派生；G123 锚随动）。
+export function seasonQuarterEnd(sid: string): string | null {
+  if (!SEASON_RE_FRONTEND.test(sid)) return null;   // 非法季号 ⇒ 无刻度（⛔ 假数据）
+  const md = sid[6] === "1" ? "03-31" : sid[6] === "2" ? "06-30"
+    : sid[6] === "3" ? "09-30" : "12-31";
+  return `${sid.slice(1, 5)}-${md}`;
+}
+
 export const PLAYER_RE_FRONTEND = /^[A-Za-z0-9_-]{1,32}$/;
 
 

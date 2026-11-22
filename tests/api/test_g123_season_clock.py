@@ -19,12 +19,15 @@ def _hud_body() -> str:
 
 
 def test_g123_1_quarter_end_fn() -> None:
-    """① seasonQuarterEnd 纯派生（季号校验单源 + 四季映射 + 非法 null）。"""
+    """① seasonQuarterEnd 纯派生（季号校验单源 + 四季映射 + 非法 null）。
+    B253/T-07 随动：函数自 main.ts 迁居 panels-core.ts（放榜横幅「季末」标签
+    同源消费——单实现多导入 ⛔ 第二套派生）；main.ts 经 panels-core 导入。"""
+    core = (SRC / "panels-core.ts").read_text(encoding="utf-8")
     main = (SRC / "main.ts").read_text(encoding="utf-8")
-    assert "function seasonQuarterEnd" in main, "余量派生函数在位"
-    assert 'from "./panels-core.js"' in main and "SEASON_RE_FRONTEND" in main, \
-        "季号校验单源导入（⛔ 第二套正则）"
-    body = main.split("function seasonQuarterEnd", 1)[1].split("\n}", 1)[0]
+    assert "function seasonQuarterEnd" in core, "余量派生函数在位（panels-core——B253 迁居）"
+    assert "seasonQuarterEnd" in main and 'from "./panels-core.js"' in main, \
+        "main 经 panels-core 同源导入（季号校验单源 ⛔ 第二套正则）"
+    body = core.split("function seasonQuarterEnd", 1)[1].split("\n}", 1)[0]
     assert "SEASON_RE_FRONTEND.test(sid)" in body, "校验接线"
     for md in ("03-31", "06-30", "09-30", "12-31"):
         assert md in body, f"季度末映射缺 {md}"

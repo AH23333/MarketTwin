@@ -9,12 +9,13 @@ import {
   el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
   BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
 } from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
+import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, LeaderboardEntryView } from "./types.js";
 import {
   S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
   countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
   mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
   symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
+  seasonQuarterEnd,
 } from "./panels-core.js";
 
 // ============================================================
@@ -161,6 +162,28 @@ function innerDiag(k: string, v: string): HTMLElement {
 }
 
 
+// T-07/N-04（卷 17 素材 F 称号阶梯）：MVP 称号 = achievements/medals 派生展示
+// （GET /player 公开端点现读 ⛔ 新库表新端点——素材 F 注记）。阶梯逐字取素材 F：
+// 常客（3 枚奖牌）＞ 连登台（2 枚奖牌）＞ 初登场（首笔成交 first_trade）；素材 F
+// 后两档（面具学者＝知识角全通 / 三盘哲学家＝LEGEND＋落差归因关正确）条件含教学
+// 面——教学零库表零会话（B178 纪律：完成 = 事实的函数，进度客户端 localStorage
+// 自治）⇒ 他人教学面服务端不可派生，本榜诚实不授（⛔ 假称号——档案面留待教学
+// 进度有服务端存储后再接）。档案不可得 ⇒ 空串（称号诚实缺省 ⛔ 假数据）。
+async function titleFor(mvp: LeaderboardEntryView): Promise<string> {
+  try {
+    const p = await api.player(mvp.player_id);
+    const medals = p.seasons.filter((s) => s.medal === "GOLD" || s.medal === "SILVER" || s.medal === "BRONZE").length;
+    const firstTrade = p.achievements.some((a) => a.achievement_id === "first_trade");
+    if (medals >= 3) return "常客";
+    if (medals === 2) return "连登台";
+    if (firstTrade) return "初登场";
+    return "";
+  } catch {
+    return "";   // 档案不可得——称号诚实缺省
+  }
+}
+
+
 // ============================================================
 // P-排行门面（B225/卷12 G-01）：点「排行」即见名单——此前落地面板是
 // 「赛季结算」管理表单 + 红色结算按钮（全游戏最欺骗性一跳，走查实锤）。
@@ -170,7 +193,23 @@ function innerDiag(k: string, v: string): HTMLElement {
 // ============================================================
 export async function renderLeaderboard(host: HTMLElement): Promise<void> {
   host.textContent = "";
-  host.append(panelShell("排行榜", "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）"));
+  // T-07/刀一（卷 22 R-02 + 卷 25 弹药）：副标题分态——SETTLED 季「终榜 · 已定格」，
+  // RUNNING 季原文逐字保留（⛔ 仪式泄漏实时赛季）。settled 判定 = api.seasonStatus
+  // 服务端权威（卷 25 雷② fallback 现读落地：main.ts 无 SEASON_STATUS 现成符号——
+  // 顶栏「季末已过」纯日历派生 ⛔ 状态源；⛔ URL 劈分第二套现读）；状态不可得 ⇒
+  // 缺省实时口径（诚实缺省 ⛔ 假终榜）。放榜日 = settled_at 日期面（服务端定版时刻）。
+  let settled = false;
+  let settledLabel = "";
+  if (SRC === "api") {
+    try {
+      const st = await api.seasonStatus(SEASON);
+      settled = st.status !== "RUNNING";
+      if (settled && st.settled_at) settledLabel = st.settled_at.slice(0, 10);
+    } catch { /* 状态不可得——RUNNING 缺省 */ }
+  }
+  host.append(panelShell("排行榜", settled
+    ? `终榜 · 已定格——名次不再随交易变动${settledLabel ? `（赛季放榜于 ${settledLabel}）` : ""}`
+    : "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("p", { className: "hint", text: "本地文件模式不支持排行榜——以 ?src=api&port=NNNN 打开后使用。" }));
@@ -216,6 +255,35 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
         );
       }
       out.append(myCard);
+      // T-07/刀二（卷 22 R-03 + 卷 17 N-04）：终榜横幅——放榜仪式第一层（settled
+      // 才显——「放榜」一词只在放榜时出现，术语双轨纪律）；季末 = seasonQuarterEnd
+      // 日历派生（panels-core 单实现——顶栏同源 ⛔ 第二套派生）。
+      if (settled) {
+        const qEnd = seasonQuarterEnd(SEASON);
+        const bannerParts: string[] = [`${r.count} 人入季`];
+        if (qEnd) bannerParts.push(`季末 ${qEnd}`);
+        bannerParts.push("本榜为最终名次");
+        const banner = el("div", { className: "card", attrs: { style: "border-color:var(--accent)" } });
+        banner.append(
+          el("div", { className: "card-k", text: `🏆 ${SEASON} · 放榜` }),
+          el("div", { className: "hint", text: bannerParts.join(" · ") }),
+        );
+        out.append(banner);
+      }
+      // T-07/刀三（卷 22 R-03 + 卷 17 素材 F）：MVP 首行卡——放榜仪式第二层
+      //（置顶展示位）；称号 = titleFor 阶梯派生（N-04——见函数注）。
+      if (settled && r.entries.length > 0) {
+        const mvp = r.entries.find((e) => e.rank === 1);
+        if (mvp) {
+          const title = await titleFor(mvp);
+          const mvpCard = el("div", { className: "card", attrs: { style: "border-color:var(--warn)" } });
+          mvpCard.append(
+            el("div", { className: "card-k", text: `👑 本季 MVP · ${mvp.display_name || mvp.player_id}` }),
+            el("div", { className: "hint", text: title ? `权益 ${mvp.equity} ——${title}` : `权益 ${mvp.equity}（称号暂缺——诚实缺省）` }),
+          );
+          out.append(mvpCard);
+        }
+      }
       const wrap = el("div", { className: "tbl-wrap" });
       const t = el("table");
       const thead = el("thead");
