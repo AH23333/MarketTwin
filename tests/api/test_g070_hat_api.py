@@ -101,11 +101,20 @@ def test_g070_hat_events_end_to_end_no_drift_and_idempotent(srv):
     assert code == 200
     assert obj["actions_applied"] == []                   # 游标 '' ⇒ ⛔ 追溯
     assert D(obj["cash"]) == D("998994.99")               # 100 万 − 1000 − 5.01（佣 5.00 + 过户 0.01）
-    # advance 01-08：窗 (01-06, 01-08] ⇒ 戴帽 + 摘帽双事件（(ts, type) 升序）
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 逐日走格 01-07 → 01-08（窗随推进
+    # 分段：(01-06,01-07] ⇒ 戴帽；(01-07,01-08] ⇒ 摘帽——合并 = 原单跳窗
+    # (01-06, 01-08] 双事件同流，语义零漂移）。
+    code, adv7 = _post(srv + "/season/S2026Q1/trade/advance",
+                       {"trade_date": "2026-01-07"})
+    assert code == 200
+    assert adv7["actions_applied"] == [
+        {"type": "ST_HAT_ON", "symbol_id": "600100", "ts": "2026-01-07"}]
     code, adv = _post(srv + "/season/S2026Q1/trade/advance",
                       {"trade_date": "2026-01-08"})
     assert code == 200
     assert adv["actions_applied"] == [
+        {"type": "ST_HAT_OFF", "symbol_id": "600100", "ts": "2026-01-08"}]
+    assert adv7["actions_applied"] + adv["actions_applied"] == [
         {"type": "ST_HAT_ON", "symbol_id": "600100", "ts": "2026-01-07"},
         {"type": "ST_HAT_OFF", "symbol_id": "600100", "ts": "2026-01-08"}]
     # 账户面零漂移：hat no-op——cash 恒 998,994.99（无成交无计提无金面）；
@@ -130,10 +139,13 @@ def test_g070_unheld_symbol_events_invisible(srv):
                       {"symbol_id": "600100", "qty": 100,
                        "trade_date": "2026-01-05"})
     assert code == 200
-    code, adv = _post(srv + "/season/S2026Q1/trade/advance",
-                      {"trade_date": "2026-01-09"})
-    assert code == 200
-    seen = {(a["symbol_id"], a["type"]) for a in adv["actions_applied"]}
+    seen = set()
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 逐日走格（合并窗 = 原单跳窗 (01-06, 01-09]）。
+    for _day in ("2026-01-07", "2026-01-08", "2026-01-09"):
+        code, adv = _post(srv + "/season/S2026Q1/trade/advance",
+                          {"trade_date": _day})
+        assert code == 200
+        seen |= {(a["symbol_id"], a["type"]) for a in adv["actions_applied"]}
     assert ("600200", "ST_HAT_ON") not in seen            # 未持有 ⛔ 可见
     assert ("600200", "ST_HAT_OFF") not in seen
     assert ("600100", "ST_HAT_ON") in seen                # 持有 ✓ 可见

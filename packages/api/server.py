@@ -292,6 +292,28 @@ def _apply_due_actions(live_store, st, as_of: str):
     return replace(st, last_action_date=as_of), applied
 
 
+def _next_bar_day(es, live_store, after_iso: str):
+    """B257/V-02（D263·产品拍板修法②）：after_iso 后全市场首个有 bar 交易日
+    （各 LIVE 标的首根 bar ts 取最早——全市场相邻口径：任一标的的更早 bar 都
+    构成「被跳过的交易日」，停牌标的跨标的时钟跳传锚 ⛔）。after_iso 非日期形
+    （B158 同族防御）或全市场无更早 bar（数据前沿外——无成交面）⇒ None——
+    调用方闸自然放行。"""
+    import datetime as _dt
+    try:
+        _start = (_dt.date.fromisoformat(after_iso)
+                  + _dt.timedelta(days=1)).isoformat()
+    except ValueError:
+        return None
+    best = None
+    for sym in live_store.list_symbols("LIVE"):
+        rows = es.read_bars("LIVE", sym, _start, "2999-12-31")
+        if rows:
+            _ts = str(rows[0]["ts"])
+            if best is None or _ts < best:
+                best = _ts
+    return best
+
+
 def _profile_for(symbol_id: str):
     """D153：多市场画像路由（D147 注记兑现——server 单画像 CN_A 现状废除）。
     按 symbol 形态路由市场画像：纯数字码（600000/300100）⇒ CN_A；字母码
@@ -2528,6 +2550,25 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                                  f"（{bar.ts}）早于账户游戏日"
                                                  f" {st.last_trade_date}"
                                                  "（历史重放 ⛔——请用游戏日当日或之后的信号日）"})
+                    # B257/V-02（D263·产品拍板修法②）：跳日闸——处理日游标
+                    # （last_action_date——trade/advance 每请求单调前进的处理
+                    # 日锚，无成交也前进 ⛔ last_trade_date 成交锚冻结坑）已起 ⇒
+                    # exec bar 须 ≤ 游标后全市场首个有 bar 交易日（相邻）；
+                    # ⛔ 任选远期已知极值 bar（读面全史可见 ⇒「通关式单程最优
+                    # 收割」链——V-02）。首笔前游标 '' = 无锚自由（首笔拍板
+                    # 维持）；exec == 游标/游戏日（同日续单——B230 语义）与
+                    # exec < 游标（B230 管辖倒拨面）不受扰；数据前沿外闸自然
+                    # 放行。claim 拒绝路径不 commit = 占键回滚（B231 同族）。
+                    if st.last_action_date and bar.ts > st.last_action_date:
+                        _nxt_day = _next_bar_day(es, live_store,
+                                                 st.last_action_date)
+                        if _nxt_day and bar.ts > _nxt_day:
+                            con.close()
+                            return self._json(
+                                400, {"error": f"⛔ 信号日 {sig_day} 的成交日（{bar.ts}）"
+                                     f"超出游戏进度 {st.last_action_date} 的下一交易日"
+                                     f" {_nxt_day}"
+                                     "（跳日 ⛔——已知交易日不可跳过，请逐日推进后再交易）"})
                     # D147：G021 接线——(cursor, exec日] 窗口企业行动到账（成交前应用——
                     # 当日买入 ⛔ 分红 entitlement；除息日卖出仍享 = 股权登记日持有语义）。
                     # D184：行动窗口现读同走 es（read_actions 现金流透传 ⛔ 覆写）。
@@ -2715,6 +2756,30 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
                     # 透传零漂移）。
                     es = _event_store(con, live_store, sid)
+                    # B257/V-02（D263·修法②）：推进跳日闸——处理日游标已起 ⇒
+                    # 推进日须在 [游标, 游标后全市场首个有 bar 交易日] 窗内：
+                    # ⛔ 跳过已知交易日（GTC 挂单择已知极值日触发 = V-02 收割
+                    # 链 trade 面封死后的唯一剩余跳板 + 无单追赶跳传锚——
+                    # 双面封死）；⛔ 重入已处理日（游标前重撮合——V-01 同族
+                    # 残留面）。游标 ''（首动作前）/ 数据前沿外 = 闸自然放行；
+                    # B230 倒拨（< 游戏日）与 B234 同日 no-op（== 游戏日）在前
+                    # 维持。
+                    if st.last_action_date:
+                        _adv_iso = adv_day.isoformat()
+                        if _adv_iso < st.last_action_date:
+                            con.close()
+                            return self._json(
+                                400, {"error": f"⛔ 推进日 {adv_day} 早于游戏进度"
+                                     f" {st.last_action_date}"
+                                     "（已处理日 ⛔ 重入——请推进到游戏进度当日或之后）"})
+                        _nxt_day = _next_bar_day(es, live_store,
+                                                 st.last_action_date)
+                        if _nxt_day and _adv_iso > _nxt_day:
+                            con.close()
+                            return self._json(
+                                400, {"error": f"⛔ 推进日 {adv_day} 超出游戏进度"
+                                     f" {st.last_action_date} 的下一交易日 {_nxt_day}"
+                                     "（跳日 ⛔——已知交易日不可跳过，请逐日推进）"})
                     # D147：G021 接线——(cursor, adv_day] 窗口企业行动到账（挂单撮合前
                     # 应用——窗口内除权除息先落账再触发挂单）。
                     st, actions_applied = _apply_due_actions(es, st,

@@ -120,6 +120,10 @@ def test_g060_cover_roundtrip_anchor(srv):
     5.01）⇒ 999,988.98（往返总成本 11.02 实证）；清仓 shorts []。"""
     code, obj = _trade(srv, "short", "600100", 100, "2026-01-05")
     assert code == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 先走格 01-07（融券费 0.25 计提）；
+    # cover exec 01-08 == 走格后下一交易日——计提合计 2 日 0.50 与原跳窗同值。
+    code, _w = _advance(srv, "2026-01-07")
+    assert code == 200
     code, obj = _trade(srv, "cover", "600100", 100, "2026-01-07")
     assert code == 200
     assert obj["fills"][0]["qty"] == 100
@@ -133,6 +137,10 @@ def test_g060_fee_accrual_advance_anchor(srv):
     """advance 计提锚：01-06 开仓 → advance 01-08 两日融券费 0.50（计提即扣
     + fee_paid 仪表 + 游标推进 01-08）。"""
     code, obj = _trade(srv, "short", "600100", 100, "2026-01-05")
+    assert code == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 先走格 01-07（融券费 0.25 计提）；
+    # advance 01-08 计提再 0.25——合计 2 日 0.50 与原单跳窗同值。
+    code, _w = _advance(srv, "2026-01-07")
     assert code == 200
     code, obj = _advance(srv, "2026-01-08")
     assert code == 200
@@ -173,6 +181,9 @@ def test_g060_dividend_compensation_advance(srv):
     + 融券费 0.50 ⇒ 1,000,893.99；actions_applied 可见性。"""
     code, obj = _trade(srv, "short", "600700", 100, "2026-01-05")
     assert code == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 先走格 01-07；分红在 01-08 窗如实到账。
+    code, _w = _advance(srv, "2026-01-07")
+    assert code == 200
     code, obj = _advance(srv, "2026-01-08")
     assert code == 200
     assert obj["actions_applied"] == [{"type": "DIVIDEND",
@@ -184,6 +195,9 @@ def test_g060_dividend_compensation_advance(srv):
 def test_g060_split_scales_short(srv):
     """空头拆股：600900 SPLIT ×2 ⇒ qty 200 / avg 5.00（entry notional 守恒）。"""
     code, obj = _trade(srv, "short", "600900", 100, "2026-01-05")
+    assert code == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 先走格 01-07；拆股在 01-08 窗如实生效。
+    code, _w = _advance(srv, "2026-01-07")
     assert code == 200
     code, obj = _advance(srv, "2026-01-08")
     assert code == 200

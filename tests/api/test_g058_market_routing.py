@@ -187,6 +187,9 @@ def test_g058_mixed_cn_us_dividends_advance(srv):
     assert code == 200
     code, obj = _buy(srv, "US.MIX", 100, "2026-01-05")
     assert code == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 先走格 01-07；双分红在 01-08 窗如实到账。
+    code, _w = _advance(srv, "2026-01-07")
+    assert code == 200
     code, obj = _advance(srv, "2026-01-08")
     assert code == 200
     assert obj["actions_applied"] == [

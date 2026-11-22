@@ -264,6 +264,10 @@ def test_g145_03_advance_window_e2e_mk04_repro(srv):
                     {"amount": "500000", "player_id": "alice"})
     assert code == 200                                    # 游标 = 游戏日 2026-01-06
     # MK-04 复现：跨 3 自然日推进 ⇒ 750（旧形 = 0——赛季内免息）
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 逐日走格（01-06→01-07→01-09 =
+    # 1 日 + 2 日窗，合计 3 自然日 × 500000 × 0.0005 = 750——原单跳窗同值）。
+    assert _post(url + "/season/S2026Q1/trade/advance",
+                 {"trade_date": "2026-01-07", "player_id": "alice"})[0] == 200
     code, adv = _post(url + "/season/S2026Q1/trade/advance",
                       {"trade_date": "2026-01-09", "player_id": "alice"})
     assert code == 200
@@ -369,6 +373,10 @@ def test_g145_06_borrow_cursor_anchor_and_stale_asof_guard(srv):
                   "trade_date": "2026-01-05", "player_id": "alice"})[0] == 200
     assert _post(url + "/season/S2026Q1/loan/borrow",
                  {"amount": "1000", "player_id": "alice"})[0] == 200
+    # B257/V-02（D263）：advance 禁跳日 ⇒ 逐日走格（01-06→01-07→01-08 =
+    # 1 日 + 1 日窗，合计 2 自然日 × 1000 × 0.0005 = 1.00——原单跳窗同值）。
+    assert _post(url + "/season/S2026Q1/trade/advance",
+                 {"trade_date": "2026-01-07", "player_id": "alice"})[0] == 200
     code, _a1 = _post(url + "/season/S2026Q1/trade/advance",
                       {"trade_date": "2026-01-08", "player_id": "alice"})
     assert code == 200
