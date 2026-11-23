@@ -715,11 +715,12 @@ function panelWire(): void {
 }
 
 async function renderActive(rebuild = false): Promise<void> {
-  const host = document.getElementById(curTab);
+  const tab = curTab;   // B263/NC-15（D269）：await fn(host) 竞态窗内切页 ⇒ curTab 漂移——delete 误删新页懒加载锁 + 旧页 wire 滞留；全程局部
+  const host = document.getElementById(tab);
   if (!host) return;
-  if (!rebuild && tabWire.get(curTab)) return;   // 懒加载去重（B111：原 activeTab/lastRenderKey 死变量检查删除——永假分支）
-  tabWire.set(curTab, true);
-  const fn = panels.get(curTab);
+  if (!rebuild && tabWire.get(tab)) return;   // 懒加载去重（B111：原 activeTab/lastRenderKey 死变量检查删除——永假分支）
+  tabWire.set(tab, true);
+  const fn = panels.get(tab);
   if (!fn) return;
   host.textContent = "";
   // 先占骨架
@@ -728,7 +729,7 @@ async function renderActive(rebuild = false): Promise<void> {
   try {
     await fn(host);
   } catch (e) {
-    tabWire.delete(curTab);   // 失败面板解除懒加载锁定（B111：原失败后卡死错误态——切回不重试）
+    tabWire.delete(tab);   // 失败面板解除懒加载锁定（B111：原失败后卡死错误态——切回不重试）——B263/NC-15：删的是本渲染起手 tab ⛔ 竞态漂移新页
     host.textContent = "";
     host.append(el("div", { className: "empty", text: `渲染失败：${errText(e)}` }));
   }

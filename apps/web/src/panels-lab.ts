@@ -532,11 +532,13 @@ export async function renderML(host: HTMLElement): Promise<void> {
       const code = ta.value;
       const origJson = JSON.stringify(dataset.rows);
       py.globals.set("DATA_JSON", origJson);
+      py.globals.set("RESULT_JSON", "");   // B263/NC-10（D269）：run A 前清残留——用户代码未设 RESULT_JSON 时旧 run 值泄漏被当本 run 结果（parseWeightsResult("") throw :384 现成）
       await py.runPythonAsync(code);
       const rawA = py.globals.get("RESULT_JSON");
       const wsA = parseWeightsResult(rawA);
       // 陷阱列置换自检：同一代码、置换陷阱列后重训——输出全等 ⇔ 模型没用未来信息
       py.globals.set("DATA_JSON", JSON.stringify(permuteCanaryRows(dataset.rows)));
+      py.globals.set("RESULT_JSON", "");   // B263/NC-10（D269）：run B 前清残留——同上（run A 值泄漏 ⇒ canary 假等）
       await py.runPythonAsync(code);
       const rawB = py.globals.get("RESULT_JSON");
       const wsB = parseWeightsResult(rawB);

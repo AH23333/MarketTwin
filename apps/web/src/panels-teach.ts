@@ -282,7 +282,9 @@ async function appendTeachAudit(host: HTMLElement): Promise<void> {
 }
 
 
-const TEACH_PROGRESS_KEY = "mt.teach.progress";
+// B263/NC-13（D269）：键加季隔离——旧全季共享键跨季误承（归档再开新季教学关全跳过）；
+// panels-market.ts `mt.reveal.seen.${SEASON}` 同款先例；旧键值不迁移（归档即弃——G097 真话口径）。
+const TEACH_PROGRESS_KEY = `mt.teach.progress.${SEASON}`;
 
 
 const TEACH_KIND_LABEL: Record<string, string> = {
