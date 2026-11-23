@@ -1,22 +1,12 @@
 // src/panels-admin.ts —— 「管理区」页簇：游戏主控台/结算排名/数据健康/帮助内容（含 joinConfirm 入季确认卡状态——S 单点）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken } from "./api.js";
 import { errText } from "./copy.js";
-import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
-import {
-  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
-  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
-} from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, LeaderboardEntryView } from "./types.js";
-import {
-  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
-  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
-  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
-  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
-  seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL,
-} from "./panels-core.js";
+import { el, fmt, toast, confirmModal } from "./ui.js";
+import type { SettleResult, LeaderboardEntryView } from "./types.js";
+import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL } from "./panels-core.js";
 
 // ============================================================
 // P7 结算与排名（破坏性操作二次确认）

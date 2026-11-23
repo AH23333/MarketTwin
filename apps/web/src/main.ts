@@ -531,10 +531,6 @@ function syncSpotlight(key: string, panelId: string, tip: string): void {
   }, 7500);
 }
 
-function clearSpotlightStep(): void {
-  spotlightClear();
-}
-
 // B211（卷09）：帮助浮层——原「玩法与模式」tab 撤导航后的常驻形态（顶栏按钮随时开；
 // 内部常量 HTML（helpHTML 同 ui.ts el 口径 ⛔ 外部数据）；点遮罩/关闭钮收起）
 function showHelpOverlay(): void {

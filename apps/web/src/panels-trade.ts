@@ -1,22 +1,14 @@
 // src/panels-trade.ts —— P2 交易台（核心循环一屏）+ 对照卡 twin 机器（B212/D219 刷新通道）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { api, SRC, getPlayerId } from "./api.js";
 import { errText, rejectCopy } from "./copy.js";
 import { focusTeachLevel } from "./panels-teach.js";
-import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
+import { renderKline, type CandleDatum } from "./chart.js";
 import { sfx } from "./audio.js";
-import { checkAchievements, notifyAchievements } from "./awards.js";
-import {
-  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
-  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
-} from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, FillView, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus, ShortPositionView } from "./types.js";
-import {
-  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
-  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
-  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
-  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
-} from "./panels-core.js";
+import { checkAchievements } from "./awards.js";
+import { el, fmt, toast, mountChart, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND } from "./ui.js";
+import type { TradeResult, LiveQuote, ShortPositionView } from "./types.js";
+import { S, arrowTxt, ensureQuotes, panelShell, card, numCard, emptyRow, blindEqualWeight, playerBadge, recentTradeDate, mtAcctChanged, posPnl } from "./panels-core.js";
 
 // ============================================================
 // P2 交易台

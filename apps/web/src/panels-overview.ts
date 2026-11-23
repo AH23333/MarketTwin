@@ -1,22 +1,12 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { api, SRC, SEASON, getPlayerId } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
-import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
-import { sfx } from "./audio.js";
-import { checkAchievements, notifyAchievements } from "./awards.js";
-import {
-  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
-  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
-} from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
-import {
-  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
-  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
-  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
-  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
-  syncSeasonStatus, SEASON_STATUS,   // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
-} from "./panels-core.js";
+import { renderMultiLine, type LinePoint } from "./chart.js";
+import { el, fmt, mountChart, INITIAL_CASH_FRONTEND } from "./ui.js";
+import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
+// B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
+import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierLabel, medalLabel, syncSeasonStatus, SEASON_STATUS } from "./panels-core.js";
 
 // ============================================================
 // P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）

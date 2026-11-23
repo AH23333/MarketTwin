@@ -1,21 +1,10 @@
 // src/panels-teach.ts —— 教学关 + 知识角（D190/D188）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
+import { api, SRC, SEASON, getPlayerId } from "./api.js";
 import { errText } from "./copy.js";
-import { renderKline, renderLine, renderMultiLine, type CandleDatum, type LinePoint } from "./chart.js";
-import { sfx } from "./audio.js";
-import { checkAchievements, notifyAchievements } from "./awards.js";
-import {
-  el, fmt, toast, confirmModal, sparkline, mountChart, destroyAllCharts,
-  BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND,
-} from "./ui.js";
-import type { Snapshot, BlindBar, AccountStateView, LoanState, TradeResult, GeneratorManualView, SettleResult, PlayerSeasonView, AuthMeView, TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, MlDatasetView, MlDatasetRow, MlWeight, MlExperimentResultView, LiveQuote, SeasonDefaultView, PlayerProfileView, TutorialQuestStatus } from "./types.js";
-import {
-  S, arrowTxt, ensureQuotes, ensureSnapshot, indexSnapshot, topMovers, panelShell, card, numCard,
-  countUp, numMemo, fileOnlyBadge, emptyRow, blindEqualWeight, playerBadge, recentTradeDate,
-  mtAcctChanged, posPnl, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, seasonLabel,
-  symSeries, tsOrder, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND,
-} from "./panels-core.js";
+import { el, toast } from "./ui.js";
+import type { TeachingLevelPayload, TeachingAttempt } from "./types.js";
+import { panelShell, card } from "./panels-core.js";
 
 // ============================================================
 // B250/T-03（loomy-found 卷 19 注记 ②）：拒因卡「去上课」跳知识角对应关。
