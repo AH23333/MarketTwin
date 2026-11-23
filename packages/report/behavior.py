@@ -1,20 +1,25 @@
-# 行为归因指标（G048/D41/D43；E017 阈值对照：B&O 年换手 75%、Odean PGR 0.57/PLR 0.36）。
+# 行为归因指标（G048/D41/D43；E017 阈值对照：B&O 年换手 75%、Odean 1998
+# Table I 聚合口径 PGR 0.148/PLR 0.098——B265/NC-08/D271：0.57/0.36 为原文
+# :433 账户级平均（每账户各算再跨账户平均——小样本账户膨胀的均值）⛔ 对照）。
 # 数据前提（D43）：result.orders（(bar_ts, OrderIntent) 签发序）——Fill ⛔ symbol_id/side，
 # OrderIntent 是标的/方向唯一显式来源；orders+fills 按 order_id 关联，未成交订单 ⛔ 计入。
 # B262/NC-09（D268）：同 oid 多 fill（部分成交/跨 bar 续成交）⛔ 末笔折叠——
 # fills_by_oid 逐笔聚合（list）+ traded = Σ全 fill（换手低估根除）+ 买卖判定 =
 # 订单 VWAP vs 滚动均价（每订单一判定——Odean 实现决策数口径维持 ⛔ 按 fill 膨胀；
 # 单 fill 订单 VWAP = 该 fill 价——既有数值零漂移）。
-# 卖出盈亏判定 = 卖出价 vs 该标的此前买入滚动均价（MVP）；账面亏损 = final_state 中
-# last_price < cost_basis 的持仓。对照 flag 是教学信号 ⛔ 折算成成本数字（D41/G048 分账）。
+# 卖出盈亏判定 = 卖出价 vs 该标的此前买入滚动均价（MVP）；账面盈亏 = final_state
+# 中 last_price vs cost_basis 的持仓（B265/NC-08/D271：PGR 分母 = 账面收益——
+# Odean 原文 :376 定义 RG/(RG+PG)；旧 (盈利+亏损卖出) 分母非原文口径）。对照
+# flag 是教学信号 ⛔ 折算成成本数字（D41/G048 分账）。
 from decimal import Decimal
 
 from backtest.runner import BacktestResult
 from kernel.types import Side
 
 E017_TURNOVER_BENCHMARK = Decimal("0.75")   # B&O 2000：平均家庭年换手 75%
-E017_PGR_BENCHMARK = Decimal("0.57")        # Odean 1998
-E017_PLR_BENCHMARK = Decimal("0.36")
+E017_PGR_BENCHMARK = Decimal("0.148")       # Odean 1998 Table I 聚合口径（B265/NC-08：
+                                            # RG 13,883/(13,883+PG 79,658)——原文 :391-395）
+E017_PLR_BENCHMARK = Decimal("0.098")       # RL 11,930/(11,930+PL 110,348)
 
 
 def behavior_metrics(result: BacktestResult) -> dict:
@@ -46,16 +51,20 @@ def behavior_metrics(result: BacktestResult) -> dict:
             prev = buy_avg.get(o.symbol_id, Decimal("0"))
             buy_avg[o.symbol_id] = (prev * cnt + vwap) / (cnt + 1)
             buy_cnt[o.symbol_id] = cnt + 1
-    n_realized = gains + losses
-    pgr = Decimal(gains) / Decimal(n_realized) if n_realized else None
     st = result.final_state
-    paper_losses = 0
+    paper_gains = paper_losses = 0
     if st is not None:
         lp = dict(st.last_price)
         for p in st.positions:
             lpv = lp.get(p.symbol_id)
-            if lpv is not None and lpv < p.cost_basis:
+            if lpv is None:
+                continue
+            if lpv < p.cost_basis:
                 paper_losses += 1
+            elif lpv > p.cost_basis:
+                paper_gains += 1
+    pgr = (Decimal(gains) / Decimal(gains + paper_gains)) \
+        if (gains + paper_gains) else None   # B265/NC-08/D271：Odean 定义 RG/(RG+PG)
     plr = (Decimal(losses) / Decimal(losses + paper_losses)) \
         if (losses + paper_losses) else None
     n_bars = len(result.track)
@@ -66,7 +75,7 @@ def behavior_metrics(result: BacktestResult) -> dict:
         "turnover_annual": turnover,
         "pgr": pgr, "plr": plr,
         "realized_gains": gains, "realized_losses": losses,
-        "paper_losses": paper_losses,
+        "paper_gains": paper_gains, "paper_losses": paper_losses,
         "flags": {
             "over_bno_turnover": bool(turnover is not None
                                       and turnover > E017_TURNOVER_BENCHMARK),

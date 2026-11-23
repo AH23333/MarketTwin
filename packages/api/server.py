@@ -2694,6 +2694,38 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con.close()
                     return self._json(401, {"error": "⛔ 鉴权失败"
                                               "（secret 或账号 token 拥有该玩家——其一）"})
+                # B265/NC-12（D271）：重 I/O 移锁外（原锁内逐挂单 symbol 双
+                # read_bars 含全史前收扫 + 两处 _event_store 构造——同玩家写互
+                # 斥窗被行情读撑大）。先例 trade :2449（_con0 瞬态连接构 es 后
+                # 即关——es = 覆写层纯函数 ⛔ 持库句柄；行情库不可变无竞态）：
+                # es 锁前构造锁内全程复用（锁内 :2730/:2780 两处构造删）。
+                # 挂单 symbol 预读 = _load_account 纯读 peek（无行默认态 ⛔
+                # raise）取 pending 面 + 逐 symbol 当日 bar/全史前收/封板派生
+                # （D152 同款双读）；锁内权威 st 复读 + 预读缺席（peek→锁窗内
+                # 并发加单窄窗）回退现读——每挂单 symbol 必经其一（⛔ 漏处理）。
+                _con0 = sqlite3.connect(str(db_path))
+                _ensure_schema(_con0)
+                es = _event_store(_con0, live_store, sid)
+                _con0.close()
+                _st_peek = _load_account(con, sid, pid)
+                _pref: dict = {}
+                for sym in sorted({o.symbol_id for o in _st_peek.pending_orders}):
+                    _rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
+                                         adv_day.isoformat())
+                    if not _rows:
+                        _pref[sym] = None    # 无该日 bar ⇒ 挂单保留（锁内同判预置）
+                        continue
+                    _r0 = _rows[0]
+                    _prev = es.read_bars("LIVE", sym, "1900-01-01",
+                                         (adv_day - _dt.timedelta(days=1)).isoformat())
+                    _dlu, _dld = _derive_seal(es, sym,
+                                              _prev[-1] if _prev else None, _r0)
+                    _pref[sym] = Bar(symbol_id=sym, ts=str(_r0["ts"]),
+                                     open=_D(str(_r0["open"])), high=_D(str(_r0["high"])),
+                                     low=_D(str(_r0["low"])), close=_D(str(_r0["close"])),
+                                     volume=int(_r0["volume"]), halted=bool(_r0["halted"]),
+                                     limit_up=bool(_r0["limit_up"]) or _dlu,
+                                     limit_down=bool(_r0["limit_down"]) or _dld)
                 with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 全程互斥）
                     # D172：推进闸门——非 RUNNING ⛔ 推进（挂单成交 = 交易面同族——400 归一
                     # D172 ③；无行 = RUNNING 向后兼容 D172 ②）。
@@ -2727,8 +2759,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # （INSERT OR IGNORE 幂等）。
                     if st.last_trade_date and \
                             adv_day.isoformat() == st.last_trade_date:
-                        es = _event_store(con, live_store, sid)
-                        _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)
+                        _nav_p, _debt_p, _eq_p = _leaderboard_equity(st, es)   # es 锁前 hoist（B265/NC-12）
                         if _eq_p > Decimal("1000000"):
                             _grant_achievement(con, pid, sid, "first_profit")
                         # D255/AP-07（B249）：同日 no-op 分支同款贷款保证金监控
@@ -2776,8 +2807,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # D184（B173 游戏系统续期序四）：市场事件覆写面——推进撮合/回合/
                     # 强平/定价同源 es（events_enabled=1 ⇒ EventStore read_bars 价格
                     # 覆写——挂单触发/空头强平/回合成交/估值全链事件价；缺省原样
-                    # 透传零漂移）。
-                    es = _event_store(con, live_store, sid)
+                    # 透传零漂移）。es 锁前构（B265/NC-12/D271——上方 hoist 块；
+                    # 锁内构造删——瞬态连接先例同 trade :2449）。
                     # B257/V-02（D263·修法②）：推进跳日闸——处理日游标已起 ⇒
                     # 推进日须在 [游标, 游标后全市场首个有 bar 交易日] 窗内：
                     # ⛔ 跳过已知交易日（GTC 挂单择已知极值日触发 = V-02 收割
@@ -2811,24 +2842,33 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     fills_all: list = []
                     rejects_all: list = []
                     for sym in sorted({o.symbol_id for o in st.pending_orders}):
-                        rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
-                                            adv_day.isoformat())
-                        if not rows:
-                            continue                       # 无该日 bar ⇒ 挂单保留（如实）
-                        r0 = rows[0]
-                        # D152：封板标记盘层派生（同 trade 端点——前收 = 推进日前最后
-                        # 一根 bar——停牌缺口日跨多日仍取最近前收，复牌涨跌幅参考正确）。
-                        prev_rows = es.read_bars(
-                            "LIVE", sym, "1900-01-01",
-                            (adv_day - _dt.timedelta(days=1)).isoformat())
-                        d_lu, d_ld = _derive_seal(es, sym,
-                                                  prev_rows[-1] if prev_rows else None, r0)
-                        bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
-                                  open=_D(str(r0["open"])), high=_D(str(r0["high"])),
-                                  low=_D(str(r0["low"])), close=_D(str(r0["close"])),
-                                  volume=int(r0["volume"]), halted=bool(r0["halted"]),
-                                  limit_up=bool(r0["limit_up"]) or d_lu,
-                                  limit_down=bool(r0["limit_down"]) or d_ld)
+                        # B265/NC-12/D271：bar/前收/封板派生 = 锁外预读消费（上方
+                        # hoist 块 _pref——peek 挂单 symbol 面；D152 封板派生同款
+                        # 双读已在预读完成）。预读缺席（peek→锁窗内并发加单窄窗）
+                        # ⇒ 锁内回退现读（同 trade 端点形态）；预读判无该日 bar ⇒
+                        # 挂单保留（如实）——每挂单 symbol 必经其一（⛔ 漏处理）。
+                        if sym not in _pref:
+                            rows = es.read_bars("LIVE", sym, adv_day.isoformat(),
+                                                adv_day.isoformat())
+                            if not rows:
+                                continue                   # 无该日 bar ⇒ 挂单保留（如实）
+                            r0 = rows[0]
+                            prev_rows = es.read_bars(
+                                "LIVE", sym, "1900-01-01",
+                                (adv_day - _dt.timedelta(days=1)).isoformat())
+                            d_lu, d_ld = _derive_seal(es, sym,
+                                                      prev_rows[-1] if prev_rows else None,
+                                                      r0)
+                            bar = Bar(symbol_id=sym, ts=str(r0["ts"]),
+                                      open=_D(str(r0["open"])), high=_D(str(r0["high"])),
+                                      low=_D(str(r0["low"])), close=_D(str(r0["close"])),
+                                      volume=int(r0["volume"]), halted=bool(r0["halted"]),
+                                      limit_up=bool(r0["limit_up"]) or d_lu,
+                                      limit_down=bool(r0["limit_down"]) or d_ld)
+                        elif _pref[sym] is None:
+                            continue                        # 预读判无该日 bar ⇒ 挂单保留（如实）
+                        else:
+                            bar = _pref[sym]                # 锁外预读 bar（含 D152 封板派生）
                         segment = ("star" if sym.startswith("688")
                                    else "bjb" if sym.startswith(("8", "4", "92"))
                                    else "main")   # O8 板别判定先例 + D114 北交所 bjb

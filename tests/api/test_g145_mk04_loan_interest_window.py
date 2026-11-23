@@ -230,7 +230,9 @@ def test_g145_02_source_anchors_schema_and_checkpoints():
     assert _has_code(adv, "_accrue_loan_interest(st, adv_day.isoformat())")
     k_short = _code_index(adv, "_accrue_short_fees(st, adv_day.isoformat())")
     k_loan = _code_index(adv, "_accrue_loan_interest(st, adv_day.isoformat())")
-    k_match = _code_index(adv, "for sym in sorted(")
+    # B265/NC-12 随动：撮合循环锚收窄（锁外预读循环同前缀 `for sym in sorted(`
+    # ——peek 面 _st_peek.pending_orders；撮合面 = 权威 st.pending_orders）。
+    k_match = _code_index(adv, "for sym in sorted({o.symbol_id for o in st.pending_orders})")
     assert -1 not in (k_short, k_loan, k_match)
     assert k_short < k_loan < k_match                      # 计息先于撮合
     # settle：flat 一日旧形退场 + 窗口计提在场
