@@ -8,7 +8,7 @@ import { sfx } from "./audio.js";
 import { checkAchievements } from "./awards.js";
 import { el, fmt, toast, mountChart, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND } from "./ui.js";
 import type { TradeResult, LiveQuote, ShortPositionView } from "./types.js";
-import { S, arrowTxt, ensureQuotes, panelShell, card, numCard, emptyRow, blindEqualWeight, playerBadge, recentTradeDate, mtAcctChanged, posPnl } from "./panels-core.js";
+import { S, arrowTxt, ensureQuotes, ensureSnapshot, panelShell, card, numCard, emptyRow, blindEqualWeight, playerBadge, recentTradeDate, mtAcctChanged, posPnl } from "./panels-core.js";
 
 // ============================================================
 // P2 交易台
@@ -753,8 +753,11 @@ function paintTwinGap(): void {
 
 async function fillTwinBlind(block: HTMLElement): Promise<void> {
   try {
-    if (!S.snap) S.snap = await api.snapshot();   // 模块缓存复用——⟳/resetPanelsCache 复位语义一致
-    const { ret, nSyms, days } = blindEqualWeight(S.snap.blind_bars);
+    // B268/P0b：改走 ensureSnapshot 索引路径单源——⛔ 直赋 S.snap 绕过 indexSnapshot
+    // （B267 走查实锤：入季后本直赋先落位 ⇒ ensureSnapshot 永跳索引 ⇒ 盲盘行情
+    // 「24,327 bars / 0 只 × 0 日」空载，⟳ 刷新才恢复）。
+    const snap = await ensureSnapshot();
+    const { ret, nSyms, days } = blindEqualWeight(snap.blind_bars);
     if (ret === null) throw new Error("空盲盘池");
     S.twinBlindRet = ret;   // B212/D219：等权落位——差值块由 paintTwinGap 统一绘
     block.textContent = "";

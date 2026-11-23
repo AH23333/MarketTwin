@@ -1,0 +1,73 @@
+{
+  "batch": "B268",
+  "date": "2026-11-24",
+  "title": "B267 发现池 P0 双修批（附刀 D241 catch-all 500 落痕）——P0b 盲盘索引单源 + P0a EM-12 列交集恢复 + D272 catch-all 500 落痕——复放入季后 901 只 × 27 日——全量 1077/1077 两连绿",
+  "user_mandate": "继续，全部按你推荐的方案决策",
+  "fixes": {
+    "p0b_blind_index": {
+      "root_cause": "fillTwinBlind（panels-trade.ts:756）直赋 S.snap 绕过 indexSnapshot → 入季后 ensureSnapshot 永跳索引 → 盲盘行情「24,327 bars / 0 只 × 0 日」永久空载（⟳ 才恢复）",
+      "fix": [
+        "panels-trade.ts fillTwinBlind 改走 ensureSnapshot（索引路径单源）",
+        "panels-core.ts snap 采 getter/setter 对（set snap(v) { _snap = v; snapIndexed = false; }——任何写路径含直赋都经 setter 失效索引旗标）+ ensureSnapshot 见 false 补 indexSnapshot（⛔ 永跳）+ indexSnapshot 完成落旗——不变式单点：S.snap 在场 ⇒ symSeries/tsOrder 必已索引（未来新直赋路径自愈）"
+      ]
+    },
+    "p0a_em12_recovery": {
+      "root_cause": "_ensure_schema 恢复面显式 13 列 SELECT——历史崩溃残留缺列 legacy（生产库实锤缺 shorts/last_action_date）⇒ no such column 每调必炸 /season/default + /season/{sid}/status + /auth/register 三端点 500 零日志",
+      "fix": "目标列 ∩ legacy 实有列照搬 + 缺列补 ''（诚实空值；NOT NULL 无 DEFAULT 列硬缺省——初版纯交集省列被 G168 臂④咬出 loan_principal IntegrityError 后定稿全 13 目标列恒插）；INSERT OR REPLACE 幂等 + DROP 同 commit 收口语义不变（G150×6 非回归绿）"
+    },
+    "d272_catch_all_logging": {
+      "fix": "_log_internal_error(route)（server.py ~L1094）：stderr 全栈 [mt-500 {route}] {traceback.format_exc()} + GET/POST catch-all 双点接线（L1799/L1818）；对客户端仍归一 {\"error\":\"internal\"}（AP-03 语义零漂移 ⛔ 栈入响应体）——原伤：EM-12 类内部错 500 零日志黑盒无从定位"
+    }
+  },
+  "gate_g168": {
+    "file": "tests/api/test_g168_b268_p0_blind_index_and_legacy_recovery.py",
+    "arms": 5,
+    "arm_summary": [
+      "① P0b 源码锚（fillTwinBlind ensureSnapshot 单源 + 直赋负锚 + setter 不变式三件）",
+      "② P0a 源码锚（PRAGMA table_info 求交 + 缺列补 '' + INSERT OR REPLACE 幂等搬运）",
+      "③ 缺列残留 e2e（原伤复现位——生产实底形态：12 列缺 shorts/last_action_date）",
+      "④ 最古 5 列形 e2e（D102 基础形全降级收口——NOT NULL 无 DEFAULT 列硬缺省防线所在）",
+      "⑤ D272 行为臂（capsys stderr 全栈 + GET/POST 接线锚 + 归一语义维持）"
+    ],
+    "targeted": "11/11（G168×5 + G150×6 EM-12 非回归）"
+  },
+  "mutations": {
+    "script": "D:\\tmp\\mt-bt\\b268_mutations.py",
+    "MA_fillTwinBlind_direct_assign_restore": "红（臂①源码锚）→ 还原复绿",
+    "MB_hardcoded_all_cols_restore": "红（臂②③④——③④ no such column: shorts 原伤复现）→ 还原复绿——完整失败面已录（b268_mb_full_surface.py）",
+    "MC_drop_get_logging_restore": "红（臂⑤源码锚）→ 还原复绿",
+    "final": "5/5 绿",
+    "v1_incident": "MC v1 b\"\" 还原在文件头插入游离行（temp 脚本坑——无提交污染，还原发生于提交前）——b268_repair_server.py 收口 + ast.parse 验证 + 后续重跑干净"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b268_replay.py",
+    "base": "fresh webdbg268（apps/web 构建产物副本——无 DBG 插桩）",
+    "log": "D:\\tmp\\mt-bt\\b268_replay_out\\replay_log.txt",
+    "verdict": "PASS",
+    "station13_foot_before_refresh": "共 24,327 bars / 901 只 × 27 日（原伤 0 只 × 0 日）",
+    "station13_foot_after_refresh": "共 24,327 bars / 901 只 × 27 日",
+    "pageerrors": 0,
+    "account_written": "b268fix-7708e6 / b268-pass-789（入季 S2026Q4 + 买入成交 + 推进——⛔ 复验勿重复注册）"
+  },
+  "full_suite": {
+    "runs": 2,
+    "count_each": 1077,
+    "baseline": "1072（B267 后）+ G168×5",
+    "exit_code": 0,
+    "method": "点计数（pyproject addopts=-q 无摘要行）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "packages/api/server.py": "+import traceback；_ensure_schema 列交集恢复面；_log_internal_error；GET/POST catch-all 接线",
+    "apps/web/src/panels-core.ts": "+snap getter/setter + _snap/snapIndexed 私有态 + ensureSnapshot 自愈 + indexSnapshot 落旗（+14）",
+    "apps/web/src/panels-trade.ts": "fillTwinBlind ensureSnapshot + import（+9）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b268_mutations.py（变异 v2）",
+    "D:\\tmp\\mt-bt\\b268_repair_server.py",
+    "D:\\tmp\\mt-bt\\b268_mb_full_surface.py",
+    "D:\\tmp\\mt-bt\\b268_replay.py",
+    "D:\\tmp\\mt-bt\\webdbg268\\（fresh 副本）",
+    "D:\\tmp\\mt-bt\\b268_replay_out\\"
+  ]
+}

@@ -17,6 +17,7 @@ import secrets
 import sqlite3
 import sys
 import threading
+import traceback
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -643,18 +644,26 @@ def _ensure_schema(con: sqlite3.Connection) -> None:
     if con.execute("SELECT 1 FROM sqlite_master WHERE type='table'"
                    " AND name='account_states_legacy'").fetchone() is not None:
         # B248/EM-12：legacy 表在场 = 本轮 RENAME 或历史崩溃残留（恢复面同路收口）。
-        # 显式列名搬运（legacy 已全列——D103/D104/D147/D154 各批 ALTER 实底形态；
-        # 缺列 sqlite 诚实报错 ⛔ 假装迁移成功）+ player_id 补缺省玩家；
-        # INSERT OR REPLACE 幂等（崩溃重试 ⛔ 主键冲突假失败）+ DROP 同 commit。
+        # B268/P0a（EM-12 列交集恢复——B267 走查实锤）：历史崩溃残留可能是任一
+        # 迁移代际形态——生产库实锤「缺列 legacy」（shorts/last_action_date 等
+        # ALTER 代列不在场）⇒ 原显式 13 列 SELECT 抛 no such column ⇒
+        # _ensure_schema 每调必炸三端点 500 零日志（D272 catch-all 日志同批补）。
+        # 修法：目标列 ∩ legacy 实有列照搬 + 缺列补 ''（诚实空值 ⛔ 假装在场；
+        # NOT NULL 无 DEFAULT 列硬缺省——交集省列即 IntegrityError 咬出）；
+        # INSERT OR REPLACE 幂等（崩溃重试 ⛔ 主键冲突假失败）+ DROP 同 commit
+        # 收口不变。
+        _lcols = [r[1] for r in con.execute(
+            "PRAGMA table_info(account_states_legacy)").fetchall()]
+        _want = ["season_id", "account_id", "cash", "positions", "shorts",
+                 "loan_principal", "loan_interest_accrued", "last_trade_date",
+                 "last_price", "pending_orders", "last_action_date",
+                 "loan_interest_last_date", "updated_at"]
+        _sel = ", ".join(c if c in _lcols else "''" for c in _want)
         con.execute(
-            "INSERT OR REPLACE INTO account_states (season_id, player_id, account_id,"
-            " cash, positions, shorts, loan_principal, loan_interest_accrued,"
-            " last_trade_date, last_price, pending_orders, last_action_date,"
-            " updated_at)"
-            " SELECT season_id, ?, account_id, cash, positions, shorts,"
-            " loan_principal, loan_interest_accrued, last_trade_date,"
-            " last_price, pending_orders, last_action_date, updated_at"
-            " FROM account_states_legacy", (MVP_ACCOUNT_ID,))
+            "INSERT OR REPLACE INTO account_states (season_id, player_id, "
+            + ", ".join(_want) + ")"
+            + " SELECT season_id, ?, " + _sel
+            + " FROM account_states_legacy", (MVP_ACCOUNT_ID,))
         con.execute("DROP TABLE account_states_legacy")
         con.commit()
     cols = [r[1] for r in con.execute("PRAGMA table_info(account_states)").fetchall()]
@@ -1080,6 +1089,14 @@ def _recompute_percentile(blind_bars):
     below = sum(1 for v in bench if v < main)
     pct = below / len(bench) if bench else 1.0
     return _D(str(round(min(max(pct, 0.0), 1.0), 4)))
+
+
+def _log_internal_error(route: str) -> None:
+    """B268/D272（B267 走查 P0a 附刀）：HTTP 兜底 catch-all 500 落痕——
+    stderr 全栈 + 路由 tag（⛔ 栈入响应体——对客户端仍归一 {"error":"internal"}，
+    AP-03 语义零漂移；仅服务端侧留痕可诊断）。原伤：EM-12 恢复面对缺列
+    legacy 表抛 no such column ⇒ 三端点每调必 500 且零日志（黑盒无从定位）。"""
+    sys.stderr.write(f"[mt-500 {route}] {traceback.format_exc()}\n")
 
 
 def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=None,
@@ -1779,6 +1796,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(200, {"season_id": sid, "schedule": reveal_schedule(sid, n)})
                 return self._json(404, {"error": "not found"})
             except Exception as e:                       # ⛔ 栈泄漏（内部错误归一 500）
+                _log_internal_error(f"GET {self.path}")   # B268/D272：黑盒 500 落痕（栈归 stderr ⛔ 响应体）
                 return self._json(500, {"error": "internal"})
 
         def do_POST(self):
@@ -1797,6 +1815,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             try:
                 return self._do_post_route(raw_body)
             except Exception:
+                _log_internal_error(f"POST {self.path}")   # B268/D272：黑盒 500 落痕（栈归 stderr ⛔ 响应体）
                 return self._json(500, {"error": "internal"})
 
         def _do_post_route(self, raw_body):

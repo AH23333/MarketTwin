@@ -12,8 +12,17 @@ import type { Snapshot, AccountStateView, LoanState, LiveQuote, BlindBar, Player
 // ---------------- 共享状态（域模块经 import { S } 读写） ----------------
 // joinConfirm：入季成功确认卡状态（B206/W9——console join 成功即记，sid 门控切季不残留）。
 // twinRefs/twinBlindRet/twinLastMyRet：对照卡刷新通道（B212/D219——mt:acct-changed 随动重算）。
+// B268/P0b（B267 走查实锤）：snap 采 getter/setter 对——任何写 S.snap 的路径
+// （含直赋）都经 setter 把 snapIndexed 打回 false，ensureSnapshot 见 false 即补
+// indexSnapshot（不变式单点：S.snap 在场 ⇒ symSeries/tsOrder 必已索引）。原伤：
+// fillTwinBlind 直赋 S.snap 绕过索引 ⇒ 入季后盲盘行情「24,327 bars / 0 只 × 0 日」
+// 永久空载，⟳ 刷新才恢复。
+let _snap: Snapshot | null = null;
+let snapIndexed = false;
+
 export const S = {
-  snap: null as Snapshot | null,
+  get snap(): Snapshot | null { return _snap; },
+  set snap(v: Snapshot | null) { _snap = v; snapIndexed = false; },
   quotesCache: null as { map: Map<string, LiveQuote>; err: string } | null,
   acct: null as AccountStateView | null,
   loan: null as LoanState | null,
@@ -78,6 +87,8 @@ export function resetPanelsCache(): void {
 export async function ensureSnapshot(): Promise<Snapshot> {
   if (!S.snap) {
     S.snap = await api.snapshot();
+  }
+  if (!snapIndexed) {   // B268/P0b：直赋/复位后自愈——见 false 即补索引（⛔ 永跳）
     indexSnapshot(S.snap);
   }
   return S.snap;
@@ -96,6 +107,7 @@ export function indexSnapshot(s: Snapshot): void {
   tsOrder.length = 0;
   tsOrder.push(...[...tset].sort());
   for (const arr of symSeries.values()) arr.sort((a, b) => (a.t < b.t ? -1 : 1));
+  snapIndexed = true;   // B268/P0b：索引完成落旗——与 snap setter 配对的单点不变式
 }
 
 
