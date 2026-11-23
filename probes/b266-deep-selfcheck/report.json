@@ -1,0 +1,90 @@
+{
+  "batch": "B266",
+  "date": "2026-11-23",
+  "user_command": "深度测试",
+  "kind": "深度自检五面全轴对账实测（第四跑）",
+  "precedents": ["B124/E103", "B129/E105", "B136/E109"],
+  "prior_head": "b08db96",
+  "verdict": "五面全过 + 两台账发现当场修复（G162 行 B263 覆写灭失整行复原 + G163/G164 空号补行——G001-G167 无断号恢复）——纯审计批零代码零库变更（含台账自愈：05 四刀/04 一注/02 快照/07 落账）",
+  "faces": {
+    "face1_git": {
+      "head": "b08db96",
+      "tree_clean": true,
+      "untracked_note": "仅 ⛔ docs/zcode-found/11-实跑二轮与剩余面覆盖.md（维持不编辑不提交）",
+      "code_files": 282
+    },
+    "face2_counters": {
+      "b_blocks": 266,
+      "b_range": "B000-B265 连续 266 块（本批 B266 块随动后 267）",
+      "g": 167,
+      "g_range": "G001-G167 无断号（修复后 167 行实读验证——unique=167 恰 = 1..167）",
+      "e": 112,
+      "e_range": "E001-E112 连续（本批 +E113 随动后 113）",
+      "k": 29,
+      "d": 271,
+      "d_contiguous": true,
+      "d_note": "D01-D271 连续无断号",
+      "o": 8,
+      "code_files": 282,
+      "code_files_note": "B252 起口径 = git ls-files packages tests pipelines apps scripts conftest.py pyproject.toml（含 scripts/）；本轮初判『+2 漂移』系扫描口径漏 scripts/ 翻案——B263=280/B264=281/B265=282 逐批吻合，B136 时点 scripts 空 167 ✓ 双端复核"
+    },
+    "face3_db": {
+      "read_only": true,
+      "tables": ["bars", "corporate_actions", "st_status", "trade_dates"],
+      "drift_vs_b136_baseline": "零漂移（库 8 天只读未动——mtime 2026-11-15）",
+      "bars_total": 441613,
+      "bars_segments": {
+        "BJ": {"rows": 143041, "syms": 357, "max_ts": "2026-11-13"},
+        "CN_A": {"rows": 273122, "syms": 554, "max_ts": "2026-11-13"},
+        "US_EQ": {"rows": 25450, "syms": 50, "max_ts": "2026-11-13"}
+      },
+      "seg_sum_matches_total": true,
+      "corporate_actions": {
+        "total": 1946,
+        "by_type": {"DIVIDEND": 1770, "SPLIT": 122, "ST_HAT_ON": 35, "ST_HAT_OFF": 19}
+      },
+      "trade_dates": {"total": 8797, "market": "CN_A", "range": ["1990-12-19", "2026-12-31"]},
+      "st_status": {"total": 12491, "syms": 49, "range": ["2024-11-04", "2026-11-13"]}
+    },
+    "face4_contracts": {
+      "regen_rc": 0,
+      "git_diff_empty": true
+    },
+    "face5_pytest": {
+      "collect_sum": 1072,
+      "collect_files": 164,
+      "collect_rc": 0,
+      "run_passed": 1072,
+      "run_rc": 0,
+      "progress_complete": "[100%]",
+      "three_channel_match": "collect 1072 = run 1072 passed = EXIT 0",
+      "outputs": "D:\\tmp\\mt-bt\\b266_collect.txt + b266_run.txt（PowerShell 重定向 UTF-16 直读）"
+    }
+  },
+  "finding_g162_row_destroyed_by_b263": {
+    "severity": "台账漂移——最重一犯",
+    "evidence": "git show 5792fee（B263 docs）05 diff：`-| G162 | ...`（921 字整行）→ `+| G165 | ...`（1719 字）单行替换——『05 G165 新行』声明与 diff 不符",
+    "root_cause": "插块刀 newString 未复写锚行（02 工具教训『B262/B263/B264 三犯』实况之最重一犯）——G162 复验注尾融合进 G165 行第 5 列，G162 行灭失 78 批未察",
+    "fix": "G165 行析出注（融合尾→B266 析出注）+ G162 整行复原（5792fee~1 minus 行原文 + B266 复原注 ⛔ 重写）——修复后 G001-G167 无断号（167 行 unique=167 实读验证）",
+    "recovered_from": "git show 5792fee~1（D:\\tmp\\mt-bt\\b263_05.diff UTF-16 取证件）"
+  },
+  "finding_g163_g164_gap_rows": {
+    "severity": "台账空号",
+    "evidence": "G163 = B261/D267 宿主行 G133 八臂扩十一臂号（⑨⑩⑪）——05 无独立行无交叉引用；G164 = B262/D268 宿主行 G048 扩 2 臂号（⑥⑦）——05 无独立行（仅 G048 标题提及）",
+    "fix": "两补行（行内明示『本号无独立测试文件』+ 提交锚 db2565b/d0e6f11、c5f5e46/8b3a0fa + 止断号）+ G133 行标题补 G163 号（G048 行 G164 已在不动）"
+  },
+  "finding_lastfailed_residue": {
+    "path": ".pytest_cache/v/cache/lastfailed",
+    "mtime": "2026-11-23 18:31:32",
+    "entries": [
+      "tests/api/test_g073_taf_window_api.py::test_g073_sell_window_end_inclusive",
+      "tests/api/test_g073_taf_window_api.py::test_g073_sell_after_window_taf_resumed",
+      "tests/api/test_g073_taf_window_api.py::test_g073_short_before_window_taf_charged",
+      "g110 两条（B265 开发窗定向红——18:31:32 写入）"
+    ],
+    "verdict": "5 条陈旧残留 ⛔ 现跑失败——g073×3（B136 期遗留）+ g110×2（mtime 18:31:32 落 B265 开发窗定向红）",
+    "evidence": "b266 绿跑（19:46 前后 1072 passed RC 0）前后 mtime 不变 18:31:32——『pytest 9.1.1 绿跑不重写 lastfailed』B136 结论再证",
+    "caution": "flake 被动监听读 lastfailed 必先比 mtime（⛔ 拿陈旧残留当现跑失败）"
+  },
+  "temp_scripts": "b266_face3.py + b266_face3.json / b266_collect.txt + b266_run.txt / b266_axis_scan.py / b263_05.diff（D:\\tmp\\mt-bt\\ 留档不删）"
+}
