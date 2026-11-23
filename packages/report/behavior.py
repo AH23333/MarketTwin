@@ -1,6 +1,10 @@
 # 行为归因指标（G048/D41/D43；E017 阈值对照：B&O 年换手 75%、Odean PGR 0.57/PLR 0.36）。
 # 数据前提（D43）：result.orders（(bar_ts, OrderIntent) 签发序）——Fill ⛔ symbol_id/side，
 # OrderIntent 是标的/方向唯一显式来源；orders+fills 按 order_id 关联，未成交订单 ⛔ 计入。
+# B262/NC-09（D268）：同 oid 多 fill（部分成交/跨 bar 续成交）⛔ 末笔折叠——
+# fills_by_oid 逐笔聚合（list）+ traded = Σ全 fill（换手低估根除）+ 买卖判定 =
+# 订单 VWAP vs 滚动均价（每订单一判定——Odean 实现决策数口径维持 ⛔ 按 fill 膨胀；
+# 单 fill 订单 VWAP = 该 fill 价——既有数值零漂移）。
 # 卖出盈亏判定 = 卖出价 vs 该标的此前买入滚动均价（MVP）；账面亏损 = final_state 中
 # last_price < cost_basis 的持仓。对照 flag 是教学信号 ⛔ 折算成成本数字（D41/G048 分账）。
 from decimal import Decimal
@@ -14,29 +18,33 @@ E017_PLR_BENCHMARK = Decimal("0.36")
 
 
 def behavior_metrics(result: BacktestResult) -> dict:
-    fill_by_oid = {f.order_id: f for _, f in result.fills}
-    if not fill_by_oid and not result.orders:
+    fills_by_oid: dict = {}
+    for _, f in result.fills:
+        fills_by_oid.setdefault(f.order_id, []).append(f)
+    if not fills_by_oid and not result.orders:
         raise ValueError("fills/orders ⛔ 空（行为指标 ⛔ 空成交场景）")
     buy_avg: dict = {}      # symbol → 滚动买入均价
     buy_cnt: dict = {}
     gains = losses = 0
     traded = Decimal("0")
     for _, o in result.orders:
-        f = fill_by_oid.get(o.order_id)
-        if f is None:
+        fs = fills_by_oid.get(o.order_id)
+        if not fs:
             continue                       # 未成交订单 ⛔ 计入（fills 为准，D43）
-        traded += f.price * f.qty
+        notional = sum(f.price * f.qty for f in fs)
+        vwap = notional / sum(f.qty for f in fs)
+        traded += notional                 # B262/NC-09：Σ全 fill（⛔ 末笔折叠）
         if o.side == Side.SELL:
             avg = buy_avg.get(o.symbol_id)
             if avg is not None:
-                if f.price > avg:
+                if vwap > avg:
                     gains += 1
-                elif f.price < avg:
+                elif vwap < avg:
                     losses += 1
         else:
             cnt = buy_cnt.get(o.symbol_id, 0)
             prev = buy_avg.get(o.symbol_id, Decimal("0"))
-            buy_avg[o.symbol_id] = (prev * cnt + f.price) / (cnt + 1)
+            buy_avg[o.symbol_id] = (prev * cnt + vwap) / (cnt + 1)
             buy_cnt[o.symbol_id] = cnt + 1
     n_realized = gains + losses
     pgr = Decimal(gains) / Decimal(n_realized) if n_realized else None

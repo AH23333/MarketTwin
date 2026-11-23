@@ -79,3 +79,48 @@ def test_separated_keys_pass():
                          "flags": {"over_bno_turnover": True}},
             "waterfall": {"layers": {}, "total": Decimal("25.50")}}
     assert_no_cross(page)                                  # ⛔ raise 才算分账干净
+
+
+# ---------------- B262/NC-09（D268/G164）：同 oid 多 fill ⛔ 末笔折叠 ----------------
+def test_multi_fill_order_counts_all_fills_vwap():
+    """NC-09 正件：同 oid 双 fill（买 10×100+12×100 / 卖 13×100+11×100）——
+    traded = Σ全 fill 4600（末笔折叠旧码 2300）⇒ turnover 28.75（旧 14.375）；
+    买卖判定 = 订单 VWAP（买 11 / 卖 12）⇒ gains=1/losses=0（旧末笔折叠：均价 12
+    vs 末笔 11 ⇒ losses=1——判定翻转）；pgr=1.0 > Odean 0.57 flag 真。"""
+    fills = [_fill("b1", "SYM1", "10", 100, ts="2026-01-05"),
+             _fill("b1", "SYM1", "12", 100, ts="2026-01-05"),
+             _fill("s1", "SYM1", "13", 100, stamp="0.6", ts="2026-01-06"),
+             _fill("s1", "SYM1", "11", 100, stamp="0.6", ts="2026-01-06")]
+    orders = [_order("b1", "SYM1", Side.BUY, "2026-01-05"),
+              _order("s1", "SYM1", Side.SELL, "2026-01-06")]
+    st = AccountState(account_id="A", season_id="S", cash=Decimal("10000"),
+                      positions=(), last_price=())
+    track = [(f"2026-01-0{d}", Decimal("10000")) for d in range(1, 5)]
+    m = behavior_metrics(BacktestResult(fills=fills, orders=orders, track=track,
+                                        final_state=st, universe_vintage="v",
+                                        survivorship_flag=False))
+    assert m["realized_gains"] == 1 and m["realized_losses"] == 0   # VWAP 判定翻转
+    assert m["pgr"] == Decimal("1.0")
+    assert m["turnover_annual"] == Decimal("28.75")                 # 4600 全计
+    assert m["flags"]["pgr_above_odean"] is True
+
+
+def test_multi_fill_cross_bar_neutral_vwap_boundary():
+    """NC-09 跨 bar 续成交：买 b1 双 fill（01-05 10×50 + 01-06 12×50——限价
+    部分成交跨 bar）+ 卖单 fill 01-07 11×100——traded = 2200（旧末笔折叠 1700）
+    ⇒ turnover 11.0（旧 8.5）；买 VWAP 11 = 卖价 11 ⇒ 中性边界（⛔ gain ⛔ loss
+    ——n_realized=0 ⇒ pgr/plr None 诚实）。"""
+    fills = [_fill("b1", "SYM1", "10", 50, ts="2026-01-05"),
+             _fill("b1", "SYM1", "12", 50, ts="2026-01-06"),
+             _fill("s1", "SYM1", "11", 100, stamp="0.6", ts="2026-01-07")]
+    orders = [_order("b1", "SYM1", Side.BUY, "2026-01-05"),
+              _order("s1", "SYM1", Side.SELL, "2026-01-07")]
+    st = AccountState(account_id="A", season_id="S", cash=Decimal("10000"),
+                      positions=(), last_price=())
+    track = [(f"2026-01-0{d}", Decimal("10000")) for d in range(1, 6)]
+    m = behavior_metrics(BacktestResult(fills=fills, orders=orders, track=track,
+                                        final_state=st, universe_vintage="v",
+                                        survivorship_flag=False))
+    assert m["turnover_annual"] == Decimal("11.0")                  # 2200 全计
+    assert m["realized_gains"] == 0 and m["realized_losses"] == 0
+    assert m["pgr"] is None and m["plr"] is None                    # 中性边界诚实
