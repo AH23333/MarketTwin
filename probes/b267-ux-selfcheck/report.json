@@ -1,0 +1,59 @@
+{
+  "batch": "B267",
+  "date": "2026-11-23",
+  "user_command": "UX/产品设计自检",
+  "kind": "UX/产品设计自检 live playwright 全站走查实测（纯审计批零代码变更——产品设计层口径：非工程正确性、非重复前序可用性层）",
+  "prior_head": "93a6317",
+  "verdict": "23 站全通零 pageerror + P0×2 锁死（① 生产库残留卡死注册链——用户拍板 DROP 处置；② 盲盘行情入季后永久空载——根因插桩实锤）+ P1×3/P2×4 登记 ⛔ 修 + 正回归读数九条——零代码变更（插桩走 webdbg 临时副本 ⛔ 仓库改动）",
+  "walk": {
+    "script": "D:\\tmp\\mt-bt\\b267_walk.py",
+    "shots": "D:\\tmp\\mt-bt\\b267_walk_shots\\01-23.png/.txt + api_log",
+    "stations": 23,
+    "path": "entry→游客 overview→trade→reload 注册（b267e2e-713b2a）→教学→console 入季→trade 买入→推进→排行榜→结算→揭示→盲盘行情→两融→账户→T1/ML 实验室→health/manual→帮助浮层→?season=S2026Q1 定版面",
+    "pageerrors": 0,
+    "only_400": "买入拒单（预期校验面——920305 停牌「信号日 2026-11-12 次日无行情」）",
+    "server_tree": "走查后已全杀（finally 块收口）",
+    "db_writes_minimal": "账号 b267e2e-713b2a（密码 b267-pass-456）+ 入季 S2026Q4 + 拒单（无成交）——⛔ 后续复验勿重复注册"
+  },
+  "finding_p0a_legacy_table_kills_registration": {
+    "severity": "P0",
+    "symptom": "/season/default、/season/{sid}/status、/auth/register 全 500 internal",
+    "evidence": "生产库 data/api_models.db 残留 account_states_legacy（0 行、缺 shorts/last_action_date 列）→ server.py:649（B248/EM-12 恢复面）no such column: shorts → _ensure_schema 每调必抛（in-process 复现抓栈（b267_repro.py/b267_schema_repro.py）+ API 探针双证）",
+    "disposition": "用户拍板 DROP 残留表（0 行——零数据损失——完成 EM-12 本要做的收口）→ 三端点复活（default=S2026Q4 RUNNING）",
+    "engineering_followups": [
+      "EM-12 列交集恢复（恢复面按目标 schema 列交集搬运）",
+      "D241 catch-all 500 加日志（server.py:1781/1800 GET/POST catch-all 无日志——500 无日志留工程批追）"
+    ]
+  },
+  "finding_p0b_blind_market_permanently_empty": {
+    "severity": "P0",
+    "symptom": "入季后盲盘行情面板永久「24,327 bars / 0 只 × 0 日」（空标的表 + 空 chips）；⟳ 刷新才恢复 901 只 × 27 日",
+    "root_cause_chain": "入季成功 → mt:joined（main.ts:93）→ refreshAfterIdentity → resetPanelsCache（panels-core.ts:67：S.snap=null + symSeries.clear + tsOrder 清）→ 后续 trade 渲染 fillTwinBlind（panels-trade.ts:756）直赋 S.snap = await api.snapshot() 绕过 indexSnapshot（panels-core.ts:87）→ 之后所有 ensureSnapshot（panels-core.ts:78）见 S.snap 已设跳过索引",
+    "instrumented_replay": "D:\\tmp\\mt-bt\\b267_blind_replay.py + webdbg 临时插桩副本（apps/web 复制 + panels-core.js 尾部 __MTDBG hook + panels-trade.js DBG warn——零仓库改动）：guest sym=901 → joined sym=0 bars=-1 → DBG fillTwinBlind SET snap without index → trade-07 起 sym=0 bars=24327 持续至 market-13 → ⟳ 后 indexSnapshot 重跑 sym=901",
+    "fix_direction_registered_not_applied": "fillTwinBlind 改走 ensureSnapshot（索引路径）或立不变式「S.snap set ⇒ symSeries 已索引」——待用户令"
+  },
+  "findings_p1": [
+    "① 速览榜首 920305（最新行情 2026-07-29——停牌近 4 月）无陈旧标记，新玩家首单按引导点选必拒（「下单失败：信号日 2026-11-12 次日无行情」）",
+    "② 盲盘揭示面板 ⚠「揭示调度与快照记录不一致——以服务端为准」（S2026Q4 RUNNING 常态出现——信任侵蚀 + 需工程核查）",
+    "③ 买入被拒后推进回执/toast 文案「你的市价单已在下单当时成交——推进只处理挂单」误导（事实未成交）"
+  ],
+  "findings_p2": [
+    "① 注册未入季时任务 1 状态「尚未注册或尚未入季」两态不可区分（刚注册者困惑）",
+    "② SETTLED 季仍显示「注册并入季」引导轨 + 去做 CTA（死路）+ spotlight 对已登录玩家显「演示账户」文案（错上下文）",
+    "③ RUNNING 季生成器说明书暴露生成器家族（L1-bootstrap+L2-GARCH(MS)）/五基准/Oracle 上界（SHARPE 13.5）——「赛季结束后揭示」承诺 vs 现行暴露（设计待拍板）",
+    "④ console 入季数 8 vs 名单/排行 7 人差一（工程核查）"
+  ],
+  "positive_regressions": [
+    "身份切换 HUD 瞬时（999,725→1,000,000）",
+    "教学任务链服务端事实语义 + 选修标注",
+    "引导轨任务 1→2 递进",
+    "排行「（你）」标注",
+    "定版季回看横幅 + 终榜定格 + MVP 王冠",
+    "两融利息口径文案",
+    "数据健康诚实披露",
+    "帮助浮层品牌叙事（F5 残留面在位）",
+    "F3/F4 六页 16 面板 IA 走查零迷路"
+  ],
+  "ledger_updates": "04 B267 块 + 04 队列区 B267 发现登记条 + 02 快照置顶 + 07 E114 行 + 07 头部「当前最大」随动——E114 落账",
+  "temp_scripts": "b267_walk.py + b267_walk_shots\\（23 站 png/txt + api_log）/ b267_repro.py / b267_schema_repro.py / b267_blind_replay.py / b267_blind_repro.py / b267_snap_probe.py / dbcheck×3 / drop_legacy.py / webdbg\\（临时插桩副本——零仓库改动）（D:\\tmp\\mt-bt\\ 留档不删——非 git）"
+}
