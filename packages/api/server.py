@@ -3373,11 +3373,19 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         # 运行时现算 leaderboard 语义 D174 不变（两语义有意并行）；
                         # INSERT OR REPLACE = 定版幂等重写（闸门后单次落——双发防线
                         # = D172 结算闸门兜底——G055 同族）。
-                        _pool = con.execute(
+                        # B272/D276（GP-06 刀）：定版池排除系统 bot（08 卷 GP-06
+                        # 首选一刀——bots.is_system_bot 单源判别，reopen 承接排除
+                        # 同族先例）：bot 有 players 行（D181）+ account_states 行
+                        # ⇒ 原样入池——固定策略霸榜挤占人类名次/奖牌/成就
+                        # （survivor/medalist/tier_legend）。bot 结算照走（players_out
+                        # 计息/强平诚实），仅定版名次/段位/奖牌/成就面退出人类池。
+                        from api import bots as _bots
+                        _pool = [row for row in con.execute(
                             "SELECT a.player_id FROM account_states a"
                             " JOIN players p ON p.player_id = a.player_id"
                             " WHERE a.season_id=? ORDER BY a.player_id",
                             (sid,)).fetchall()
+                            if not _bots.is_system_bot(row[0])]
                         _frozen = []
                         for (p_,) in _pool:
                             _nav, _debt, _eq = _leaderboard_equity(

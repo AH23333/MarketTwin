@@ -354,6 +354,15 @@ export async function syncSeasonStatus(): Promise<void> {
   window.dispatchEvent(new CustomEvent(MT_SEASON_STATUS));
 }
 
+// B272/D276（GP-05 回流链）：切季跳转——保留 src/port 等既有 URL 参数仅换
+// season（reopen 续开成功后跳新季——long-term loop UI 接线收口；整页重载 =
+// 全模块状态随季重建 ⛔ 旧季残留）。
+export function switchSeason(newSid: string): void {
+  const u = new URL(location.href);
+  u.searchParams.set("season", newSid);
+  location.href = u.toString();
+}
+
 
 // 展示层翻译（D176 拍板②：wire 枚举英文——展示层翻译 status 同款先例；
 // ⛔ 改判服务端枚举——仅展示映射，未知值如实「未知」）

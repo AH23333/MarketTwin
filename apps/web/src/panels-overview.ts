@@ -1,12 +1,12 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getPlayerId } from "./api.js";
+import { api, SRC, SEASON, getPlayerId, getSecret } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderMultiLine, type LinePoint } from "./chart.js";
-import { el, fmt, mountChart, INITIAL_CASH_FRONTEND } from "./ui.js";
+import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, toast, confirmModal } from "./ui.js";
 import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
-import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierLabel, medalLabel, syncSeasonStatus, SEASON_STATUS } from "./panels-core.js";
+import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierLabel, medalLabel, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason } from "./panels-core.js";
 
 // ============================================================
 // P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）
@@ -176,6 +176,40 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   }   // B213：去交易锚 id——总览在屏时 spotlight 亮快捷钮（模态不再挡直达路径）
   actCard.append(quick);
   host.append(actCard);
+
+  // B272/D276（GP-05 回流卡）：收口季总览出「续开下一季」卡——服务端 reopen
+  // 端点此前 UI 零接线（08 卷 GP-05：long-term loop 在 UI 层断链）。有管理
+  // 口令 = 直接续开（成功跳新季——switchSeason 保参换季）；无口令 = 引导到
+  // 管理区主控台；file 模式 = 只读引导。
+  if (SEASON_SETTLED) {
+    const reCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
+    reCard.append(el("div", { className: "card-k", text: "本季已收口——下一季从这里回来" }));
+    reCard.append(el("div", { className: "hint", style: "margin-top:6px", text: SEASON_SETTLED_LABEL
+      ? `本季已于 ${SEASON_SETTLED_LABEL} 放榜（名次/段位/奖牌已定版，排行可查）。`
+      : "本季已放榜（名次/段位/奖牌已定版，排行可查）。" }));
+    if (SRC === "api" && getSecret()) {
+      const reBtn = el("button", { text: "续开下一季 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
+      reBtn.addEventListener("click", async () => {
+        if (!await confirmModal("确认续开下一季？",
+          "续开：本季定版战绩保留可查，下一季自动开赛并承接本季真玩家（初始资金重新发放，系统对手不承接）。是否继续？")) return;
+        reBtn.disabled = true;
+        try {
+          const r = await api.reopenSeason(SEASON);
+          toast(`已续开：${r.old_season_id} → ${r.new_season_id}（承接 ${r.carried_over.length} 位玩家）`, "ok");
+          switchSeason(r.new_season_id);
+        } catch (e) {
+          toast(`续开被拒：${errText(e)}`, "err", 4200);
+          reBtn.disabled = false;
+        }
+      });
+      reCard.append(reBtn);
+    } else {
+      reCard.append(el("div", { className: "hint", style: "margin-top:6px", text: SRC === "api"
+        ? "续开下一季需管理口令：到「管理区 · 游戏主控台」输入口令后点「续开下一季」；续开后你的账号自动承接进入新赛季（初始资金重新发放）。"
+        : "只读模式不可续开——以 ?src=api&port=NNNN 打开后，由管理员在「管理区 · 游戏主控台」续开下一季。" }));
+    }
+    host.append(reCard);
+  }
 }
 
 

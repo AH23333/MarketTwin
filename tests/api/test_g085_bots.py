@@ -196,8 +196,10 @@ def test_g085_turn_same_day_idempotent_gate(srv):
 
 
 def test_g085_bots_in_leaderboard_and_settle_pool(srv):
-    """真玩家池臂：leaderboard 含 bot（运行时现算）+ 批量 settle 定版含 bot
-    （season_results 行——D171 ②「rank 面升级真玩家池」延伸）。"""
+    """真玩家池臂：leaderboard 含 bot（运行时现算——D171 ②语义不变）+ 批量
+    settle 定版池 bot 排除（B272/D276 GP-06：系统 bot ⛔ season_results——
+    固定策略 ⛔ 挤占人类名次/奖牌/成就；运行时榜含 bot / 定版池不含两语义
+    有意并行——G172 ① 同源咬点）。"""
     url, db, _, _st = srv
     _register_join(url, "alice", "Alice")
     assert _post(url + "/season/S2026Q1/bots",
@@ -216,7 +218,7 @@ def test_g085_bots_in_leaderboard_and_settle_pool(srv):
                        " WHERE season_id='S2026Q1' ORDER BY final_rank").fetchall()
     con.close()
     settled = {r[0] for r in rows}
-    assert settled == {"alice", "bot-buyhold-01"}          # 定版池含 bot
+    assert settled == {"alice"}, "GP-06：定版池排除系统 bot（运行时榜语义不变）"
 
 
 def test_g085_spawn_gates(srv, tmp_path):

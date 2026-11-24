@@ -6,7 +6,7 @@ import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
 import { el, fmt, toast, confirmModal } from "./ui.js";
 import type { SettleResult, LeaderboardEntryView } from "./types.js";
-import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL } from "./panels-core.js";
+import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason } from "./panels-core.js";
 
 // ============================================================
 // P7 结算与排名（破坏性操作二次确认）
@@ -340,6 +340,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const settleAllBtn = el("button", { text: "批量结算·赛季收口", className: "btn btn-danger" });
   const settleOneBtn = el("button", { text: "单结算当前玩家", className: "btn" });
   const archiveBtn = el("button", { text: "归档", className: "btn" });
+  const reopenBtn = el("button", { text: "续开下一季", className: "btn" });   // B272/D276（GP-05）
   const row1 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
   row1.append(el("span", { className: "hint", text: "赛季 sid：" }), sidIn, stRefreshBtn);
   const evChk = el("input", { attrs: { type: "checkbox", id: "open-events" } }) as HTMLInputElement;
@@ -348,12 +349,12 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const evRow = el("div", { className: "row", style: "margin-top:8px;gap:8px;align-items:center" });
   evRow.append(evChk, evLbl);
   const rowOps = el("div", { className: "row", style: "margin-top:8px;gap:10px;flex-wrap:wrap" });
-  rowOps.append(openBtn, settleAllBtn, settleOneBtn, archiveBtn);
+  rowOps.append(openBtn, settleAllBtn, settleOneBtn, archiveBtn, reopenBtn);
   // 危险操作折叠区（B187/LF-UX-02）：批量结算 = RUNNING→SETTLED 终态定版（此后
   // 本季交易/推进/结算全闸拒）——玩家一次误点即毁掉整个赛季进度；按钮存在本身
   // 即诱导 ⇒ 默认折叠 + 危险视觉隔离；展开后仍有确认弹窗二道闸。
   const adminBox = el("details", { attrs: { style: "margin-top:8px;border:1px solid var(--warn);border-radius:var(--radius);padding:8px 12px" } });
-  adminBox.append(el("summary", { text: "⚠ 赛季管理操作（开赛 / 结算 / 归档——需管理口令，不可逆）", attrs: { style: "cursor:pointer;color:var(--warn)" } }));
+  adminBox.append(el("summary", { text: "⚠ 赛季管理操作（开赛 / 结算 / 归档 / 续开——需管理口令，不可逆）", attrs: { style: "cursor:pointer;color:var(--warn)" } }));
   adminBox.append(el("p", { className: "hint", style: "margin:8px 0 0", text: "以下为管理操作：「批量结算·赛季收口」会把赛季定格为已结算终态，此后本季交易与推进全部关闭；请确认后再展开操作。" }));
   adminBox.append(rowOps, evRow);
   host.append(row1, adminBox);
@@ -477,6 +478,33 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
       await refreshSeasons();
     } catch (e) { toast(`归档被拒：${errText(e)}`, "err", 4200); }
     finally { archiveBtn.disabled = false; archiveBtn.textContent = "归档"; }
+  });
+
+  // B272/D276（GP-05 回流链）：续开下一季——POST /season/{sid}/reopen（D182
+  // 服务端就绪——此前前端零接线）；老季仅 SETTLED/ARCHIVED 可续开（服务端闸
+  // 拒面如实透传）；成功后 settleOut 出结果卡 + 「进入新赛季」跳转钮
+  // （switchSeason 保参换季——总览回流卡同源）。
+  reopenBtn.addEventListener("click", async () => {
+    if (!needSecret() || !needSid()) return;
+    if (!await confirmModal("确认续开下一季？",
+      "续开：本季定版战绩保留可查，下一季自动开赛并批量承接本季真玩家（初始资金重新发放；系统对手不承接，新赛季可重新种）。是否继续？")) return;
+    reopenBtn.textContent = "…";
+    reopenBtn.disabled = true;
+    try {
+      const r = await api.reopenSeason(curSid());
+      toast(`续开完成：${r.old_season_id} → ${r.new_season_id}（承接 ${r.carried_over.length} 位玩家${r.idempotent ? "——此前已续开，未重复操作" : ""}）`, "ok");
+      settleOut.textContent = "";
+      settleOut.append(el("div", { className: "card-k", text: `续开结果（${r.old_season_id} → ${r.new_season_id}）` }));
+      settleOut.append(el("div", { className: "hint", style: "margin-top:8px", text: r.carried_over.length
+        ? `已承接玩家：${r.carried_over.join("、")}（初始资金重新发放）`
+        : "无玩家承接（或此前已承接）" }));
+      const goNew = el("button", { text: `进入新赛季 ${r.new_season_id} →`, className: "btn", attrs: { style: "margin-top:8px" } });
+      goNew.addEventListener("click", () => switchSeason(r.new_season_id));
+      settleOut.append(goNew);
+      await refreshStatus();
+      await refreshSeasons();
+    } catch (e) { toast(`续开被拒：${errText(e)}`, "err", 5200); }
+    finally { reopenBtn.disabled = false; reopenBtn.textContent = "续开下一季"; }
   });
 
   // ---- 段 1.5（B185）：AI 对手（机器人玩家）——单玩家也有对手 ----
@@ -957,7 +985,7 @@ export function helpHTML(): string {
   <b>等权指数 / 对照日</b>：把一个盘里所有股票当天收盘价平均，再把第一天定为 100——三条曲线放一起看三盘走势分离（展示派生，不进成绩）。<br>
   <b>维持担保比例 / 强平线</b>：净值 ÷ 负债。跌破 <b>0.30</b> 触发强平报警，赛季结算时自动卖出持仓还债。<br>
   <b>盲池分位</b>：你的策略成绩在全体盲盘随机策略池里排第几（平台重算，非自报）。<br>
-  <b>试验计数 N / Deflated Sharpe / PBO</b>：平台偷偷记账你试了几次模型（N），试得越多、正式成绩的「运气成分」扣得越狠——防过拟合三件套。<br>
+  <b>试验计数 N / Deflated Sharpe / PBO</b>：平台会记录你试了几次模型（N——回测/实验各计一次，成绩相关页面可见），帮你警惕「多试几次总有一次好看」的运气分；目前的正式成绩（名次/段位/奖牌）按净值定版，N 只作展示、暂不折算成绩。<br>
   <b>揭示日程</b>：盲盘 K 线按交易日逐日解锁——到日子才能「开箱」看当天真容（确定性调度——提前偷看不可能）。<br>
   <b>管理口令</b>：开赛/结算/归档这类管理员操作的密码——在「管理区 · 游戏主控台」输入；玩家日常游玩不需要它。
   </div></details>

@@ -194,7 +194,8 @@ def test_g144_03_nc02_batch_settle_e2e_settled_visible(srv):
         " WHERE season_id='S2026Q1'").fetchall()
     con.close()
     assert status is not None and status[0] == "SETTLED"   # 锁内提交即时定版
-    assert {r[0] for r in results} == {"alice", "bob", "bot-buyhold-01"}
+    # B272/D276（GP-06）随动：定版池排除系统 bot（season_results 仅真玩家）
+    assert {r[0] for r in results} == {"alice", "bob"}
     code, e = _post(url + "/season/S2026Q1/trade/buy",
                     {"symbol_id": "3000001", "qty": 100,
                      "trade_date": "2026-01-06"})

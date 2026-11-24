@@ -494,6 +494,18 @@ export interface ArchiveResultView {
   idempotent: boolean;
 }
 
+// POST /season/{sid}/reopen（D182/B171 服务端就绪——B272/D276 前端接线）：
+// 老季 → 新季季度自动推导 + open + 真玩家批量承接（系统 bot 不承接）
+export interface ReopenResultView {
+  old_season_id: string;
+  new_season_id: string;
+  status: string;
+  opened_at: string | null;
+  carried_over: string[];
+  idempotent: boolean;
+  events_enabled: boolean;
+}
+
 // POST /player/register（D173——幂等注册；同 id 异 display_name 400 冲突 ⛔ 静默改写）
 export interface RegisterResultView {
   player_id: string;

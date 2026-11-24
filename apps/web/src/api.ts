@@ -10,7 +10,7 @@ import type {
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   SeasonDefaultView, AttributionView,
-  PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
+  PlayerProfileView, OpenResultView, ArchiveResultView, ReopenResultView, RegisterResultView, JoinResultView,
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
@@ -332,6 +332,13 @@ export const api = {
   },
   archiveSeason(sid: string): Promise<ArchiveResultView> {
     return postJSON(`/season/${sid}/archive`, {});
+  },
+  // B272/D276（GP-05 回流链）：赛季续开——POST /season/{sid}/reopen（secret
+  // 校验；老季仅 SETTLED/ARCHIVED 可续开）；老季 → 新季季度自动推导 + open +
+  // 真玩家批量承接（系统 bot 不承接——服务端权威）。此前服务端完整、前端零接线
+  // （08 卷 GP-05：long-term loop 在 UI 层断链）。
+  reopenSeason(sid: string): Promise<ReopenResultView> {
+    return postJSON(`/season/${sid}/reopen`, {});
   },
   register(playerId: string, displayName: string): Promise<RegisterResultView> {
     return postJSON("/player/register", { player_id: playerId, display_name: displayName });

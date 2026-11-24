@@ -70,7 +70,7 @@ def test_g129_2_hero_season_404_split() -> None:
     assert "还没有开赛的赛季——管理员开赛后自动出现" in ov, "空表人话（⛔ 误诊成服务端问题）"
     assert "赛季状态不可得——服务端可能未启动或正忙，⟳ 刷新重试" in ov, "真不可得分因文案"
     assert "服务端未启动？" not in ov, "旧误诊面（走查实锤：新库无赛季行被指「检查服务端」）⛔ 复辟"
-    assert "getPlayerId }" in ov, "api import 收口（R-01：ApiError 404 判据退场随动——B264/NC-11 死名大扫再收口）"
+    assert "getPlayerId, getSecret }" in ov, "api import 收口（R-01：ApiError 404 判据退场随动——B264/NC-11 死名大扫再收口；B272/D276 随动：回流卡 getSecret 入列）"
     assert "api.seasonDefault()" not in ov, "R-01 负锚：hero ⛔ seasonDefault 第二套现读"
 
 

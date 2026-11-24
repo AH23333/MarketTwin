@@ -1,0 +1,84 @@
+{
+  "batch": "B272",
+  "date": "2026-11-24",
+  "title": "B272 GP-02 文案诚实化 + GP-05 回流卡 + GP-06 定版池排除 bot（D276/G172/E119）——术语速查诚实口径 + reopenSeason FE 接线（SETTLED 回流卡/主控台续开钮）+ 批量结算定版池 is_system_bot 过滤——全量 1094/1094 两连绿",
+  "user_mandate": "继续（候选池推进——08 卷「最值得下一刀三件事」余两项：② GP-02 N/DSR 与成绩关系收敛 + ③ GP-05 SETTLED 后回流卡 + GP-06 bot 退出奖牌池）",
+  "scope_honesty": "GP-02 取 b 选项（文案诚实化——N 只展示、暂不折算正式成绩；a 真折算/c 冻结期盲测留拍板待用户 ⛔ 代拍）；GP-05 = FE 接线收口（服务端 reopen D182 完整、UI 零接线）；GP-06 = 定版池排除（08 卷首选一刀；「bot 影子名次」备选登记）；运行时 leaderboard 含 bot 语义有意不变（运行时榜/定版池两语义并行）",
+  "server": {
+    "gp06": "批量结算定版池排除：_pool = [row for row in con.execute(...) if not _bots.is_system_bot(row[0])]（server.py ~L3376——注释锚「B272/D276（GP-06 刀）」+ from api import bots as _bots）；bot 结算照走（players_out 含 bot——计息诚实），仅定版名次/段位/奖牌/成就退出人类池",
+    "root_cause": "bot 有 players 行（D181）⇒ 原样入定版池——固定策略霸榜挤占人类名次/奖牌/成就（GP-06 原伤）",
+    "reopen": "POST /season/{sid}/reopen 端点维持（D182——本刀零服务端改动）"
+  },
+  "fe": {
+    "gp02": "panels-admin.ts helpHTML 术语速查改诚实文案：「平台会记录你试了几次模型（N——回测/实验各计一次，成绩相关页面可见），帮你警惕「多试几次总有一次好看」的运气分；目前的正式成绩（名次/段位/奖牌）按净值定版，N 只作展示、暂不折算成绩。」——旧失真承诺（冒充 DSR 折算已实现）根除",
+    "gp05": "api.ts reopenSeason(sid)（POST /season/{sid}/reopen）+ types.ts ReopenResultView + panels-core.ts switchSeason(newSid)（URLSearchParams 保参换季单源）+ panels-admin.ts 主控台「续开下一季」钮（confirmModal「我确认」+ 续开结果卡 + 「进入新赛季 →」跳转钮）+ panels-overview.ts 回流卡（SEASON_SETTLED 时「本季已收口——下一季从这里回来」：有 secret+api 模式=续开钮，无=管理区指引，file 模式=只读指引）",
+    "g097": "玩家面新文案全人话零治理记号"
+  },
+  "gate_g172": {
+    "file": "tests/api/test_g172_b272_loop_wiring.py",
+    "arms": 4,
+    "arm_summary": [
+      "① 定版池排除 e2e：种 bot + 批量结算 → season_results 仅 alice（('alice',1,'GOLD','STAR')——STAR=≥0 档）+ bot 零成就 + alice survivor/medalist + bot 在 players_out（结算照走）",
+      "② GP-02 文案锚：新诚实文案在场 + 旧失真文案负锚 + docs/02 实现现状注记锚",
+      "③ GP-05 FE 接线源码锚：api.ts reopenSeason + types.ts ReopenResultView + panels-core switchSeason + panels-admin 续开钮/结果卡 + panels-overview 回流卡",
+      "④ js 产物 local 臂（缺场 skip）"
+    ],
+    "first_pass_corrections": "首轮 e2e 一红：tier 断言误写 STEADY → 实为 STAR（_TIERS ≥0 档）"
+  },
+  "mutations": {
+    "MA_pool_filter_removed": "server.py 撤定版池排除 ⇒ ①红（bot_res!=0 咬）→ 还原复绿",
+    "MB_old_copy_restored": "panels-admin.ts 复旧失真文案 ⇒ ②红 → 还原复绿",
+    "MC_reopen_api_removed": "api.ts 撤 reopenSeason（整方法删——路径子串变异不咬的坑已避开）⇒ ③红 → 还原复绿",
+    "MD_reentry_title_changed": "panels-overview.ts 换回流卡标题 ⇒ ③红 → 还原复绿",
+    "final": "4/4 独立独咬 + 还原后四臂全绿"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b272_replay.py + b272_srv.py",
+    "base": "webdbg272 = apps/web robocopy /MIR 镜像 + scratch 服务端（D:\\tmp\\mt-bt\\b272_srv_tmp——生产 DB ⛔ settle/reopen 写破坏；tmp DB/live store/probes 测试同源 fixture，启动前 shutil.rmtree 擦净）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "seed_settled：种 SETTLED 季 + 玩家战绩",
+      "reentry_card_guidance：总览回流卡无口令引导态在位",
+      "glossary_honest：帮助浮层术语速查诚实文案在场",
+      "admin_reopen：主控台口令续开 S2026Q1→S2026Q2 结果卡在位",
+      "new_season_running：跳转新季 RUNNING（chip S2026Q2 + 回流卡退场）",
+      "pageerrors=0"
+    ],
+    "fixes": "confirmModal 确认钮文案=「我确认」；admin 面容器=#p-console（subtab「游戏主控台」——⛔ p-admin 不存在）；switchSeason 整页重载 ⇒ 入场门重拦（再点「游客直接玩（演示账户）」）"
+  },
+  "full_suite": {
+    "runs": "3× EXIT=0 三连绿",
+    "count_each": 1094,
+    "baseline": "1090（B271 后）+ G172 ×4",
+    "exit_code": 0,
+    "method": "点计数（%] 行核心段）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "packages/api/server.py": "GP-06 定版池排除刀（_pool 过滤 + import bots）",
+    "apps/web/src/api.ts": "reopenSeason 端点 + type import ReopenResultView",
+    "apps/web/src/types.ts": "ReopenResultView",
+    "apps/web/src/panels-core.ts": "switchSeason 导出",
+    "apps/web/src/panels-admin.ts": "术语速查诚实文案 + 续开下一季钮 + 续开结果卡/跳转钮",
+    "apps/web/src/panels-overview.ts": "SETTLED 回流卡（三态：续开/指引/只读）",
+    "docs/02-玩法与产品设计.md": "L52 后「实现现状注记（B272）」引用块",
+    "tests/api/test_g172_b272_loop_wiring.py": "G172 四臂新闸",
+    "tests/api/test_g085_bots.py": "定版池排除 bot 随动（运行时榜含 bot 语义不变）",
+    "tests/api/test_g129_s3_copy_batch.py": "getPlayerId, getSecret import 随动锚",
+    "tests/api/test_g144_nc02_nc03_lock_gates.py": "批量结算期望集 {alice,bob} 随动"
+  },
+  "followup_pool": {
+    "gp02_punpend": "（已闭合——本刀取 b 选项文案诚实化——a 真折算/c 冻结期盲测留拍板待用户",
+    "bot_shadow_rank": "「bot 影子名次」备选登记（08 卷 GP-06 备选项——定版池排除为首选一刀）",
+    "gap_two_bar_decomposition": "维持（B271 follow-up——GP-02/DS-07 冻结盲测簇设计级拍板待用户）",
+    "advance_fill_attribution": "维持（B271 follow-up）",
+    "api_freeze_dead_binding": "api.ts freeze() 死绑定（FE-16 簇）候选池维持"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b272_srv.py",
+    "D:\\tmp\\mt-bt\\b272_replay.py",
+    "D:\\tmp\\mt-bt\\webdbg272\\（apps/web /MIR 镜像）",
+    "D:\\tmp\\mt-bt\\b272_srv_tmp\\（scratch fixture——启动擦净）"
+  ]
+}
