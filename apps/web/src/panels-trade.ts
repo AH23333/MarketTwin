@@ -134,6 +134,16 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     if (!(prev > 0)) return null;
     return ((parseFloat(q.close) - prev) / prev) * 100;
   }
+  // B269（P1①）：速览/点选行陈旧标记——停牌或数据滞后标的（如 920305 停牌近 4 月）
+  // 涨跌榜高悬却无标记，新玩家按引导点选首单必拒（B267 走查实锤）。口径：标的最新
+  // bar 落后全盘最新日 > 10 自然日（LF3-04 同阈值）⇒ 陈旧——行内「止于 MM-DD」badge
+  // + 选中提示拒单预警（⛔ 前端拦截下单——服务端 D103 权威校验兜底维持）。
+  const maxQuoteTs = quotes.reduce((m, q) => (q.ts > m ? q.ts : m), "");
+  function staleQuote(q: LiveQuote): boolean {
+    if (!maxQuoteTs || !q.ts) return false;
+    const gap = Date.parse(maxQuoteTs + "T00:00:00Z") - Date.parse(q.ts + "T00:00:00Z");
+    return Number.isFinite(gap) && gap > 10 * 86400000;
+  }
   function renderDrop(): void {
     symDrop.textContent = "";
     if (!quotes.length) return;
@@ -144,6 +154,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       const row = el("button", { className: "sym-row" }) as HTMLButtonElement;
       row.type = "button";
       row.append(el("span", { className: "mono sym-code", text: q.symbol_id }));
+      if (staleQuote(q)) row.append(el("span", { className: "stale-badge", text: `止于 ${q.ts}` }));   // B269/P1①：陈旧行 badge（全日期 ⛔ 跨年歧义——12-31 读似近期）
       row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
       const d1 = dayPct(q);
       row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
@@ -183,6 +194,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
     const d1 = dayPct(q);
     if (d1 !== null) symHint.append(el("span", { className: `mono ${d1 >= 0 ? "up" : "down"}`, text: arrowTxt(d1, fmt.pct(d1)) }));
     symHint.append(el("span", { className: "hint", text: `${q.ts} · 量 ${fmt.big(q.volume)}` }));
+    if (staleQuote(q)) symHint.append(el("span", { className: "hint", text: `⚠ 该标的行情止于 ${q.ts}（停牌或数据滞后）——按此下单可能被拒` }));   // B269/P1①：选中陈旧标的 = 拒单预警
   }
   sym.addEventListener("focus", renderDrop);
   sym.addEventListener("input", () => { renderDrop(); renderSymHint(); });
@@ -216,6 +228,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       row.type = "button";
       const d1 = dayPct(q);
       row.append(el("span", { className: "mono mk-sym", text: q.symbol_id }));
+      if (staleQuote(q)) row.append(el("span", { className: "stale-badge", text: `止于 ${q.ts}` }));   // B269/P1①：陈旧行 badge（全日期 ⛔ 跨年歧义——12-31 读似近期）
       row.append(el("span", { className: "mono", text: fmt.money(parseFloat(q.close)) }));
       row.append(el("span", { className: `mono ${d1 === null ? "hint" : d1 >= 0 ? "up" : "down"}`,
         text: d1 === null ? "—" : arrowTxt(d1, fmt.pct(d1)) }));
@@ -408,10 +421,12 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
       tradeReceipt(receipt, status, r);
       receipt.scrollIntoView({ block: "center" });   // B225/卷12 G-03 + B255/R-06：推进成交回执同滚进视口（center 同修法①——高卡全卡可见）
       // B227/G-05：0 成交 0 拒单时裸「成交 0 / 拒单 0」= 玩家误读「刚才没买上」（走查实锤：
-      // 市价单在下单时已即时成交，推进只处理挂单）——toast 分叉给语境。
+      // 市价单在下单时已即时定案，推进只处理挂单）——toast 分叉给语境。
+      // B269/P1③：原 toast 断言市价单「已成交」——买入被拒玩家见之 = 假话
+      // （B267 走查实锤）；改两态皆真中性句（成交或拒单在下单当时已定）。
       toast(r.fills.length || r.rejects.length
         ? `推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`
-        : "推进完成：无挂单撮合（市价单在下单时已成交）", r.rejects.length ? "info" : "ok");
+        : "推进完成：无挂单撮合（市价单在下单当时已定——不经过推进）", r.rejects.length ? "info" : "ok");
       if (r.fills.length) sfx("fill");   // B210/C10：推进撮合成交同庆
       // D255/AP-07（B249）：推进时刻保证金监控警告（服务端权威 margin_call——
       // 危险卡被动展示外补主动报警：深亏杠杆玩家在推进回执即时见警 ⛔ 等侧栏）。
@@ -693,10 +708,12 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
     body.append(lqLesson);
     toast("⚠ 空头触发 130% 维保线——已全部强平回补（详见回执）", "err");
   }
-  // B227/G-05：推进回执语境行——市价单在下单当时已成交（回执即时），推进只处理挂单；
+  // B227/G-05：推进回执语境行——市价单在下单当时已即时定案（回执即时），推进只处理挂单；
   // 0 成交 0 拒单若无此句，玩家把「无事可撮合」误读成「刚才没买上」（卷 12 走查实锤）。
+  // B269/P1③：原回执语境行断言「你的市价单」已成交——买入被拒玩家推进后见之
+  // = 假话（B267 P1③ 走查实锤）；改两态皆真中性句。
   if (!r.fills.length && !r.rejects.length && dir === "推进撮合") {
-    body.append(el("div", { className: "hint", text: "你的市价单已在下单当时成交——推进只处理挂单（GTC/限价/止损）" }));
+    body.append(el("div", { className: "hint", text: "市价单在下单当时已即时定案（成交或拒单）——推进只处理挂单（GTC/限价/止损）" }));
   }
   // B187（D11）：无事发生显式化——原空转回执只有现金/净值两数，玩家无从分辨
   // 「操作成功但无事件」与「操作未生效」。

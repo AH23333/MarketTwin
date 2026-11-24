@@ -79,8 +79,11 @@ def test_g129_3_advance_zero_context() -> None:
     tr = _read("panels-trade.ts")
     assert 'if (!r.fills.length && !r.rejects.length && dir === "推进撮合")' in tr, \
         "语境行判据（推进回执 + 0 成交 0 拒单）"
-    assert "你的市价单已在下单当时成交——推进只处理挂单（GTC/限价/止损）" in tr, "回执语境文案"
-    assert "推进完成：无挂单撮合（市价单在下单时已成交）" in tr, "toast 分叉文案"
+    # B269/P1③ 随动（锚收窄——意图不变）：原断言句「你的市价单已在下单当时成交」对被拒
+    # 玩家 = 假话（B267 P1③ 走查实锤）；改两态皆真中性句（成交或拒单在下单当时已定）。
+    assert "市价单在下单当时已即时定案（成交或拒单）——推进只处理挂单（GTC/限价/止损）" in tr, "回执语境文案"
+    assert "推进完成：无挂单撮合（市价单在下单当时已定——不经过推进）" in tr, "toast 分叉文案"
+    assert "你的市价单已在下单当时成交" not in tr, "旧断言句退场（B269/P1③——被拒玩家见之 = 假话）"
     assert "推进完成：成交 ${r.fills.length} / 拒单 ${r.rejects.length}" in tr, "非零路径原 toast 保持"
 
 

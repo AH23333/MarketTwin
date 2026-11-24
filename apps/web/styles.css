@@ -560,6 +560,19 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 /* position: relative——canvas inset:0 锚本容器（⛔ 缺省锚错误祖先盖榜行） */
 .mk-chart-host { position: relative; height: 148px; }
 
+/* B269（P1①）：速览/点选行陈旧标记——停牌或数据滞后标的（最新 bar 落后全盘最新日
+   > 10 自然日——LF3-04 同阈值）行内「止于 MM-DD」badge（badge-warn 同色系紧凑版） */
+.stale-badge {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
 /* ---------- B194 新手引导轨（外壳批四·新手引导串开局：开局页 → 任务链第一步点亮 → 首单成交 → 注册提示） ---------- */
 .guide-rail {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 90;

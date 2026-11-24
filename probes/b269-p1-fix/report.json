@@ -1,0 +1,76 @@
+{
+  "batch": "B269",
+  "date": "2026-11-24",
+  "title": "B267 发现池 P1 三刀（D273/G169/E116）——① 速览/点选行陈旧标记（停牌/数据滞后 badge + 拒单预警）② 盲盘揭示 ⚠ 常态假阳根除（前缀对拍）③ 拒单后推进回执/toast 两态皆真中性句——全量 1081/1081 两连绿",
+  "user_mandate": "继续（B267 发现池修复批序二——「继续，全部按你推荐的方案决策」授权线）",
+  "fixes": {
+    "p1_1_stale_marker": {
+      "finding": "速览榜首 920305 停牌近 4 月（最新行情 2026-07-29）无陈旧标记——新玩家按引导点选首单必拒（B267 P1①）",
+      "fix": "staleQuote 判定（标的最新 bar 落后全盘最新日 > 10 自然日——LF3-04 同阈值）⇒ ① 速览榜行（mk-row）+ 点选下拉行（sym-row）「止于 YYYY-MM-DD」badge（styles .stale-badge——badge-warn 同色系紧凑版）② symHint 选中陈旧标的 = 拒单预警（⚠ 该标的行情止于 …——按此下单可能被拒）；⛔ 前端拦截下单——服务端 D103 权威校验兜底维持",
+      "form_evolution": "首版 badge「止于 MM-DD」——复放咬出跨年歧义（2025-12-31 断更标的显示「12-31」读似近期）⇒ 升级全日期「止于 YYYY-MM-DD」"
+    },
+    "p1_2_reveal_mismatch_false_positive": {
+      "root_cause": "rv = api.reveal(min(25, len)) 前 25 截断前缀 vs 快照调度实底 27 项（S2026Q4——probes/b224-rollover-snapshot）——原全长相等对拍 rv.length === rs.length ⇒ 27 ≠ 25 恒 mismatch ⇒「⚠ 揭示调度与快照记录不一致——以服务端为准」RUNNING 常态出现（信任侵蚀）",
+      "fix": "前缀逐项对拍 mismatch = !rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1])（rv ⊆ rs 按构造——长度不入场）"
+    },
+    "p1_3_advance_receipt_false_claim": {
+      "finding": "买入被拒玩家推进后回执/toast 见「你的市价单已在下单当时成交——推进只处理挂单」——事实未成交 = 假话（B267 P1③）",
+      "fix": "两态皆真中性句：toast「推进完成：无挂单撮合（市价单在下单当时已定——不经过推进）」+ 回执「市价单在下单当时已即时定案（成交或拒单）——推进只处理挂单（GTC/限价/止损）」"
+    }
+  },
+  "gate_g169": {
+    "file": "tests/api/test_g169_b269_p1_trio.py",
+    "arms": 4,
+    "arm_summary": [
+      "① 陈旧标记源码锚（staleQuote 判定 + badge ×2 + symHint 预警 + styles .stale-badge + B269/P1① 批注）",
+      "② 揭示前缀对拍锚（正锚 + rv.length === rs.length 负锚）",
+      "③ 推进回执两态皆真锚（中性句 ×2 + 旧断言句负锚 ×2 + B269/P1③ 批注）",
+      "④ js 产物 local 臂（panels-trade.js/panels-market.js 新字面——skip-if-missing ⛔ 假红）"
+    ],
+    "first_pass_corrections": "臂③ 批注形态对齐（B269（P1③）→ B269/P1③ 斜杠形 ×2）+ 臂④ main.js 笔误行撤（badge 在 panels-trade.js 非 main.js）+ 刀③ 注释引旧句原文撞负锚 ⇒ 注释改措辞（断言「已成交」⛔ 逐字引用）"
+  },
+  "adjacent_gate_followup": {
+    "G129③": "随动锚收窄（意图不变：语境行判据 + toast 分叉维持）：回执/toast 字面随 B269 中性句 + 新增旧断言句负锚「你的市价单已在下单当时成交」⛔ 回潮"
+  },
+  "mutations": {
+    "script": "D:\\tmp\\mt-bt\\b269_mutations.py",
+    "MA_stale_quote_dead": "maxQuoteTs 还原空串（恒非陈旧）⇒ ①红 → 还原复绿",
+    "MB_full_length_compare": "还原全长相等对拍 ⇒ ②红 → 还原复绿",
+    "MC_old_receipt_claim": "还原旧断言句 ⇒ ③红 → 还原复绿",
+    "final": "4/4 绿（badge 全日期升级后重跑一遍同结果）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b269_replay.py",
+    "base": "fresh webdbg269（apps/web emit 副本）",
+    "mode": "游客态零注册（⛔ 不动在册账号——b268fix-7708e6/b267e2e-713b2a 维持禁重复注册）",
+    "verdict": "PASS",
+    "stale_badges": ["止于 2026-07-29（920305——原伤榜首标的）", "止于 2025-12-31"],
+    "first_row": "920305 止于 2026-07-29 0.40 ▼ -29.82%（badge 邻位——点选前即见停牌事实）",
+    "symhint_warning": "⚠ 该标的行情止于 2026-07-29（停牌或数据滞后）——按此下单可能被拒",
+    "reveal_mismatch_absent": "「揭示调度与快照记录不一致」退场 + 调度表在场",
+    "pageerrors": 0,
+    "db_writes": "零（游客只读）"
+  },
+  "full_suite": {
+    "runs": "1 EXIT=0 + 1 transient + 1 EXIT=0（两连 EXIT=0 = run1/run3）",
+    "count_each": 1081,
+    "baseline": "1077（B268 后）+ G169×4",
+    "transient": "run2 G127⑦ probe 驱动层 Edge CDP 异常——B260/B264/B267/K028 前科同款；隔离 1/1 绿 + run3 全量绿 ⇒ 环境瞬态非本批因果（B267 同款裁决协议）",
+    "exit_code": 0,
+    "method": "点计数（%] 行核心段长度求和）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "apps/web/src/panels-trade.ts": "staleQuote/maxQuoteTs helper + badge ×2 + symHint 预警 + toast/回执中性句",
+    "apps/web/src/panels-market.ts": "揭示前缀对拍（mismatch 长度不入场）",
+    "apps/web/styles.css": ".stale-badge 规则（badge-warn 同色系紧凑版）",
+    "tests/api/test_g129_s3_copy_batch.py": "G129③ 随动锚收窄（相邻棘轮——意图不变字面随新真话 + 旧句负锚）",
+    "tests/api/test_g169_b269_p1_trio.py": "G169 四臂新闸"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b269_mutations.py",
+    "D:\\tmp\\mt-bt\\b269_replay.py",
+    "D:\\tmp\\mt-bt\\webdbg269\\（fresh 副本）",
+    "D:\\tmp\\mt-bt\\b269_replay_out\\"
+  ]
+}

@@ -352,7 +352,10 @@ export async function renderReveal(host: HTMLElement): Promise<void> {
     let mismatch = false;   // 真对拍（B111 原语义保留）：不一致才上屏 ⚠——一致 ✓ 是 QA 噪声，撤出玩家屏（B204 纪律）
     if (rv) {
       const rs = s.reveal_schedule;
-      mismatch = !(rv.length === rs.length && rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1]));
+      // B269（P1②）：rv = 前 25 截断前缀（快照调度可长于展示上限 25——S2026Q4 实底 27 项）；
+      // 原全长相等对拍 ⇒ 27 ≠ 25 恒 mismatch——「⚠ 揭示调度与快照记录不一致」常态假阳
+      // （B267 P1② 走查实锤）。修法 = 前缀逐项对拍（rv ⊆ rs 按构造——长度不入场）。
+      mismatch = !rv.every((p, i) => p[0] === rs[i]?.[0] && p[1] === rs[i]?.[1]);
     }
     { const ph = el("div", { className: "panel-head" });
       ph.append(el("h2", { text: `揭示调度（前 ${Math.min(25, src.length)} 个交易日）` }));
