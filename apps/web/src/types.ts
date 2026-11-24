@@ -401,6 +401,42 @@ export interface ReportView {
   entries: ReportEntryView[];
 }
 
+// GET /season/{sid}/attribution（B271/D275——GP-01 归因上桌第一刀：玩家季内
+// 成本瀑布 + 行为指标面；服务端 report 模块单源 ⛔ 前端二套指标计算；
+// Decimal 一律字符串 wire）。empty true ⇒ waterfall/behavior 均 null
+// （本季零成交——⛔ 假零指标）。
+export interface WaterfallView {
+  layers: Record<string, string>;    // 九费层（stamp_tax…impact_cost）
+  layers_sum: string;
+  by_bar: Array<[string, string]>;   // (成交日, 当日成本合计)
+  total: string;
+  rounding_residual: string;         // 分位残差（显式 ⛔ 藏进合计）
+}
+export interface BehaviorView {
+  turnover_annual: string | null;    // 年化换手（无成交/分母 0 ⇒ null）
+  pgr: string | null;                // 处置效应：盈利实现倾向
+  plr: string | null;                // 亏损实现倾向
+  realized_gains: number; realized_losses: number;
+  paper_gains: number; paper_losses: number;
+  flags: {
+    over_bno_turnover: boolean;      // 换手超 B&O 2000 平均（75%）
+    pgr_above_odean: boolean;        // 盈利实现超 Odean 1998（0.148）
+    plr_above_odean: boolean;        // 亏损实现超 Odean 1998（0.098）
+  };
+}
+export interface AttributionView {
+  season_id: string;
+  player_id: string;
+  empty: boolean;
+  scope: string;                     // 数据面口径（服务端现读）
+  behavior_scope?: string;           // 处置效应面口径（empty 时缺省）
+  trades: number;                    // 成交回执数
+  window: { first: string; last: string } | null;
+  n_bars: number;                    // 年化分母（首笔以来交易日数）
+  waterfall: WaterfallView | null;
+  behavior: BehaviorView | null;
+}
+
 // GET /seasons（D175——历史赛季列表；仅显式落行季）
 export interface SeasonRowView {
   season_id: string;

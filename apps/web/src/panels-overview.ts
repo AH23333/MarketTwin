@@ -125,6 +125,13 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       text: gapRet === null ? "—" : `${gapRet >= 0 ? "+" : ""}${gapRet.toFixed(2)}pp` }),
     el("div", { className: "twin-sub hint", text: gapRet === null ? "两侧数据齐了才可对照" : gapRet >= 0 ? "正 = 你跑赢市场平均" : "负 = 你跑输市场平均" }),
   );
+  // B271/D275（GP-01 归因上桌）：落差卡尾归因详情入口行——屏 1 → 屏 6
+  // （我的·账户·行为诊断卡：成本逐层 + 买卖行为画像）。
+  const gapEntry = el("div", { className: "ov-line hint", attrs: { style: "margin-top:8px" } });
+  const gapBtn = el("button", { text: "归因详情 → 我的账户", className: "btn", attrs: { style: "margin-left:8px" } });
+  gapBtn.addEventListener("click", () => goto("p-account"));
+  gapEntry.append(document.createTextNode("成绩落差从哪来？逐层成本与买卖行为画像："), gapBtn);
+  gapCard.append(gapEntry);
 
   // ====== 二区·五 三盘对照曲线（B215/C26②——等权指数基 100，x = 对照日序号） ======
   const triCard = el("div", { className: "card" });

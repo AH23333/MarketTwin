@@ -1,0 +1,83 @@
+{
+  "batch": "B271",
+  "date": "2026-11-24",
+  "title": "GP-01 归因上桌第一刀（D275/G171/E118）——GET /season/{sid}/attribution（trade_receipts → 真 BacktestResult → cost_waterfall/behavior_metrics 生产首接线）+ FE 行为诊断卡 + 总览归因入口——全量 1090/1090 两连绿",
+  "user_mandate": "继续（候选池推进——08 发现#1 GP-01「最值得下一刀三件事①归因上桌」）",
+  "scope_honesty": "GP-01 建议的两段分解条（gap_decomposition 三盘 α）⛔ 本刀：玩家级 α_syn/α_blind/α_live 数据结构性缺席（玩家只交易 LIVE；SYNTH=DSL 矩阵回测无 kernel；BLIND 冻结盲测未实现=GP-02/DS-07 簇）——⛔ 用板级数字冒充同策略 α（D39）；第一刀只上报告页数据完备的 2/3（waterfall/behavior）；advance 挂单成交 ⛔ 归因面（无回执——D267 保留语义，口径键如实）",
+  "server": {
+    "endpoint": "GET /season/{sid}/attribution[/{player_id}]（⛔ secret 公开语义——account 同款；len==3 缺省 MVP / len==4 pid + PLAYER_RE）",
+    "assembly": "_attribution_view：trade_receipts 读面 → 真 BacktestResult（fills 九费层 CostBreakdown 原值重建——fill_ratio additive 落回执+旧行缺键兜底 1；orders = buy/sell 现货单〔D43 OrderIntent 唯一 symbol/side 源；short/cover ⛔ 处置效应面——融券非「卖盈持亏」现货决策〕；track = trading_days_since 年化分母〔nav 位占位仅 len 消费〕；final_state = _load_account 现态）→ cost_waterfall + behavior_metrics 单源（report 模块生产首消费——08 发现#1 零调用方根除）",
+    "empty_face": "零回执/纯崩溃残余 ⇒ empty true + waterfall/behavior null（⛔ 假零指标——behavior 空成交 raise 语义保持）",
+    "store": "Store.trading_days_since(board, start)——[start, 盘最新 ts] DISTINCT 交易日升序单源（年化分母/轨迹日期占位同源）",
+    "wire": "Decimal 一律 _json default=str（D20）；scope=receipted_trades / behavior_scope=spot 口径键如实"
+  },
+  "fe": {
+    "api": "api.ts attribution(pid) + types.ts AttributionView/WaterfallView/BehaviorView（len==4 路径形+缺省形）",
+    "panels_me": "renderDiagnosis 行为诊断卡（renderAccount 尾独立容错——归因接口失败 ⛔ 连坐账户主面）：九费层表+分位尾差+成本总计 / 年化换手+盈利/亏损实现倾向+已实现/账面计数 / E017 对照人话（B&O 75% + Odean 1998 14.8%/9.8%）/ 空态「本季还没有成交」/ 口径脚注（挂单到期成交暂未计入）",
+    "panels_overview": "落差卡尾「归因详情 → 我的账户」入口行（屏 1 → 屏 6——gap 模块 settle 工件维持候选池）",
+    "g097": "玩家面新文案全人话零治理记号（G097 本批零咬）"
+  },
+  "gate_g171": {
+    "file": "tests/api/test_g171_b271_attribution.py",
+    "arms": 4,
+    "arm_summary": [
+      "① 行为 e2e：注册+入季+买/买/卖/空四单 → 瀑布 by_bar==total 逐位 + residual 单列 + Σ回执 costs_total 对拍 + PGR 比式自洽（分子手算）+ 换手手算对拍（traded/mv×250/n_bars——nav /account 单源）+ spot scope（realized_gains==1——MD 咬点）+ 空面诚实 + 缺省 pid + 格式闸 + 同 oid 重放 ⛔ 重复计入",
+      "② 组装单源源码锚：report 模块恰一次消费 + trade_receipts 读面 + fill_ratio additive/兜底 + trading_days_since 单源 + short ⛔ orders + gap ⛔ 本端点",
+      "③ FE 源码锚：api.ts 端点词汇 + types.ts 三类型 + 行为诊断卡（空态/Odean 对照/口径脚注/renderAccount 尾接线）+ 落差卡入口行",
+      "④ js 产物 local 臂（panels-me.js/panels-overview.js/api.js——缺场 skip）"
+    ],
+    "first_pass_corrections": "首轮 e2e 一红：short qty 50 触 LOT_SIZE 拒单（创业板 100 股整手）⇒ qty 100 修正；nav 手算不稳点（last_price 语义）改 /account 单源现读对拍"
+  },
+  "mutations": {
+    "script": "D:\\tmp\\mt-bt\\g171_mutations.py + g171_md_arm1.py",
+    "MA_second_behavior_calc": "server.py behavior_metrics 别名化撤单源消费锚 ⇒ ②红 → 还原复绿",
+    "MB_diagnosis_card_removed": "panels-me.ts 撤 renderDiagnosis 接线 ⇒ ③红 → 还原复绿",
+    "MC_empty_faked": "server.py 空面 empty True→False ⇒ ①红 → 还原复绿",
+    "MD_orders_scope_broken": "server.py short 入 orders ⇒ ①红（141 行 realized_gains spot scope 咬点——arm1 独跑实证）+ ②红（scope 锚同源）→ 还原复绿",
+    "final": "4/4 独咬（MD 双臂红）+ 还原后四臂全绿"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b271_replay.py",
+    "base": "fresh webdbg271（apps/web emit 副本——tsc noEmit+emit 双 EXIT=0）",
+    "mode": "guest 演示账户写最小集（一张买单回执——B267 走查先例）",
+    "verdict": "PASS",
+    "detail": "交易台买 000001×100（web 全径显式 order_id）→ 回执落库 trades=1；我的·账户 行为诊断卡真数字（成本总计 5.27 / 年化换手 0.294）；总览落差卡尾「归因详情 → 我的账户」入口行在位",
+    "api_parity": "GET /season/S2026Q4/attribution（缺省 mvp）empty false + waterfall/behavior 非 null",
+    "pageerrors": 0
+  },
+  "full_suite": {
+    "runs": "2× EXIT=0 两连绿 + 第 3 跑正字取证（--tb=no 输出落盘）",
+    "count_each": 1090,
+    "baseline": "1086（B270 后）+ G171 ×4",
+    "collect_check": "1090（--collect-only 逐文件求和）",
+    "exit_code": 0,
+    "method": "点计数（%] 行核心段）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "packages/store/db.py": "trading_days_since 单源方法（equal_weight_index 后）",
+    "packages/api/server.py": "_attribution_view 组装（_pending_view 后）+ GET attribution 路由（report 分支后）+ fills fill_ratio additive（trade 回执面）",
+    "apps/web/src/types.ts": "AttributionView/WaterfallView/BehaviorView（ReportView 后）",
+    "apps/web/src/api.ts": "import AttributionView + attribution() 端点（loan 后）",
+    "apps/web/src/panels-me.ts": "renderDiagnosis 行为诊断卡 + renderAccount 尾接线",
+    "apps/web/src/panels-overview.ts": "落差卡尾归因入口行",
+    "tests/api/test_g171_b271_attribution.py": "G171 四臂新闸"
+  },
+  "followup_pool": {
+    "gap_two_bar_decomposition": "两段分解条 + gap.py 三盘归因 = build_report_page settle/冻结期工件面（同策略三盘 α 需冻结盲测——GP-02/DS-07 簇设计级拍板待用户）",
+    "advance_fill_attribution": "advance 挂单成交归因面扩展（回执语义 D267 不可覆写——advance 成交回执面另议）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\g171_mutations.py",
+    "D:\\tmp\\mt-bt\\g171_md_arm1.py",
+    "D:\\tmp\\mt-bt\\g171_debug_short.py",
+    "D:\\tmp\\mt-bt\\b271_replay.py",
+    "D:\\tmp\\mt-bt\\b271_probe.py",
+    "D:\\tmp\\mt-bt\\b271_probe2.py",
+    "D:\\tmp\\mt-bt\\b271_full.py",
+    "D:\\tmp\\mt-bt\\b271_full_tail.py",
+    "D:\\tmp\\mt-bt\\b271_collect.py",
+    "D:\\tmp\\mt-bt\\webdbg271\\（fresh 副本）",
+    "D:\\tmp\\mt-bt\\b271_replay_out\\"
+  ]
+}

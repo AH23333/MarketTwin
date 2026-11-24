@@ -3,7 +3,7 @@
 import { api, SRC, SEASON, getPlayerId, setPlayerId, getAuthToken, setAuthToken, ensurePlayerContext } from "./api.js";
 import { errText } from "./copy.js";
 import { el, fmt, toast, BORROW_LIMIT_FRONTEND, MARGIN_CALL_RATIO_FRONTEND } from "./ui.js";
-import type { AuthMeView } from "./types.js";
+import type { AuthMeView, AttributionView } from "./types.js";
 // B254/T-06（卷 24 L-03）：持仓只读态——共用状态源单源（卷 25 雷④）
 import { S, ensureQuotes, ensureSnapshot, panelShell, card, numCard, fileOnlyBadge, emptyRow, playerBadge, mtAcctChanged, posPnl, symSeries, PLAYER_RE_FRONTEND, USERNAME_RE_FRONTEND, syncSeasonStatus, SEASON_SETTLED } from "./panels-core.js";
 
@@ -79,6 +79,99 @@ export async function renderAccount(host: HTMLElement): Promise<void> {
   } catch (e) {
     host.append(el("div", { className: "empty", text: `账户读取失败：${errText(e)}` }));
   }
+  // B271/D275（GP-01 归因上桌）：行为诊断卡——独立数据面独立容错
+  // （归因接口失败 ⛔ 连坐账户主面——一源炸全屏炸反面）。
+  await renderDiagnosis(host);
+}
+
+// 行为诊断卡（B271/D275）：成本瀑布 + 行为指标——服务端归因面单源消费
+// （九费层对账 + 处置效应/换手 + 学术基准对照人话）；空季显式空态
+// （⛔ 假零指标）；玩家面文案人话（禁词闸纪律）。
+async function renderDiagnosis(host: HTMLElement): Promise<void> {
+  let at: AttributionView;
+  try {
+    at = await api.attribution();
+  } catch (e) {
+    host.append(el("div", { className: "hint", style: "margin-top:10px", text: `行为诊断暂不可读：${errText(e)}` }));
+    return;
+  }
+  const box = el("div", { className: "card", style: "margin-top:14px" });
+  box.append(el("div", { className: "card-k", text: "行为诊断" }));
+  if (at.empty || !at.waterfall || !at.behavior) {
+    box.append(el("p", { className: "hint", text: "本季还没有成交——下第一单后，这里会逐笔算出你的交易成本与买卖行为画像。" }));
+    host.append(box);
+    return;
+  }
+  const wf = at.waterfall;
+  const bh = at.behavior;
+  // 成本瀑布九层表（合计 = 九层和；尾差 = 分位四舍五入累积——单列 ⛔ 藏进合计）
+  const LAYER_NAMES: Array<[string, string]> = [
+    ["stamp_tax", "印花税"], ["commission", "佣金"], ["transfer_fee", "过户费"],
+    ["handling_fee", "手续费"], ["regulatory_fee", "监管费"], ["sec_fee", "证监费"],
+    ["finra_taf", "交易活动费"], ["spread_cost", "价差成本"], ["impact_cost", "冲击成本"],
+  ];
+  const t = el("table", { className: "mono" });
+  const thead = el("thead");
+  const hr = el("tr");
+  hr.append(el("th", { text: "费用层" }), el("th", { text: "金额" }));
+  thead.append(hr);
+  const tbody = el("tbody");
+  for (const [k, name] of LAYER_NAMES) {
+    const tr = el("tr");
+    tr.append(el("td", { text: name }),
+      el("td", { className: "mono", text: fmt.money(wf.layers[k] ?? "0") }));
+    tbody.append(tr);
+  }
+  const sumRow = el("tr");
+  sumRow.append(el("td", { text: "九层合计" }),
+    el("td", { className: "mono", text: fmt.money(wf.layers_sum) }));
+  tbody.append(sumRow);
+  const resRow = el("tr");
+  resRow.append(el("td", { text: "分位尾差" }),
+    el("td", { className: "mono", text: fmt.money(wf.rounding_residual) }));
+  tbody.append(resRow);
+  const totRow = el("tr");
+  totRow.append(el("td", { text: "成本总计" }),
+    el("td", { className: "mono", text: fmt.money(wf.total) }));
+  tbody.append(totRow);
+  t.append(thead, tbody);
+  const wfWrap = el("div", { className: "tbl-wrap" });
+  wfWrap.append(t);
+  box.append(el("p", { className: "hint", text: "本季成交成本逐层拆解（分）——分位尾差是逐笔四舍五入的累积，单列显示不藏进合计。" }),
+    wfWrap);
+  // 行为指标（处置效应/换手——学术基准对照人话）
+  const pctOf = (v: string | null, digits = 1): string =>
+    v === null ? "—" : `${(Number(v) * 100).toFixed(digits)}%`;
+  const b = el("table", { className: "mono", style: "margin-top:12px" });
+  const bh2 = el("thead");
+  const bhr = el("tr");
+  bhr.append(el("th", { text: "行为指标" }), el("th", { text: "你的值" }), el("th", { text: "对照" }));
+  bh2.append(bhr);
+  const bb = el("tbody");
+  const rowOf = (label: string, mine: string, ref: string) => {
+    const tr = el("tr");
+    tr.append(el("td", { text: label }),
+      el("td", { className: "mono", text: mine }),
+      el("td", { className: "hint", text: ref }));
+    bb.append(tr);
+  };
+  rowOf("年化换手", pctOf(bh.turnover_annual),
+    bh.flags.over_bno_turnover ? "高于美国家庭平均（75%）" : "美国家庭平均约 75%");
+  rowOf("盈利实现倾向", pctOf(bh.pgr),
+    bh.flags.pgr_above_odean ? "高于 Odean（1998）样本（14.8%）" : "Odean（1998）样本约 14.8%");
+  rowOf("亏损实现倾向", pctOf(bh.plr),
+    bh.flags.plr_above_odean ? "高于 Odean（1998）样本（9.8%）" : "Odean（1998）样本约 9.8%");
+  rowOf("已实现盈/亏笔数", `${fmt.int(bh.realized_gains)} / ${fmt.int(bh.realized_losses)}`,
+    "按买入/卖出单判定");
+  rowOf("账面盈/亏持仓", `${fmt.int(bh.paper_gains)} / ${fmt.int(bh.paper_losses)}`,
+    "按最新收盘对买入成本");
+  b.append(bh2, bb);
+  const bhWrap = el("div", { className: "tbl-wrap" });
+  bhWrap.append(b);
+  box.append(el("p", { className: "hint", style: "margin-top:10px", text: "买卖行为画像：「盈利实现倾向」高 = 赚一点就卖（让利润奔跑的反面）；「亏损实现倾向」高 = 亏了不肯卖、急于割肉两头摇摆都要警惕；对照数字来自行为金融经典论文的大样本统计，供参照不是及格线。" }),
+    bhWrap);
+  box.append(el("p", { className: "hint", style: "margin-top:8px", text: `口径：只统计本季落回执的 ${fmt.int(at.trades)} 笔成交（挂单到期成交暂未计入）；行为倾向只按买入/卖出单计算（融券另计）。` }));
+  host.append(box);
 }
 
 

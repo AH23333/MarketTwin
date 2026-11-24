@@ -912,7 +912,104 @@ def _pending_view(st) -> list:
              "type": o.type.value, "qty": o.qty, "tif": o.tif.value,
              "limit_price": str(o.limit_price) if o.limit_price is not None else None,
              "stop_price": str(o.stop_price) if o.stop_price is not None else None}
-            for o in st.pending_orders]
+             for o in st.pending_orders]
+
+def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -> dict:
+    """B271/D275（GP-01 归因上桌第一刀）：玩家季内归因组装——report 模块
+    （cost_waterfall/behavior_metrics——G040/G048 物理单源 ⛔ 二套指标计算）
+    首次接生产消费方（08 发现#1 零调用方根除——waterfall/behavior 两模块）。
+    数据面 = trade_receipts（显式 order_id 交易回执——web 客户端全径；挂单
+    advance 成交 ⛔ 回执〔D267/B261 保留语义〕⇒ ⛔ 归因面——口径键如实）。
+    组装 = 真 BacktestResult：fills 九费层 CostBreakdown 原值重建（fill_ratio
+    additive 落回执，旧行缺键兜底 1——报告模块 ⛔ 消费该位）；orders 面 =
+    buy/sell 现货单（D43：OrderIntent 是 symbol/side 唯一显式来源；short/cover
+    ⛔ 入处置效应面——融券非「卖盈持亏」现货决策，scope 键如实）；track =
+    季内已过交易日（trading_days_since 单源——行为面仅 len 消费〔年化分母
+    n_bars〕，nav 位占位 ⛔ 消费）；final_state = _load_account 现态。
+    空面：零回执（或全 NULL 崩溃残余）⇒ empty True + 两模块 null——
+    ⛔ 假零指标（behavior 空成交 raise 语义保持）。Decimal wire = _json
+    default=str（D20）。"""
+    from backtest.runner import BacktestResult
+    from kernel.types import CostBreakdown, Fill, OrderIntent, OrderType, Side, Tif
+    from report.behavior import behavior_metrics
+    from report.waterfall import cost_waterfall
+
+    rows = con.execute(
+        "SELECT order_id, response FROM trade_receipts"
+        " WHERE season_id=? AND player_id=? ORDER BY created_at, order_id",
+        (sid, pid)).fetchall()
+    fills = []            # (bar_ts, Fill)——全动作成交（成本面真实）
+    orders = []           # (bar_ts, OrderIntent)——buy/sell 现货单（D43 scope）
+    costs_by_bar: dict = {}
+    trades = 0            # 成交回执数（≥1 fill）
+    window: list = []     # [first_exec, last_exec] 成交窗
+    for oid, raw in rows:
+        if raw is None:                      # 崩溃 claim 残余——数据未落 ⛔ 计入
+            continue
+        p = json.loads(raw)
+        pfills = p.get("fills") or []
+        if not isinstance(pfills, list):
+            pfills = []
+        if pfills:
+            trades += 1
+        ex = str(p.get("exec_date") or "")
+        if ex:
+            if not window:
+                window = [ex, ex]
+            else:
+                window[0] = min(window[0], ex)
+                window[1] = max(window[1], ex)
+        for f in pfills:
+            costs = CostBreakdown(
+                commission=Decimal(str(f.get("commission", "0"))),
+                stamp_tax=Decimal(str(f.get("stamp_tax", "0"))),
+                transfer_fee=Decimal(str(f.get("transfer_fee", "0"))),
+                handling_fee=Decimal(str(f.get("handling_fee", "0"))),
+                regulatory_fee=Decimal(str(f.get("regulatory_fee", "0"))),
+                sec_fee=Decimal(str(f.get("sec_fee", "0"))),
+                finra_taf=Decimal(str(f.get("finra_taf", "0"))),
+                spread_cost=Decimal(str(f.get("spread_cost", "0"))),
+                impact_cost=Decimal(str(f.get("impact_cost", "0"))))
+            fills.append((ex, Fill(order_id=str(f.get("order_id") or oid),
+                                   ts=ex, qty=int(f.get("qty") or 0),
+                                   price=Decimal(str(f.get("price") or "0")),
+                                   fill_ratio=Decimal(str(f.get("fill_ratio", "1"))),
+                                   costs=costs,
+                                   estimated_costs=bool(f.get("estimated_costs")))))
+            costs_by_bar[ex] = costs_by_bar.get(ex, Decimal("0")) \
+                + Decimal(str(f.get("costs_total", "0")))
+        # orders 面：buy/sell 现货单（qty = Σ该回执 fill——报告 ⛔ 消费意图量）
+        if p.get("action") in ("buy", "sell"):
+            orders.append((ex, OrderIntent(
+                order_id=str(oid), symbol_id=str(p.get("symbol_id") or ""),
+                side=Side.BUY if p["action"] == "buy" else Side.SELL,
+                type=OrderType.MARKET,     # 报告 ⛔ 消费（回执无 type 位——占位如实）
+                qty=sum(int(f.get("qty") or 0) for f in pfills),
+                tif=Tif.DAY)))
+    if not rows or (not fills and not orders):
+        # 零回执/纯崩溃残余/零决策面：空面诚实（⛔ 假零指标）
+        return {"season_id": sid, "player_id": pid, "empty": True,
+                "scope": "receipted_trades", "trades": 0,
+                "window": None, "n_bars": 0,
+                "waterfall": None, "behavior": None}
+    st = _load_account(con, sid, pid)
+    days = live_store.trading_days_since("LIVE", window[0]) if window else []
+    track = [(d, Decimal("0")) for d in days]   # nav 位占位（行为面仅 len——年化分母）
+    by_bar = sorted(costs_by_bar.items(), key=lambda kv: kv[0])
+    result = BacktestResult(
+        track=track, fills=fills, rejects=[],
+        costs_total=sum((v for _, v in by_bar), Decimal("0")),
+        costs_by_bar=by_bar, orders=orders,
+        final_state=st)
+    wf = cost_waterfall(result)      # Σby_bar==total 逐位对账（ValueError = 回执面撕裂）
+    bh = behavior_metrics(result)    # PGR/PLR/换手 + E017 对照 flag（单源）
+    return {"season_id": sid, "player_id": pid, "empty": False,
+            "scope": "receipted_trades",          # 数据面口径（挂单 advance 成交 ⛔ 回执）
+            "behavior_scope": "spot",             # 处置效应面 = buy/sell 现货单
+            "trades": trades,
+            "window": {"first": window[0], "last": window[1]} if window else None,
+            "n_bars": len(track),                 # 年化分母（首笔以来交易日数）
+            "waterfall": wf, "behavior": bh}
 
 
 def server_secret() -> str:
@@ -1614,6 +1711,34 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "opened_at": srow[1], "settled_at": srow[2],
                         "archived_at": srow[3], "count": len(entries),
                         "tiers": tiers, "entries": entries})
+                if len(parts) in (3, 4) and parts[0] == "season" \
+                        and parts[2] == "attribution":
+                    # B271/D275（GP-01 归因上桌第一刀）：玩家季内归因读端点
+                    # （⛔ secret——account/leaderboard 同款公开语义；
+                    # len==4 = /season/{sid}/attribution/{player_id} 路径形——
+                    # account 先例；len==3 = 缺省玩家 MVP 向后兼容零漂移）。
+                    # 归因 = 把玩家自己的成交回执（trade_receipts）交给
+                    # report 模块（cost_waterfall/behavior_metrics 单源——
+                    # ⛔ API 层二套指标）；gap 三盘归因 ⛔ 本端点（需同策略
+                    # 三盘 α——玩家级数据结构性缺席，08 发现原文建议的
+                    # 两段分解条留 build_report_page settle 工件面）。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
+                    if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                    if live_store is None:      # 年化分母交易日单源依赖（诚实缺省 ⛔ 假日历）
+                        return self._json(503, {"error": "行情数据源未接（归因不可用）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    try:
+                        view = _attribution_view(con, live_store, sid, pid)
+                    except ValueError as e:     # 瀑布对账撕裂（D40）——回执面故障如实上抛
+                        con.close()
+                        return self._json(500, {"error": str(e)})
+                    con.close()
+                    return self._json(200, view)
                 if len(parts) == 2 and parts[0] == "season" \
                         and parts[1] == "default":
                     # D14 选项 c（B195/D200 拍板落地）：缺省赛季服务端权威推导——
@@ -2650,6 +2775,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         # （Σ9 层 = costs_total 恒等；前端分项仅展示派生）。
                         "fills": [{"order_id": f.order_id, "qty": f.qty,
                                    "price": str(f.price),
+                                   "fill_ratio": str(f.fill_ratio),   # B271/D275 additive：归因组装重建 Fill 位（旧行缺键兜底 1——报告模块 ⛔ 消费该位）
                                    "costs_total": str(f.costs.total),
                                    "commission": str(f.costs.commission),
                                    "stamp_tax": str(f.costs.stamp_tax),

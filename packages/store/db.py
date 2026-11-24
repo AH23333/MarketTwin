@@ -92,6 +92,19 @@ class Store:
                 " ORDER BY ts", [board, n]).fetchall()
         return [{"ts": str(r[0]), "avg_close": str(r[1]), "symbols": int(r[2])} for r in rows]
 
+    def trading_days_since(self, board: str, start: str) -> list[str]:
+        """B271/D275（GP-01 归因上桌）：[start, 盘最新 ts] 闭区间 DISTINCT 交易日
+        升序单源（board 隔离）——归因换手年化分母（report.track 长度位）与
+        轨迹日期占位的同源原料（⦁ 二套交易日计数）；空窗/空盘 = []（诚实
+        ⛔ 假日历——调用方 n_bars=0 ⇒ 换手 None 语义透传）。"""
+        assert board in BOARD_VALUES
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT DISTINCT CAST(ts AS VARCHAR) FROM bars"
+                " WHERE board=? AND ts>=? ORDER BY ts",
+                [board, dt.date.fromisoformat(start)]).fetchall()
+        return [str(r[0]) for r in rows]
+
     def source_health(self) -> list[dict]:
         """B166（差距③序二刀一）：每源数据健康聚合（只读 ⛔ 写）——数据面 =
         bars.source_id × board 现读（每源条数/标的数/min-max ts + freshness

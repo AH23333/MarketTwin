@@ -9,7 +9,7 @@ import type {
   Snapshot, DemoAudit, AccountStateView, LoanState, TradeResult, SettleResult,
   RankResult, RevealResult, LoanActionResult, GeneratorManualView, BacktestResultView,
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
-  SeasonDefaultView,
+  SeasonDefaultView, AttributionView,
   PlayerProfileView, OpenResultView, ArchiveResultView, RegisterResultView, JoinResultView,
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
@@ -215,6 +215,14 @@ export const api = {
     return getJSON(pid
       ? `/season/${SEASON}/loan/${encodeURIComponent(pid)}`
       : `/season/${SEASON}/loan`);
+  },
+  // B271/D275（GP-01 归因上桌第一刀）：玩家季内归因面（成本瀑布 + 行为指标
+  // ——服务端 report 模块单源；⛔ secret 公开读面——account 同款语义；
+  // pid 形 = D173 路径形，空 = MVP 缺省账户向后兼容）。
+  attribution(pid: string = getPlayerId()): Promise<AttributionView> {
+    return getJSON(pid
+      ? `/season/${SEASON}/attribution/${encodeURIComponent(pid)}`
+      : `/season/${SEASON}/attribution`);
   },
   reveal(nDays: number): Promise<RevealResult> {
     return getJSON(`/season/${SEASON}/reveal/${nDays}`);
