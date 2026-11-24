@@ -139,6 +139,22 @@ CREATE TABLE IF NOT EXISTS trade_receipts (
   response TEXT, created_at TEXT NOT NULL,
   PRIMARY KEY (season_id, player_id, order_id)
 );
+-- B273/D277（GP-05 归因面扩展）：挂单 advance 成交持久面（独立新表——
+-- D267/B261 回执保留语义零改：advance 成交 ⛔ 写 trade_receipts，回执面
+-- 每单恰一行的对账锚维持）。side/qty/price/九费层/fill_ratio = 撮合前挂单
+-- 快照 + kernel Fill 原值（Fill ⛔ side——order_id 关联挂单快照补齐）；历史
+-- advance 成交不可补录（本表之前响应即弃——账本如实）。
+CREATE TABLE IF NOT EXISTS advance_fills (
+  season_id TEXT NOT NULL, player_id TEXT NOT NULL, adv_day TEXT NOT NULL,
+  order_id TEXT NOT NULL, symbol_id TEXT NOT NULL, side TEXT NOT NULL,
+  qty INTEGER NOT NULL, price TEXT NOT NULL, fill_ratio TEXT NOT NULL,
+  costs_total TEXT NOT NULL,
+  commission TEXT NOT NULL, stamp_tax TEXT NOT NULL, transfer_fee TEXT NOT NULL,
+  handling_fee TEXT NOT NULL, regulatory_fee TEXT NOT NULL, sec_fee TEXT NOT NULL,
+  finra_taf TEXT NOT NULL, spread_cost TEXT NOT NULL, impact_cost TEXT NOT NULL,
+  estimated_costs INTEGER NOT NULL,
+  PRIMARY KEY (season_id, player_id, order_id, adv_day, price, qty)
+);
 """
 
 
@@ -918,8 +934,13 @@ def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -
     """B271/D275（GP-01 归因上桌第一刀）：玩家季内归因组装——report 模块
     （cost_waterfall/behavior_metrics——G040/G048 物理单源 ⛔ 二套指标计算）
     首次接生产消费方（08 发现#1 零调用方根除——waterfall/behavior 两模块）。
-    数据面 = trade_receipts（显式 order_id 交易回执——web 客户端全径；挂单
-    advance 成交 ⛔ 回执〔D267/B261 保留语义〕⇒ ⛔ 归因面——口径键如实）。
+    数据面 = trade_receipts（显式 order_id 交易回执——web 客户端全径）。
+    B273/D277（GP-05 归因面扩展）：advance_fills 并源（挂单 advance 成交
+    持久面——D267/B261 回执保留语义维持：advance 成交 ⛔ 写回执，本面独立
+    并源；响应即弃历史收口）。orders 面 order_id 去重（同 oid 即时+advance
+    双源恰一面——behavior traded 按订单条目计，重条目 = 双计）；trades =
+    有 fill 回执数 + 非重复 advance order_id 数。历史 advance 成交不可补录
+    （表启用前响应即弃——账本如实，口径键如实）。
     组装 = 真 BacktestResult：fills 九费层 CostBreakdown 原值重建（fill_ratio
     additive 落回执，旧行缺键兜底 1——报告模块 ⛔ 消费该位）；orders 面 =
     buy/sell 现货单（D43：OrderIntent 是 symbol/side 唯一显式来源；short/cover
@@ -939,10 +960,11 @@ def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -
         " WHERE season_id=? AND player_id=? ORDER BY created_at, order_id",
         (sid, pid)).fetchall()
     fills = []            # (bar_ts, Fill)——全动作成交（成本面真实）
-    orders = []           # (bar_ts, OrderIntent)——buy/sell 现货单（D43 scope）
+    orders_by_oid: dict = {}   # (bar_ts, OrderIntent)——order_id 去重（B273 双源恰一面）
     costs_by_bar: dict = {}
-    trades = 0            # 成交回执数（≥1 fill）
-    window: list = []     # [first_exec, last_exec] 成交窗
+    trades = 0            # 成交回执数（≥1 fill）+ 非重复 advance order_id 数
+    window: list = []     # [first_exec, last_exec] 成交窗（回执+advance 并源）
+    receipt_filled_oids: set = set()   # 有 fill 回执 oid（advance 去重计数锚）
     for oid, raw in rows:
         if raw is None:                      # 崩溃 claim 残余——数据未落 ⛔ 计入
             continue
@@ -952,8 +974,10 @@ def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -
             pfills = []
         if pfills:
             trades += 1
+            receipt_filled_oids.add(str(oid))
         ex = str(p.get("exec_date") or "")
-        if ex:
+        if ex and pfills:      # B273：成交窗由成交定义（零 fill 回执——纯挂单
+            # NO_TRIGGER——⛔ 撑宽窗：n_bars 年化分母随动虚增）
             if not window:
                 window = [ex, ex]
             else:
@@ -978,18 +1002,58 @@ def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -
                                    estimated_costs=bool(f.get("estimated_costs")))))
             costs_by_bar[ex] = costs_by_bar.get(ex, Decimal("0")) \
                 + Decimal(str(f.get("costs_total", "0")))
-        # orders 面：buy/sell 现货单（qty = Σ该回执 fill——报告 ⛔ 消费意图量）
+        # orders 面：buy/sell 现货单（qty = Σ该回执 fill——报告 ⛔ 消费意图量）；
+        # B273：order_id 去重（同 oid 即时+advance 双源恰一面——重条目双计 traded）
         if p.get("action") in ("buy", "sell"):
-            orders.append((ex, OrderIntent(
+            orders_by_oid[str(oid)] = (ex, OrderIntent(
                 order_id=str(oid), symbol_id=str(p.get("symbol_id") or ""),
                 side=Side.BUY if p["action"] == "buy" else Side.SELL,
                 type=OrderType.MARKET,     # 报告 ⛔ 消费（回执无 type 位——占位如实）
                 qty=sum(int(f.get("qty") or 0) for f in pfills),
-                tif=Tif.DAY)))
-    if not rows or (not fills and not orders):
+                tif=Tif.DAY))
+    # B273/D277（GP-05 归因面扩展）：advance_fills 并源——挂单 advance 成交
+    # 持久面（D267 回执保留语义维持：⛔ 写 trade_receipts；历史不可补录）。
+    # side/symbol_id = 撮合前挂单快照（写面持久——Fill ⛔ side 补齐）；orders
+    # 面仅 buy/sell（D43 spot scope 维持——short/cover ⛔ 处置效应面）。
+    adv_rows = con.execute(
+        "SELECT adv_day, order_id, symbol_id, side, qty, price, fill_ratio,"
+        " costs_total, commission, stamp_tax, transfer_fee, handling_fee,"
+        " regulatory_fee, sec_fee, finra_taf, spread_cost, impact_cost,"
+        " estimated_costs FROM advance_fills"
+        " WHERE season_id=? AND player_id=? ORDER BY adv_day, order_id, price, qty",
+        (sid, pid)).fetchall()
+    for (a_day, a_oid, a_sym, a_side, a_qty, a_price, a_fr, a_ct,
+         a_comm, a_st, a_tf, a_hf, a_rf, a_sf, a_ft, a_sc, a_ic, a_ec) in adv_rows:
+        if not window:
+            window = [a_day, a_day]
+        else:
+            window[0] = min(window[0], a_day)
+            window[1] = max(window[1], a_day)
+        acosts = CostBreakdown(
+            commission=Decimal(a_comm), stamp_tax=Decimal(a_st),
+            transfer_fee=Decimal(a_tf), handling_fee=Decimal(a_hf),
+            regulatory_fee=Decimal(a_rf), sec_fee=Decimal(a_sf),
+            finra_taf=Decimal(a_ft), spread_cost=Decimal(a_sc),
+            impact_cost=Decimal(a_ic))
+        fills.append((a_day, Fill(order_id=str(a_oid), ts=a_day,
+                                  qty=int(a_qty), price=Decimal(a_price),
+                                  fill_ratio=Decimal(a_fr),
+                                  costs=acosts, estimated_costs=bool(a_ec))))
+        costs_by_bar[a_day] = costs_by_bar.get(a_day, Decimal("0")) + Decimal(a_ct)
+        if str(a_oid) not in receipt_filled_oids:
+            trades += 1                          # 非重复 advance order_id（恰计一次）
+            receipt_filled_oids.add(str(a_oid))
+        if a_side in ("buy", "sell") and str(a_oid) not in orders_by_oid:
+            orders_by_oid[str(a_oid)] = (a_day, OrderIntent(
+                order_id=str(a_oid), symbol_id=str(a_sym),
+                side=Side.BUY if a_side == "buy" else Side.SELL,
+                type=OrderType.MARKET,           # 报告 ⛔ 消费（挂单撮合后 = 市价化）
+                qty=int(a_qty), tif=Tif.DAY))
+    orders = list(orders_by_oid.values())
+    if not fills and not orders:
         # 零回执/纯崩溃残余/零决策面：空面诚实（⛔ 假零指标）
         return {"season_id": sid, "player_id": pid, "empty": True,
-                "scope": "receipted_trades", "trades": 0,
+                "scope": "receipted_trades+advance_fills", "trades": 0,
                 "window": None, "n_bars": 0,
                 "waterfall": None, "behavior": None}
     st = _load_account(con, sid, pid)
@@ -1004,7 +1068,7 @@ def _attribution_view(con: sqlite3.Connection, live_store, sid: str, pid: str) -
     wf = cost_waterfall(result)      # Σby_bar==total 逐位对账（ValueError = 回执面撕裂）
     bh = behavior_metrics(result)    # PGR/PLR/换手 + E017 对照 flag（单源）
     return {"season_id": sid, "player_id": pid, "empty": False,
-            "scope": "receipted_trades",          # 数据面口径（挂单 advance 成交 ⛔ 回执）
+            "scope": "receipted_trades+advance_fills",  # 数据面口径（回执 + 挂单 advance 成交并源）
             "behavior_scope": "spot",             # 处置效应面 = buy/sell 现货单
             "trades": trades,
             "window": {"first": window[0], "last": window[1]} if window else None,
@@ -3029,6 +3093,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                    else "bjb" if sym.startswith(("8", "4", "92"))
                                    else "main")   # O8 板别判定先例 + D114 北交所 bjb
                         # D153：逐 symbol 画像路由（CN/US 混合挂单账户）
+                        # B273/D277（GP-05 归因面扩展）：撮合前挂单 side 快照
+                        # （kernel Fill ⛔ side——order_id 关联补齐；GTC 挂单
+                        # st.pending_orders 持有 OrderIntent 原值）。
+                        _sides = {o.order_id: o.side.value
+                                  for o in st.pending_orders
+                                  if o.symbol_id == sym}
                         res = kernel_step(st, bar, (), _profile_for(sym), segment,
                                           profile_for=_profile_for)   # D157 账户级保证金合并
                         st = res.new_state
@@ -3046,8 +3116,29 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                           "finra_taf": str(f.costs.finra_taf),
                                           "spread_cost": str(f.costs.spread_cost),
                                           "impact_cost": str(f.costs.impact_cost),
-                                          "estimated_costs": f.estimated_costs,
-                                          "symbol_id": sym} for f in res.fills)
+                                           "estimated_costs": f.estimated_costs,
+                                           "symbol_id": sym} for f in res.fills)
+                        # B273/D277（GP-05 归因面扩展）：advance 成交持久面
+                        # （advance_fills 新表——D267 回执保留语义零改：⛔ 写
+                        # trade_receipts；响应即弃历史收口——归因面并源前提）。
+                        # 同事务原子（con 全块存活——与 _save_account 同
+                        # commit）；强平 liquidations ⛔ 入面（无九费层——瀑布
+                        # 对账破面）；bot 回合成交 ⛔ 入面（本 handler 玩家面，
+                        # bots_turn 另径）。
+                        for f in res.fills:
+                            con.execute(
+                                "INSERT OR IGNORE INTO advance_fills VALUES"
+                                " (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                (sid, pid, adv_day.isoformat(), f.order_id, sym,
+                                 _sides.get(f.order_id, ""), int(f.qty),
+                                 str(f.price), str(f.fill_ratio),
+                                 str(f.costs.total),
+                                 str(f.costs.commission), str(f.costs.stamp_tax),
+                                 str(f.costs.transfer_fee), str(f.costs.handling_fee),
+                                 str(f.costs.regulatory_fee), str(f.costs.sec_fee),
+                                 str(f.costs.finra_taf), str(f.costs.spread_cost),
+                                 str(f.costs.impact_cost),
+                                 int(f.estimated_costs)))
                         rejects_all.extend({"order_id": rj.order_id,
                                             "reason": rj.reason.value,
                                             "attempted_qty": rj.attempted_qty}

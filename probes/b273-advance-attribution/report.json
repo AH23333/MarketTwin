@@ -1,0 +1,80 @@
+{
+  "batch": "B273",
+  "date": "2026-11-25",
+  "title": "B273 advance 挂单成交归因面扩展 + FE-16 freeze 死绑定处置（D277/G173/E120）——advance_fills 新持久面（回执语义 D267 零改）+ _attribution_view 双源并源（orders/trades 去重恰计一次）+ scope 改值 receipted_trades+advance_fills + 口径脚注随动 + api.ts freeze()/types.ts FreezeResult 删除（服务端端点保留）——全量 1098/1098 三连绿",
+  "user_mandate": "继续（候选池推进——B272 收口判词余项④⑤：④ advance 挂单成交归因面扩展（主刀）+ ⑤ api.ts freeze() 死绑定（FE-16 簇，伴刀））",
+  "scope_honesty": "advance 成交（GTC 挂单推进撮合）响应即弃收口 = advance_fills 独立新持久面（D267/B261 回执保留语义 ⛔ 覆写——trade_receipts 零改）；历史 advance 成交不可补录（表启用前响应即弃——账本如实）；FE-16 = 删 FE 死绑定（⛔ 管理区假作用钮接线——服务端 /freeze 端点 + G045/test_api 服务侧测试全保留——GP-02 a/c 落地时随动重接线）",
+  "server": {
+    "ddl": "advance_fills 新表（20 列 additive：season/player/adv_day/order_id/symbol/side/qty/price/fill_ratio/costs_total/九费层/estimated_costs；PK (season_id, player_id, order_id, adv_day, price, qty)）——_DDL 内 trade_receipts DDL 零改（D267 注释锚）",
+    "write_face": "advance handler 撮合前挂单 side 快照 _sides（kernel Fill ⛔ side——order_id 关联补齐）+ fill 循环后 INSERT OR IGNORE INTO advance_fills（与 _save_account 同事务原子——con 全块存活同 commit）；强平 liquidations ⛔ 入面（无九费层破瀑布对账）+ bot 回合 ⛔ 入面（本 handler 玩家面）",
+    "read_face": "_attribution_view 并源：adv_rows SELECT + fills/costs_by_bar/window 合并 + orders orders_by_oid order_id 去重（同 oid 即时+advance 双源恰一面——behavior traded 按订单条目计重条目双计）+ trades receipt_filled_oids 去重恰计一次 + 成交窗由成交定义（零 fill 回执 ⛔ 撑宽窗——n_bars 年化分母虚增根除）+ scope 改值（空面/非空面双点）"
+  },
+  "fe": {
+    "footnote": "panels-me.ts L173 口径脚注：「口径：统计本季的 N 笔成交（市价即时成交 + 挂单到期成交）；行为倾向只按买入/卖出单计算（融券另计）。」——旧句「挂单到期成交暂未计入」退场",
+    "fe16": "api.ts freeze()（L299-301）+ types.ts FreezeResult（L247-249）删除——UI 零调用 + models 表读面生产零消费者（唯一读者 pipelines/season_e2e.py ModelStore——非生产 API）；服务端 parts[2]=='freeze' 路由保留（G173 ② 锚）",
+    "g097": "玩家面新文案全人话零治理记号"
+  },
+  "gate_g173": {
+    "file": "tests/api/test_g173_b273_advance_attribution.py",
+    "arms": 4,
+    "arm_summary": [
+      "① e2e：纯挂单 NO_TRIGGER 零 fill 回执 → 同日 advance no-op 零写 → 回撤日 advance 成交（fill=limit_price kernel 语义——10.50 线格式）→ 双源 oid（marketable limit 即时部分成交 + advance 余量）去重对拍 + 换手手算（traded = Σ全 fill notional 双源恰一次——D() 对拍免疫线格式漂移）+ 瀑布 by_bar==total 逐位 + sqlite 直读（trade_receipts 恰 2 行〔advance ⛔ 回执——D267〕+ advance_fills 恰 2 行 side/symbol 快照）",
+      "② server 源码锚：advance_fills DDL + INSERT OR IGNORE 写面 + _sides 撮合前 side 快照 + FROM advance_fills 读面并源 + orders_by_oid 去重 + 非重复 advance order_id 恰计一次 + receipted_trades+advance_fills scope + trade_receipts 写面恰一处（D267）+ 服务端 freeze 路由保留（FE-16 仅删 FE 绑定）",
+      "③ FE 源码锚：panels-me 新口径脚注 + 旧「暂未计入」负锚 + api.ts freeze(///freeze 负锚 + types.ts FreezeResult 负锚",
+      "④ js 产物 local 臂：panels-me.js 新脚注 + api.js /freeze 负锚（缺场 skip）"
+    ],
+    "first_pass_corrections": "首轮 e2e 红收口两处：挂单成交价假设 bar 价 → 实为 limit_price（10.2 → 10.50 线格式）；零 fill 回执撑宽成交窗瑕疵当场修（server 成交窗由成交定义——window 更新收进 if pfills 门）"
+  },
+  "mutations": {
+    "MA_write_face_removed": "server.py advance_fills 写面撤（for f in []——res.fills → [] 静默撤）⇒ ①红 → 还原复绿",
+    "MB_read_face_removed": "server.py 读面并源撤（adv_rows = []）⇒ ①红 → 还原复绿",
+    "MC_trades_dedupe_removed": "server.py trades 去重撤（if True——双源 oid 双计）⇒ ①红 → 还原复绿",
+    "MD_fe_footnote_reverted": "panels-me.ts 复旧脚注 ⇒ ③红 → 还原复绿",
+    "ME_fe_freeze_reintroduced": "api.ts freeze 绑定回潮 ⇒ ③红 → 还原复绿",
+    "final": "5/5 独立独咬 + 还原后四臂全绿"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b273_replay.py + b273_srv.py",
+    "base": "webdbg273 = apps/web robocopy /MIR 镜像 + scratch 服务端（D:\\tmp\\mt-bt\\b273_srv_tmp——生产 DB ⛔ 写破坏；tmp DB/live store 测试同源 fixture，启动前 shutil.rmtree 擦净；含回撤价 fixture 3000001 [10/11/10.2/11]）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "seed：open S2026Q1（mvp-player 隐式缺省玩家——register 保留字 400 防线 + join 免检实证）",
+      "ui_pending_order：交易台 LIMIT GTC 10.5 纯挂单（limit < 即时 exec 价 11）",
+      "ui_advance_fill：推进回执「推进撮合 · 成交回执 · 100 股 @ 10.50 · 3000001」（持久 DOM #fill-receipt——B225 先例）",
+      "ui_diagnosis_card：行为诊断卡 + 新口径脚注在场 + 旧句「暂未计入」退场",
+      "api_attribution：GET attribution trades==1 + scope receipted_trades+advance_fills + window 2026-01-07",
+      "pageerrors=0"
+    ],
+    "fixes": "mvp-player register 保留字 400（隐式缺省玩家防线）⇒ 种子只 open；推进回执探针首版盯 toast（body 层瞬态）⇒ 改盯持久 DOM #fill-receipt 文本"
+  },
+  "full_suite": {
+    "runs": "3× EXIT=0 三连绿",
+    "count_each": 1098,
+    "baseline": "1094（B272 后）+ G173×4",
+    "exit_code": 0,
+    "method": "点计数（%] 行核段）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "packages/api/server.py": "advance_fills DDL + advance handler 写面（side 快照 + INSERT OR IGNORE）+ _attribution_view 并源（去重 + trades 恰计一次 + 成交窗由成交定义）+ scope 改值",
+    "apps/web/src/panels-me.ts": "口径脚注随动（新句 + 旧句退场）",
+    "apps/web/src/api.ts": "freeze() 删除（FE-16）",
+    "apps/web/src/types.ts": "FreezeResult 删除（FE-16）",
+    "tests/api/test_g171_b271_attribution.py": "L123 scope 断言 + L214 口径脚注锚随动 ×2",
+    "tests/api/test_g173_b273_advance_attribution.py": "G173 四臂新闸"
+  },
+  "followup_pool": {
+    "gp02_punpend": "GP-02 a 真折算 / c 冻结期盲测（拍板待用户——b 文案诚实化 B272 已闭合）",
+    "bot_shadow_rank": "「bot 影子名次」备选（B272 follow-up——定版池排除为首选一刀已落）",
+    "gap_two_bar_decomposition": "维持（B271 follow-up——GP-02/DS-07 冻结盲测簇设计级拍板待用户）",
+    "advance_fill_attribution": "（已闭合——本批 B273 主刀）",
+    "api_freeze_dead_binding": "（已闭合——本批 B273 伴刀 FE-16；GP-02 a/c 落地时随动重接线）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b273_srv.py",
+    "D:\\tmp\\mt-bt\\b273_replay.py",
+    "D:\\tmp\\mt-bt\\webdbg273\\（apps/web /MIR 镜像）",
+    "D:\\tmp\\mt-bt\\b273_srv_tmp\\（scratch fixture——启动擦净）"
+  ]
+}

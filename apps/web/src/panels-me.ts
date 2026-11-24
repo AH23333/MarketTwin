@@ -170,7 +170,7 @@ async function renderDiagnosis(host: HTMLElement): Promise<void> {
   bhWrap.append(b);
   box.append(el("p", { className: "hint", style: "margin-top:10px", text: "买卖行为画像：「盈利实现倾向」高 = 赚一点就卖（让利润奔跑的反面）；「亏损实现倾向」高 = 亏了不肯卖、急于割肉两头摇摆都要警惕；对照数字来自行为金融经典论文的大样本统计，供参照不是及格线。" }),
     bhWrap);
-  box.append(el("p", { className: "hint", style: "margin-top:8px", text: `口径：只统计本季落回执的 ${fmt.int(at.trades)} 笔成交（挂单到期成交暂未计入）；行为倾向只按买入/卖出单计算（融券另计）。` }));
+  box.append(el("p", { className: "hint", style: "margin-top:8px", text: `口径：统计本季的 ${fmt.int(at.trades)} 笔成交（市价即时成交 + 挂单到期成交）；行为倾向只按买入/卖出单计算（融券另计）。` }));
   host.append(box);
 }
 

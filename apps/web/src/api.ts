@@ -295,11 +295,8 @@ export const api = {
       body.eval_to = evalTo;
     }
     return postJSON(`/season/${SEASON}/ml/experiment`, body);
-  },
-  freeze(body: Record<string, unknown>): Promise<{ idempotent?: boolean; experiment_N?: number; frozen_at?: string; season_id?: string }> {
-    return postJSON(`/season/${SEASON}/freeze`, body);
-  },
-  // ---------------- P11 游戏主控台（D177/B156——D171 四期；game 面 11 端点，唯一出处 = server.py 现读） ----------------
+   },
+   // ---------------- P11 游戏主控台（D177/B156——D171 四期；game 面 11 端点，唯一出处 = server.py 现读） ----------------
   // 读面 6：status/players/leaderboard/report/seasons/player（⛔ secret 公开语义）；
   // 写面 5：open/settle(混合)/archive/register/join（secret 校验）。
   // sid 由调用方传（P11 操作任意赛季——⛔ 钉死 SEASON）。

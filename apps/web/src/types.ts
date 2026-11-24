@@ -244,12 +244,6 @@ export interface LoanActionResult {
   loan_principal: string; interest_accrued: string;
 }
 
-// POST /season/{sid}/freeze
-export interface FreezeResult {
-  idempotent: boolean; season_id: string;
-  experiment_N?: number; frozen_at?: string;
-}
-
 // GET /season/{sid}/manual —— 生成器说明书（docs/02 §7 屏 9——D163/D165/D166）
 // Decimal 字段 = 字符串线格式（D20）——前端原样展示 ⛔ 重算；gate_readings = 服务端 audit 现读注入（D163 ⛔ 硬编码）
 export interface ManualMetricsView {

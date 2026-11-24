@@ -120,7 +120,7 @@ def test_g171_1_attribution_e2e(tmp_path):
         # —— 四单后归因现读（做空前现货手算稳定窗 + short scope 咬点）——
         code, at3 = _get(url + "/season/S2026Q1/attribution/alice")
         assert code == 200 and at3["empty"] is False
-        assert at3["scope"] == "receipted_trades" and at3["behavior_scope"] == "spot"
+        assert at3["scope"] == "receipted_trades+advance_fills" and at3["behavior_scope"] == "spot"
         assert at3["trades"] == 4 and at3["n_bars"] == 3      # 01-06..01-08（首笔以来）
         assert at3["window"] == {"first": "2026-01-06", "last": "2026-01-07"}
         # 瀑布：by_bar==total 逐位 + residual 单列 + total==Σ回执 costs_total
@@ -211,7 +211,7 @@ def test_g171_3_fe_source_anchors():
     assert "行为诊断" in m, "卡标题"
     assert "本季还没有成交——下第一单后" in m, "空态人话（⛔ 假零指标）"
     assert "Odean（1998）样本约 14.8%" in m, "E017 对照人话"
-    assert "挂单到期成交暂未计入" in m, "口径脚注（数据面诚实）"
+    assert "挂单到期成交" in m, "口径脚注（数据面诚实——回执+advance 并源 B273）"
     assert "await renderDiagnosis(host);" in m, "renderAccount 尾接线"
     o = (SRC / "panels-overview.ts").read_text(encoding="utf-8")
     assert "归因详情 → 我的账户" in o, "落差卡尾入口行"
