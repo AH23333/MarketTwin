@@ -5,7 +5,7 @@ import { errText } from "./copy.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
 import { el, fmt, toast, confirmModal } from "./ui.js";
-import type { SettleResult, LeaderboardEntryView } from "./types.js";
+import type { SettleResult, LeaderboardEntryView, ReportView } from "./types.js";
 import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason } from "./panels-core.js";
 
 // ============================================================
@@ -159,7 +159,7 @@ function innerDiag(k: string, v: string): HTMLElement {
 // 面——教学零库表零会话（B178 纪律：完成 = 事实的函数，进度客户端 localStorage
 // 自治）⇒ 他人教学面服务端不可派生，本榜诚实不授（⛔ 假称号——档案面留待教学
 // 进度有服务端存储后再接）。档案不可得 ⇒ 空串（称号诚实缺省 ⛔ 假数据）。
-async function titleFor(mvp: LeaderboardEntryView): Promise<string> {
+async function titleFor(mvp: Pick<LeaderboardEntryView, "player_id">): Promise<string> {
   try {
     const p = await api.player(mvp.player_id);
     const medals = p.seasons.filter((s) => s.medal === "GOLD" || s.medal === "SILVER" || s.medal === "BRONZE").length;
@@ -192,7 +192,7 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
   const settled = SEASON_SETTLED;
   const settledLabel = SEASON_SETTLED_LABEL;
   host.append(panelShell("排行榜", settled
-    ? `终榜 · 已定格——名次不再随交易变动${settledLabel ? `（赛季放榜于 ${settledLabel}）` : ""}`
+    ? `终榜 · 已定格——名次不再随交易变动${settledLabel ? `（赛季放榜于 ${settledLabel}）` : ""}——名次按人类玩家定版，AI 对手以影子行对照（不计名次）`
     : "入季玩家与 AI 对手同池——名次实时计算（每手交易后点 ⟳ 刷新）"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
@@ -212,6 +212,17 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
     lbBtn.textContent = "加载中…";
     try {
       const r = await api.leaderboard(SEASON);
+      // B274/D278（GP-06 备选「bot 影子名次」——放榜面 UX 收口）：SETTLED ⇒ 并取
+      // 定版成绩单（report——名次权威面 GP-06：定版池排除系统 bot），人类玩家按
+      // 定版名次渲染、AI 对手按「影」行穿插对照（不计名次）；report 不可得 ⇒
+      // 诚实降级实时口径（⛔ 假定版名次——名次列如实显示实时名次）。
+      let rep: ReportView | null = null;
+      if (settled) {
+        try { rep = await api.report(SEASON); } catch { rep = null; }
+      }
+      const repRank = new Map<string, number>();
+      if (rep) for (const e of rep.entries) repRank.set(e.player_id, e.rank);
+      const nBots = r.entries.filter((e) => e.is_bot).length;
       out.textContent = "";
       if (r.count === 0) {
         out.append(el("div", { className: "empty", text: "暂无入季玩家——注册并入季（或管理员种 AI 对手）后上榜" }));
@@ -220,12 +231,19 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       // 「我的名次」卡：上榜 / 已登录未入季 / 游客 三分支（⛔ 假数据——诚实缺省）
       const pid = getPlayerId();
       const mine = pid ? r.entries.find((e) => e.player_id === pid) : undefined;
+      const myFinal = pid ? repRank.get(pid) : undefined;
       const myCard = el("div", { className: "card", attrs: { style: "border-color:var(--accent)" } });
-      if (pid && mine) {
+      if (pid && myFinal !== undefined && rep) {
+        myCard.append(
+          el("div", { className: "card-k", text: "我的名次" }),
+          el("div", { className: "card-v", style: "font-size:18px", text: `第 ${myFinal} 名 / 共 ${rep.count} 人（定版）` }),
+          el("div", { className: "hint", text: mine ? `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}${nBots > 0 ? ` · 另对照 ${nBots} 名 AI（影子行——不计名次）` : ""}` : "定版名次如上（实时明细不可得——诚实缺省）" }),
+        );
+      } else if (pid && mine) {
         myCard.append(
           el("div", { className: "card-k", text: "我的名次" }),
           el("div", { className: "card-v", style: "font-size:18px", text: `第 ${mine.rank} 名 / 共 ${r.count} 人` }),
-          el("div", { className: "hint", text: `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}` }),
+          el("div", { className: "hint", text: `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}${settled ? "（定版成绩单不可得——按实时口径显示）" : ""}` }),
         );
       } else if (pid) {
         myCard.append(
@@ -247,6 +265,7 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
         const bannerParts: string[] = [`${r.count} 人入季`];
         if (qEnd) bannerParts.push(`季末 ${qEnd}`);
         bannerParts.push("本榜为最终名次");
+        if (nBots > 0) bannerParts.push(`AI 影子行 ${nBots} 名（不计名次）`);
         const banner = el("div", { className: "card", attrs: { style: "border-color:var(--accent)" } });
         banner.append(
           el("div", { className: "card-k", text: `🏆 ${SEASON} · 放榜` }),
@@ -256,8 +275,9 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       }
       // T-07/刀三（卷 22 R-03 + 卷 17 素材 F）：MVP 首行卡——放榜仪式第二层
       //（置顶展示位）；称号 = titleFor 阶梯派生（N-04——见函数注）。
-      if (settled && r.entries.length > 0) {
-        const mvp = r.entries.find((e) => e.rank === 1);
+      if (settled && (rep ? rep.entries.length > 0 : r.entries.length > 0)) {
+        const mvp = rep ? rep.entries.find((e) => e.rank === 1)
+                        : r.entries.find((e) => e.rank === 1);
         if (mvp) {
           const title = await titleFor(mvp);
           const mvpCard = el("div", { className: "card", attrs: { style: "border-color:var(--warn)" } });
@@ -278,9 +298,15 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       for (const e of r.entries) {
         const tr = el("tr");
         if (pid && e.player_id === pid) tr.className = "lb-me";   // 当前玩家行高亮
-        tr.append(el("td", { className: "mono", text: String(e.rank) }),
+        if (e.is_bot && settled && rep) tr.className = "lb-shadow";   // B274：AI 影子行（dimmed——不计名次）
+        // B274：名次列——SETTLED+report ⇒ 人类定版名次 / AI「影」；RUNNING/降级 ⇒ 实时名次。
+        let rankText: string = String(e.rank);
+        if (settled && rep) rankText = e.is_bot ? "影" : String(repRank.get(e.player_id) ?? "—");
+        const nameTd = el("td", { text: pid && e.player_id === pid ? `${e.display_name}（你）` : e.display_name });
+        if (e.is_bot) nameTd.append(el("span", { className: "lb-ai", text: "AI" }));   // AI 对手旗标（RUNNING 同显）
+        tr.append(el("td", { className: "mono", text: rankText }),
           el("td", { className: "mono", text: e.player_id }),
-          el("td", { text: pid && e.player_id === pid ? `${e.display_name}（你）` : e.display_name }),
+          nameTd,
           el("td", { className: "mono", text: e.nav }),
           el("td", { className: "mono", text: e.debt }),
           el("td", { className: "mono", text: e.equity }));
@@ -290,6 +316,9 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       wrap.append(t);
       out.append(wrap);
       out.append(el("div", { className: "hint", style: "margin-top:8px", text: r.pricing }));
+      if (settled && rep && nBots > 0) {
+        out.append(el("div", { className: "hint", style: "margin-top:4px", text: "「影」= AI 对手影子行——按权益穿插对照，不计入定版名次/段位/奖牌（GP-06 定版池排除 bot）" }));
+      }
     } catch (e) {
       out.textContent = "";
       out.append(el("div", { className: "empty", text: `排行榜不可得：${errText(e)}` }));

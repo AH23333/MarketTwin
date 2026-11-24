@@ -1,0 +1,73 @@
+{
+  "batch": "B274",
+  "date": "2026-11-25",
+  "title": "B274 GP-06 备选「bot 影子名次」落地——放榜面 UX 收口（D278/G174/E121）：leaderboard is_bot 旗标（additive）+ 排行页终榜定版重做（定版名次（report 权威）+ AI 影子行（「影」/dimmed/AI 旗标——不计名次）+ 降级诚实臂）+ G155 ③ 随动 ×1 + 全量 1102/1102 单跑绿——用户方向令转轴：专注用户交互/产品设计、轻过程（单跑 + 变异缩量）",
+  "user_mandate": "继续候选池 + 方向令：「要专注用户交互和产品设计，当前项目是一个游戏，更需要专注这些地方，而不是死磕过程正确性」——主刀选候选池唯一未拍板项「bot 影子名次」（恰为 UX 展示面）；过程面轻量化（全量单跑代替三连、变异矩阵记录不跑、复放保留〔UX 主体验证〕）",
+  "scope_honesty": "运行时榜含 bot 语义 D174/D182 有意不变（server 仅 additive is_bot 旗标）；定版池排除 bot（GP-06/B272）语义不变——本刀只改放榜面呈现：定版名次（report 权威）+ bot 影子行对照（「影」——不计名次）；report 不可得 ⇒ 诚实降级实时口径（⛔ 假定版名次）",
+  "server": {
+    "leaderboard_is_bot": "entries additive is_bot 旗标（bots.is_system_bot 单源判别——handler 内 from api import bots；wire 双点：entries.append 写点 + 响应字典出点）；排序/成员/pricing 零改",
+    "settle_report": "零改（GP-06 定版池排除 bot 在位——G174 ② 锚钉 ⛔ 回潮）"
+  },
+  "fe": {
+    "panels_admin": "renderLeaderboard 放榜面重做：settled 双取 report（定版名次权威面）+ repRank 索引 + 名次列（SETTLED+rep ⇒ 人类定版名次 / AI「影」；RUNNING/降级 ⇒ 实时名次）+ lb-shadow dimmed 行 + lb-ai AI 旗标（RUNNING 同显）+ 副标题影子语义尾注 + 横幅 additive「AI 影子行 N 名（不计名次）」+ 表下图例 + 我的名次卡定版口径（「另对照 N 名 AI」）+ 降级诚实臂两处（名次卡/名次列）；MVP 卡 report 优先（定版 MVP=人类）；titleFor 参数收窄 Pick<...,\"player_id\">",
+    "types": "LeaderboardEntryView.is_bot: boolean",
+    "styles": ".tbl-wrap tr.lb-shadow（opacity .62 + italic）+ .lb-ai 旗标徽章",
+    "g097": "玩家面新文案全人话零治理记号"
+  },
+  "old_gate_followup": "G155 ③ MVP 双门随动 ×1（if (settled && r.entries.length > 0) → if (settled && (rep ? rep.entries.length > 0 : r.entries.length > 0))——定版面优先/降级实时；G155 ①② 三字面原样保留：终榜前缀/本榜为最终名次/MVP 模板）",
+  "gate_g174": {
+    "file": "tests/api/test_g174_b274_shadow_rank.py",
+    "arms": 4,
+    "arm_summary": [
+      "① e2e：alice + 2×buyhold bot 同池（spawn/交易/推进×2）→ leaderboard is_bot 旗标（alice False / bot True ×2）→ 批量结算定版 → report 恰 alice（GP-06 排除 bot——rank 1）→ leaderboard 运行时榜含 bot 语义不变（is_bot 稳定）",
+      "② server 源码锚：B274 注释锚 + bots 单源导入 + is_bot 写点/出点双锚 + settle 定版池排除锚（GP-06 ⛔ 回潮）",
+      "③ FE 源码锚：双取 report + repRank + 「影」名次列 + lb-shadow/lb-ai + 「不计名次」≥4 处 + 副标题 + 降级诚实臂 + 图例 + G155 三字面保留 + G127 三分支保留 + types.ts is_bot + styles.css 双类",
+      "④ js 产物 local 臂（lb-shadow/lb-ai/不计名次/repRank——缺场 skip）"
+    ],
+    "first_pass_corrections": "spawn 回执键 bots[].bot_id（首版误写 player_id ⇒ KeyError——读 server L2559 修正）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA server 撤 is_bot 旗标出点 ⇒ ①红；MB FE 撤 repRank 定版名次 ⇒ ③红；MC FE 撤 lb-shadow/「影」⇒ ③红；MD server settle 撤 bot 排除 ⇒ ①红（report 含 bot）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b274_replay.py + b274_srv.py（scratch 含 BLIND 快照——批量结算 _load_snapshot 前提）",
+    "base": "webdbg274 = apps/web robocopy /MIR 镜像；b274_srv_tmp 启动擦净（生产 DB ⛔ 写破坏）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "seed：open + alice register/join + bots spawn（buyhold×2）+ 建仓 + 推进×2（bot 回合）",
+      "api_shadow_contract：settle 定版 → report 恰 alice rank 1 + leaderboard 3 成员 is_bot=[True,True,False]",
+      "ui_final_board：排行页终榜——影子行 ×2（tr.lb-shadow）+ AI 旗标 ×2 + alice 名次列「1」+ 副标题「名次按人类玩家定版，AI 对手以影子行对照（不计名次）」+ 横幅「本榜为最终名次 · AI 影子行 2 名（不计名次）」+ 图例「影」= AI 对手影子行——按权益穿插对照」+ 机器人·长持 显示名",
+      "pageerrors=0"
+    ]
+  },
+  "full_suite": {
+    "runs": "1×（用户方向令轻过程——单跑代替三连）",
+    "count": 1102,
+    "baseline": "1098（B273 后）+ G174×4",
+    "exit_code": 0,
+    "method": "点计数（regex \\. 计数=1102）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "rankText 推断 string 收窄冲突一轮修（let rankText: string 显式注解）" },
+  "diff_scope": {
+    "packages/api/server.py": "leaderboard handler is_bot 旗标（additive——注释 + import + 写点 + 出点）",
+    "apps/web/src/panels-admin.ts": "renderLeaderboard 放榜面重做 + titleFor 参数收窄",
+    "apps/web/src/types.ts": "LeaderboardEntryView.is_bot",
+    "apps/web/styles.css": ".lb-shadow + .lb-ai",
+    "tests/api/test_g155_rank_ceremony.py": "③ MVP 双门随动 ×1",
+    "tests/api/test_g174_b274_shadow_rank.py": "G174 四臂新闸"
+  },
+  "followup_pool": {
+    "gp02_punpend": "GP-02 a 真折算 / c 冻结期盲测（拍板待用户——b 文案诚实化 B272 已闭合；FE freeze 服务端端点保留待随动重接线）",
+    "gap_two_bar_decomposition": "gap 两段分解条 + gap.py 三盘归因（GP-02/DS-07 冻结盲测簇——设计级拍板待用户；用户方向令下优先级降）",
+    "bot_shadow_rank": "（已闭合——本批 B274 主刀）",
+    "ux_review": "用户方向令开面：玩家旅程 UX 走查（新手引导/反馈链/仪式感——后续批候选）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b274_srv.py",
+    "D:\\tmp\\mt-bt\\b274_replay.py",
+    "D:\\tmp\\mt-bt\\webdbg274\\（apps/web /MIR 镜像）",
+    "D:\\tmp\\mt-bt\\b274_srv_tmp\\（scratch——启动擦净）"
+  ]
+}

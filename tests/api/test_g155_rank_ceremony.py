@@ -80,7 +80,10 @@ def test_g155_2_settled_banner() -> None:
 def test_g155_3_mvp_card() -> None:
     """③ 刀三 MVP 首行卡：置顶展示位 + 双门（settled ∧ entries>0）+ titleFor 接线。"""
     pa = _admin_src()
-    assert "if (settled && r.entries.length > 0) {" in pa, "MVP 卡双门（settled ∧ 有入季者）"
+    # B274/D278 随动（GP-06 备选「bot 影子名次」）：MVP 双门随 report 定版面
+    # （settled ∧ 定版有人）——rep 在 ⇒ 定版 entries 门；降级臂回实时 entries。
+    assert "if (settled && (rep ? rep.entries.length > 0 : r.entries.length > 0)) {" in pa, \
+        "MVP 卡双门（settled ∧ 有入季者——B274 定版面优先/降级实时）"
     assert "👑 本季 MVP · ${mvp.display_name || mvp.player_id}" in pa, "MVP 卡标题（卷 25 刀三）"
     assert "e.rank === 1" in pa, "MVP = rank 1（定版名次单源）"
     assert "border-color:var(--warn)" in pa, "MVP 卡视觉隔离"

@@ -627,6 +627,16 @@ body.guide-open { padding-bottom: 76px; }   /* B199/W11：底轨悬浮遮挡补�
 .tbl-wrap tr.lb-me { background: var(--bg-hover); }
 .tbl-wrap tr.lb-me td { font-weight: 600; }
 
+/* B274/D278：bot 影子名次——放榜面 AI 对照行（dimmed「影」行 ⛔ 计名次）+ AI 旗标 */
+.tbl-wrap tr.lb-shadow { opacity: 0.62; }
+.tbl-wrap tr.lb-shadow td { font-style: italic; }
+.lb-ai {
+  display: inline-block; margin-left: 8px; padding: 0 7px;
+  border-radius: 999px; border: 1px solid var(--line-2);
+  background: var(--bg-2); color: var(--ink-2);
+  font-size: 11px; font-style: normal; line-height: 1.7; vertical-align: 1px;
+}
+
 /* ---------- B213/D220 赛季总览（英雄区/落差区/行动区——游戏性主屏） ---------- */
 .ov-hero { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; }
 .ov-hero-main { flex: 1 1 220px; min-width: 200px; }

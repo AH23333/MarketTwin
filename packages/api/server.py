@@ -1705,6 +1705,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # D184（B173 序四）：事件季估值面覆写（events_enabled=1 ⇒
                     # es——最新收盘事件价；缺省原样透传零漂移）。
                     es = _event_store(con, live_store, sid)
+                    # B274/D278（GP-06 备选「bot 影子名次」）：entries additive
+                    # is_bot 旗标（bots.is_system_bot 单源判别——运行时榜含 bot
+                    # 语义 D174/D182 有意不变；FE 放榜面据此渲染 AI 影子行
+                    # ——SETTLED 终榜 = 定版名次（人类）+ bot 影子对照行）。
+                    from api import bots as _bots
                     rows = con.execute(
                         "SELECT a.player_id, p.display_name FROM account_states a"
                         " JOIN players p ON p.player_id = a.player_id"
@@ -1716,7 +1721,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         nav, debt, equity = _leaderboard_equity(st, es)
                         entries.append({"player_id": r[0], "display_name": r[1],
                                         "nav": nav, "debt": debt,
-                                        "equity": equity})
+                                        "equity": equity,
+                                        "is_bot": _bots.is_system_bot(r[0])})
                     con.close()
                     entries.sort(key=lambda e: (-e["equity"], e["player_id"]))
                     return self._json(200, {
@@ -1724,8 +1730,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "entries": [{"rank": i + 1, "player_id": e["player_id"],
                                      "display_name": e["display_name"],
                                      "nav": str(e["nav"]), "debt": str(e["debt"]),
-                                     "equity": str(e["equity"])}
-                                    for i, e in enumerate(entries)],
+                                     "equity": str(e["equity"]),
+                                     "is_bot": e["is_bot"]}
+                                     for i, e in enumerate(entries)],
                         "pricing": "定价 = 最新收盘价现读（无行情标的按持仓成本估值）"})
                 if len(parts) == 3 and parts[0] == "season" and parts[2] == "report":
                     # D176（B155 三期刀一）：结算成绩单读端点（⛔ secret——

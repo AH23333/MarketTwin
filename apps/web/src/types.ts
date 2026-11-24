@@ -357,7 +357,9 @@ export interface SeasonPlayersView {
   players: Array<{ player_id: string; display_name: string }>;
 }
 
-// GET /season/{sid}/leaderboard（D174——真玩家池 equity 排行；无 live_store 503）
+// GET /season/{sid}/leaderboard（D174——真玩家池 equity 排行；无 live_store 503；
+// B274/D278——is_bot 旗标（bots.is_system_bot 单源）：运行时榜含 AI 对手语义
+// 不变，放榜面据此渲染影子行）
 export interface LeaderboardEntryView {
   rank: number;
   player_id: string;
@@ -365,6 +367,7 @@ export interface LeaderboardEntryView {
   nav: string;
   debt: string;
   equity: string;
+  is_bot: boolean;
 }
 export interface LeaderboardView {
   season_id: string;
