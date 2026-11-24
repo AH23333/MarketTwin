@@ -4,7 +4,7 @@ import { api, SRC, getSecret, getAuthToken } from "./api.js";
 import { errText } from "./copy.js";
 import { el, toast } from "./ui.js";
 import type { GeneratorManualView, MlDatasetView, MlDatasetRow, MlWeight } from "./types.js";
-import { panelShell, card } from "./panels-core.js";
+import { panelShell, card, syncSeasonStatus, SEASON_SETTLED } from "./panels-core.js";
 
 // ============================================================
 // P9 生成器说明书（docs/02 §7 屏 9——D163 三期/D165/D166）
@@ -12,6 +12,22 @@ import { panelShell, card } from "./panels-core.js";
 export async function renderManual(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("生成器说明书", "赛季结束后揭示：生成器家族、噪声底、基准分布与完美前视上界"));
+  // B270/P2③：RUNNING 季 ⛔ 揭示面提前暴露（B267 走查实锤：S2026Q4 进行中生成器
+  // 家族 L1-bootstrap+L2-GARCH(MS)/五基准/Oracle SHARPE 13.5 全显——「赛季结束后
+  // 揭示」承诺 vs 现行暴露）；已授权裁决：SETTLED 后全显（ARCHIVED 同归定版全显）。
+  // 状态源 syncSeasonStatus 单源（只读横幅同源 ⛔ 第二套现读）；file 模式 = 定版
+  // 快照档（manual.json 为 season e2e settle 产物）⛔ 闸。
+  if (SRC === "api") {
+    await syncSeasonStatus();
+    if (!SEASON_SETTLED) {
+      const lock = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
+      lock.append(
+        el("div", { className: "card-k", text: "本季进行中——揭示面未开放" }),
+        el("p", { className: "hint", text: "生成器家族、噪声底、基准分布与完美前视上界将在本季结算后揭示——进行中的赛季不提前透露。" }));
+      host.append(lock);
+      return;
+    }
+  }
   let m: GeneratorManualView;
   try {
     m = await api.manual();

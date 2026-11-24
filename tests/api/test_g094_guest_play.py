@@ -115,7 +115,7 @@ def test_g094_guest_no_achievement_and_quest_honest(srv):
     code, st = _req(url + "/teaching/quest/S2026Q1/mvp-player")
     assert code == 200                                        # 公开面 ⛔ secret
     assert [q["passed"] for q in st["quests"]] == [False, False, False, False]
-    assert st["quests"][0]["evidence"] == "尚未注册或尚未入季（注册、入季两步都要完成）"
+    assert st["quests"][0]["evidence"] == "尚未注册（到「我的·账号」注册保留战绩——游客演示账户的操作不计入）"   # B270/P2① 两态拆分随动（意图不变：游客如实未注册）
     assert st["quests"][1]["evidence"] == "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）"
     assert _req(url + "/player/mvp-player")[0] == 404         # 无主档案/成就面不可见
 

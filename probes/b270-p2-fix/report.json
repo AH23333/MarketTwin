@@ -1,0 +1,88 @@
+{
+  "batch": "B270",
+  "date": "2026-11-24",
+  "title": "B267 发现池 P2 四刀（D274/G170/E117）——① 任务 1 两态拆分（未注册 vs 已注册未入季）② SETTLED 季封存轨 + guest toast 上下文 ③ 生成器说明书 RUNNING 季揭示面闸 ④ /seasons 入季数与名单同口径——全量 1086/1086 两连绿",
+  "user_mandate": "继续（B267 发现池修复批序三——「继续，全部按你推荐的方案决策」授权线）",
+  "fixes": {
+    "p2_1_join_two_state_split": {
+      "finding": "任务 1 evidence 合并串「尚未注册或尚未入季」对刚注册者不可区分——入季引导无从跟进（B267 走查实锤）",
+      "fix": "teaching.py quest_status registered/joined 两事实分参 + 三态 evidence：joined 全 →「已注册并入季」/ 仅 registered →「已注册，尚未入季（到「我的·账号」或「游戏主控台」点入季——初始资金 100 万到账）」/ 未注册 →「尚未注册（到「我的·账号」注册保留战绩——游客演示账户的操作不计入）」；passed = registered ∧ joined（D191 语义不变）；server.py 接线 registered=_reg, joined=_row is not None 分传"
+    },
+    "p2_2_settled_guide_rail": {
+      "finding": "SETTLED 季（S2026Q1 回看）仍亮任务 1「注册并入季」+「去做 →」CTA——join 闸 = RUNNING（D172）⇒ 死路轨（B267 走查 shot 22 实锤）+ 登录态 guest toast「用演示账户买第一单」错上下文",
+      "fix": "refreshGuide 先行闸（await syncSeasonStatus() 现读防首刷竞态 + seq 竞态防 + SEASON_SETTLED 分支接管）→ renderSettledGuide 封存轨：「本季已结算（回看模式）——${SEASON} 任务链已封存」+ 有用 CTA「看排行榜 →」（本季战绩定版可查 ⛔ 死路）；guest 按钮 toast 上下文修正：getAuthToken() ? 「已进入」: 「已进入——用演示账户买第一单试试」"
+    },
+    "p2_3_manual_reveal_gate": {
+      "finding": "S2026Q4 进行中生成器说明书全显（家族 L1-bootstrap+L2-GARCH(MS)/五基准/Oracle SHARPE 13.5——B267 走查 shot 19 实锤）vs「赛季结束后揭示」承诺；已授权裁决：SETTLED 后全显（ARCHIVED 同归定版全显）",
+      "fix": "panels-lab.ts renderManual api 模式先行闸（状态源 syncSeasonStatus 单源 ⛔ 第二套现读）：RUNNING → 锁定卡「本季进行中——揭示面未开放」+「生成器家族、噪声底、基准分布与完美前视上界将在本季结算后揭示——进行中的赛季不提前透露。」；SETTLED/ARCHIVED 全显；file 模式 ⛔ 闸（manual.json = season e2e settle 产物定版档）",
+      "form_evolution": "首版锁定卡 hint 含「⛔」记号——G097② 禁词闸咬中（玩家面 ⛔ 治理记号）→ 改写人话（全量首轮 G094/G097 双红复放后修正——本批唯一回炉）"
+    },
+    "p2_4_seasons_count_consistency": {
+      "finding": "console /seasons player_count 原裸 COUNT(account_states) 把 mvp-player 演示行计入——入季数 8 vs 名单/排行 7 差一（B267 走查实锤）",
+      "fix": "/seasons 计数子查询改 players ⋈ account_states 内连（COUNT(*) FROM account_states a JOIN players p ON p.player_id = a.player_id WHERE a.season_id = s.season_id）——名单/排行/定版同口径"
+    }
+  },
+  "gate_g170": {
+    "file": "tests/api/test_g170_b270_p2_quartet.py",
+    "arms": 4,
+    "arm_summary": [
+      "① 两态拆分源码锚（分参签名 + 三态 evidence + passed 合取 + 合并串负锚 teaching/server 双面 + 接线分传锚）",
+      "② 封存轨源码锚（renderSettledGuide + 封存文案 + 排行榜 CTA + 先行闸 + toast 上下文）+ main.js local 臂",
+      "③ RUNNING 闸源码锚（api 先行闸 + 锁定卡标题/文案）+ panels-lab.js local 臂",
+      "④ 入季数同口径行为 e2e（alice 入季 + mvp-player 演示行直插 → player_count == 名单长 == 1）+ 内连子查询源码锚"
+    ],
+    "first_pass_corrections": "①臂负锚咬 teaching.py docstring 逐字引用合并串（G169 教训重演）→ 注释改写避开；③臂 hint 被 G097② 咬（⛔ 记号玩家面）→ 改写人话 + G170③ 锚随动"
+  },
+  "adjacent_gate_followup": {
+    "G093": "新增 test_g093_quest_join_two_state（三态递进：未注册 → 仅注册 → 注册并入季——evidence[0] 逐态断言）+ alice 未注册臂 evidence 随动新串",
+    "G094": "guest quest honest 臂 evidence 随动新态一串（意图不变：游客如实未注册）",
+    "G097": "本批被咬方——锁定卡 hint ⛔ 记号泄漏 → 源头改写（G097 自身零改）",
+    "G081": "考古实锤：player_count 测试用注册玩家口径——JOIN 改动不需随动"
+  },
+  "mutations": {
+    "script": "D:\\tmp\\mt-bt\\b270_mutations.py",
+    "MA_two_state_merged_back": "teaching.py 态二 evidence 还原合并旧串 ⇒ ①红（G093 两态臂同咬）→ 还原复绿",
+    "MB_settled_gate_removed": "main.ts 撤 refreshGuide settled 先行闸 ⇒ ②红 → 还原复绿",
+    "MC_manual_gate_removed": "panels-lab.ts 撤 RUNNING 闸（if (false)）⇒ ③红 → 还原复绿",
+    "MD_bare_count_restored": "server.py 还原裸 COUNT（拆 players 内连）⇒ ④红 → 还原复绿",
+    "final": "4/4 独立独咬 + 还原后双绿"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b270_replay.py",
+    "base": "fresh webdbg270（apps/web emit 副本 + G097 咬后 hint 改写重 emit）",
+    "mode": "游客态零写（⛔ 不动注册账号——b268fix-7708e6/b268-pass-789/b267e2e-713b2a 维持禁重复注册）",
+    "verdict": "PASS",
+    "running_season": "S2026Q4：manual 锁定卡「本季进行中——揭示面未开放」+ 揭示面 ⛔ 渲染（CUM_RET/Oracle 不在场——面板域断言）；封存轨 ⛔（引导正常态）",
+    "settled_season": "S2026Q1：封存轨「本季已结算（回看模式）——S2026Q1 任务链已封存」+「看排行榜 →」+「去做 →」退场；manual 全显（CUM_RET/Oracle 完美前视上界在场）",
+    "count_parity": "[('S2026Q1', 6, 6), ('S2026Q4', 10, 10)]——player_count == 名单长（全季）",
+    "quest_three_state": "PASS（mvp-player evidence 态一在位；合并串零回潮）",
+    "pageerrors": 0,
+    "db_writes": "零（游客只读）"
+  },
+  "full_suite": {
+    "runs": "2× EXIT=0 两连绿",
+    "count_each": 1086,
+    "baseline": "1081（B269 后）+ G093 两态臂 ×1 + G170 ×4",
+    "first_round_note": "首轮两跑各 1086 计数一致但 G094/G097 红（本批因果——quest 旧串/禁词泄漏，非瞬态）→ 随动修正后重跑两连绿",
+    "exit_code": 0,
+    "method": "点计数（%] 行核心段长度求和）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0" },
+  "diff_scope": {
+    "packages/api/teaching.py": "quest_status registered 参数 + 三态 evidence（刀①）",
+    "packages/api/server.py": "quest 接线分传（~L1396）+ /seasons player_count JOIN players（刀①④）",
+    "apps/web/src/main.ts": "renderSettledGuide + refreshGuide 先行闸 + guest toast 上下文（刀②）",
+    "apps/web/src/panels-lab.ts": "renderManual RUNNING 锁定闸 + import（刀③）",
+    "tests/api/test_g093_tutorial_quests.py": "两态臂新增 + alice 臂随动",
+    "tests/api/test_g094_guest_play.py": "evidence 随动",
+    "tests/api/test_g170_b270_p2_quartet.py": "G170 四臂新闸"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b270_mutations.py",
+    "D:\\tmp\\mt-bt\\b270_replay.py",
+    "D:\\tmp\\mt-bt\\b270_probe.py",
+    "D:\\tmp\\mt-bt\\b270_full.py",
+    "D:\\tmp\\mt-bt\\webdbg270\\（fresh 副本）",
+    "D:\\tmp\\mt-bt\\b270_replay_out\\"
+  ]
+}

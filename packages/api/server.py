@@ -1362,14 +1362,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if len(parts) == 4 and parts[0] == "teaching" and parts[1] == "quest":
                     # D190（B181 第一局任务链）：真实流程引导状态现读（公开面 ⛔
                     # secret——teaching 同族；完成态 = 真实库派生 ⛔ 打卡制：
-                    # joined = 注册 ∧ 入季（players + account_states 双行）/
+                    # registered = players 行 / joined = account_states 行 /
                     # first_trade = achievements 落账 / loan_principal = 账户
-                    # 贷款本金——三事实现读入纯函数 teaching.quest_status；
+                    # 贷款本金——四事实现读入纯函数 teaching.quest_status；
                     # 未注册/未入季 = 全未完成事实如实（⛔ 400——引导面要的就是
-                    # 「先去做」状态）。D191（B183）：joined 补注册闸——游客
+                    # 「先去做」状态）。D191（B183）：注册闸——游客
                     # （mvp-player）写面开放后 account_states 可有行但 players
                     # 永无行（保留字 ⛔ 注册）⇒ 单 account_states 谓词会把游客
-                    # 成交误判 Q1 完成——注册 ∧ 入季双事实才算。
+                    # 成交误判 Q1 完成——注册 ∧ 入季双事实才算（passed 取合取）。
+                    # B270/P2①：两事实分传——evidence 三态拆分（尚未注册/已注册
+                    # 未入季/已注册并入季——B267 走查实锤合并串对刚注册者困惑）。
                     sid, pid = parts[2], parts[3]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
@@ -1388,7 +1390,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "SELECT 1 FROM achievements WHERE player_id=?"
                         " AND achievement_id='first_trade' AND season_id=?",
                         (pid, sid)).fetchone() is not None
-                    qs = quest_status(joined=_reg and _row is not None,
+                    # B270/P2①：registered/joined 两事实分传入纯函数（quest_status
+                    # 三态 evidence 拆分——「尚未注册」vs「已注册未入季」分立）；
+                    # passed = registered ∧ joined（D191 语义不变——游客 ⛔ 冒充）。
+                    qs = quest_status(registered=_reg,
+                                      joined=_row is not None,
                                       first_trade=ft,
                                       loan_principal=_D(_row[0]) if _row is not None
                                       else _D(0))
@@ -1651,10 +1657,15 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # 不在列表——未受状态机管如实 ⛔ 虚构行）。
                     con = sqlite3.connect(str(db_path))
                     _ensure_schema(con)
+                    # B270/P2④：入季数与名单/排行/定版同口径（players ⋈
+                    # account_states 内连——隐式缺省玩家 mvp-player 演示行 ⛔ 计入；
+                    # B267 走查实锤：console 入季数 8 vs 名单/排行 7 差一——原
+                    # COUNT(account_states) 把游客演示行计入）。
                     rows = con.execute(
                         "SELECT s.season_id, s.status, s.opened_at, s.settled_at,"
                         " s.archived_at,"
                         " (SELECT COUNT(*) FROM account_states a"
+                        "  JOIN players p ON p.player_id = a.player_id"
                         "  WHERE a.season_id = s.season_id),"
                         " (SELECT COUNT(*) FROM season_results r"
                         "  WHERE r.season_id = s.season_id)"

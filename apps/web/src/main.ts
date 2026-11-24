@@ -185,7 +185,9 @@ function entryGate(): void {
   const guestBtn = el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（演示账户）" });
   guestBtn.addEventListener("click", () => {
     closeEntry();
-    toast("已进入——用演示账户买第一单试试", "info");   // B201/C3：已在交易台——不再指路
+    // B270/P2②：toast 上下文修正——已登录玩家（token 在场）点游客直进 ⛔「用演示
+    // 账户」话术（玩家上下文未换——错上下文实锤：B267 走查定版站登录态见此 toast）。
+    toast(getAuthToken() ? "已进入" : "已进入——用演示账户买第一单试试", "info");   // B201/C3：已在交易台——不再指路
   });
   box.append(guestBtn);
 
@@ -323,12 +325,33 @@ function renderQuestGuide(rail: HTMLElement, q: TutorialQuest): void {
   railSetVisible(rail, true);
 }
 
+// B270/P2②：SETTLED/ARCHIVED 季封存轨——本季任务链已封存（join 闸 = RUNNING——D172），
+// 「注册并入季」+ 去做 CTA = 死路（B267 走查实锤：定版季回看仍亮任务 1 指引入季）；
+// 有用 CTA 换「看排行榜」（本季战绩定版可查 ⛔ 死路）。
+function renderSettledGuide(rail: HTMLElement): void {
+  rail.textContent = "";
+  const steps = el("div", { className: "guide-steps" });
+  steps.append(
+    el("span", { className: "guide-step now", text: `本季已结算（回看模式）——${SEASON} 任务链已封存` }),
+    el("span", { className: "guide-task", text: "本季战绩已定版（排行榜可查最终名次）；新季开赛后新手引导自动恢复。" }),
+  );
+  rail.append(el("span", { className: "guide-brand", text: "新手引导" }), steps);
+  rail.append(guideGoBtn("看排行榜 →", "p-leaderboard"));
+  appendGuideClose(rail);
+  railSetVisible(rail, true);
+}
+
 async function refreshGuide(): Promise<void> {
   if (SRC !== "api" || guideDismissed) { spotlightClear(); return; }
   const entry = document.getElementById("entry-root");
   if (entry && !entry.hidden) { spotlightClear(); return; }   // 开局页开着——轨让位（closeEntry 同点再刷）
   const seq = ++guideSeq;
   const rail = guideRailEl();
+  // B270/P2②：SETTLED/ARCHIVED 季先行闸（状态源 syncSeasonStatus 单源——只读横幅
+  // 同源 ⛔ 第二套现读；await 现读防首刷竞态）——封存轨接管，join 类任务轨 ⛔ 渲染。
+  await syncSeasonStatus();
+  if (seq !== guideSeq) return;
+  if (SEASON_SETTLED) { spotlightClear(); renderSettledGuide(rail); return; }
   try {
     const pid = getPlayerId();
     if (!pid) {

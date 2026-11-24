@@ -307,19 +307,27 @@ QUESTS: list[dict] = [
 ]
 
 
-def quest_status(*, joined: bool, first_trade: bool,
+def quest_status(*, registered: bool, joined: bool, first_trade: bool,
                  loan_principal: Decimal) -> "list[dict]":
-    """第一局任务链状态（纯函数 ⛔ I/O——真实三事实入参 → 逐任务 passed/evidence
-    派生；server.py 接线现读：joined = 注册 ∧ 入季（players + account_states
-    双行——D191 游客成交 ⛔ 冒充完成）/ first_trade = achievements first_trade
-    落账 / loan_principal = 账户贷款本金现读）。毕业关 = 前两必做合取派生
-    （B195/E3：借钱关转选修 ⛔ 拦毕业——⛔ 独立打卡态，无第二事实源）。"""
-    done2 = joined and first_trade
-    passed = {"join": joined, "first_fill": first_trade,
+    """第一局任务链状态（纯函数 ⛔ I/O——真实四事实入参 → 逐任务 passed/evidence
+    派生；server.py 接线现读：registered = players 行在场 / joined = account_states
+    行在场（passed = registered ∧ joined——D191 游客成交 ⛔ 冒充完成）/
+    first_trade = achievements first_trade 落账 / loan_principal = 账户贷款
+    本金现读）。毕业关 = 前两必做合取派生（B195/E3：借钱关转选修 ⛔ 拦毕业
+    ——⛔ 独立打卡态，无第二事实源）。B270/P2①：任务 1 两态拆分——
+    「尚未注册」与「已注册未入季」evidence 分立（B267 走查实锤：原合并一句
+    两态不区分——刚注册者无入季引导）。"""
+    done2 = registered and joined and first_trade
+    passed = {"join": registered and joined, "first_fill": first_trade,
               "loan": loan_principal > 0, "graduation": done2}
+    if registered and joined:
+        join_ev = "已注册并入季"
+    elif registered:
+        join_ev = "已注册，尚未入季（到「我的·账号」或「游戏主控台」点入季——初始资金 100 万到账）"
+    else:
+        join_ev = "尚未注册（到「我的·账号」注册保留战绩——游客演示账户的操作不计入）"
     evidence = {
-        "join": "已注册并入季" if joined
-                else "尚未注册或尚未入季（注册、入季两步都要完成）",
+        "join": join_ev,
         "first_fill": "成就「赛季首笔交易」已落账" if first_trade
                       else "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
         "loan": f"当前借款本金 {loan_principal}",

@@ -113,7 +113,8 @@ def test_g093_quest_chain_happy_path(srv):
     code, st = _quest(url, "alice")                          # 未注册——事实如实
     assert code == 200                                        # 公开面 ⛔ secret
     assert _flags(st) == [False, False, False, False]
-    assert _evidence(st) == ["尚未注册或尚未入季（注册、入季两步都要完成）",
+    # B270/P2① 随动：两态拆分后未注册态 evidence（原合并串「尚未注册或尚未入季」退场）
+    assert _evidence(st) == ["尚未注册（到「我的·账号」注册保留战绩——游客演示账户的操作不计入）",
                              "成就「赛季首笔交易」未落账（成交口径——游客演示账户的成交不计入）",
                              "当前借款本金 0",
                              "必做任务（注册并入季、第一笔成交）尚未全部完成"]
@@ -150,6 +151,26 @@ def test_g093_quest_chain_happy_path(srv):
     from api.teaching import list_levels
     assert lv["levels"] == list_levels()
     assert len(lv["levels"]) >= 13                            # 15 关链健在（D188 降级 ⛔ 破坏）
+
+
+def test_g093_quest_join_two_state(srv):
+    """B270/P2①：任务 1 两态拆分——「尚未注册」与「已注册未入季」evidence 分立
+    （B267 走查实锤：合并串「尚未注册或尚未入季」对刚注册者不可区分——入季引导
+    无从跟进）；passed 语义不变（registered ∧ joined 合取——D191 游客 ⛔ 冒充）；
+    三态递进：未注册 → 仅注册 → 注册并入季。"""
+    url = srv
+    code, st = _quest(url, "grace")                            # 态一：未注册
+    assert code == 200 and _flags(st) == [False, False, False, False]
+    assert _evidence(st)[0] == "尚未注册（到「我的·账号」注册保留战绩——游客演示账户的操作不计入）"
+    assert _post(url + "/player/register",
+                 {"player_id": "grace", "display_name": "Grace"})[0] == 200
+    code, st = _quest(url, "grace")                            # 态二：已注册未入季（本刀核心）
+    assert code == 200 and _flags(st) == [False, False, False, False]
+    assert _evidence(st)[0] == "已注册，尚未入季（到「我的·账号」或「游戏主控台」点入季——初始资金 100 万到账）"
+    assert _post(url + "/season/S2026Q1/join", {"player_id": "grace"})[0] == 200
+    code, st = _quest(url, "grace")                            # 态三：已注册并入季
+    assert code == 200 and _flags(st) == [True, False, False, False]
+    assert _evidence(st)[0] == "已注册并入季"
 
 
 def test_g093_quest_reject_is_a_lesson(srv):
