@@ -135,6 +135,11 @@ export interface AccountStateView {
   maintenance_ratio?: string | null;
   loan_principal: string; loan_interest_accrued: string;
   pending_orders: PendingOrderView[];
+  // B275/走查 UX 伤收口：游戏进度游标 + 游标后首个有 bar 交易日（服务端 additive
+  // ——旧响应缺键 ⇒ 降级原逻辑）。last_action_date '' = 首动作前；next_trade_day
+  // null = 首动作前/数据前沿外。缺省信号日/推进日据此锚定 ⛔ 与 LIVE max 脱节。
+  last_action_date?: string;
+  next_trade_day?: string | null;
   margin_ratio: string | null;
   nav: string;
   debt: string;      // D246/NC-04：负债合计（本金+应计息）

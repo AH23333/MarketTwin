@@ -1616,11 +1616,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "maintenance_ratio": _smr,              # B251/T-02：维保比例仪表（空头 0 ⇒ None）
                         "loan_principal": str(st.loan_principal),
                         "loan_interest_accrued": str(st.loan_interest_accrued),
-                        "pending_orders": _pending_view(st),
+                         "pending_orders": _pending_view(st),
+                         "last_action_date": st.last_action_date,   # B275/走查 UX 伤：游戏进度游标 additive（'' = 首动作前——前端缺省信号日据此锚定，⛔ 与 LIVE max 脱节致首单跳日 400）
+                         "next_trade_day": _next_bar_day(_es_acct, live_store,
+                                                         st.last_action_date),   # B275：游标后全市场首个有 bar 交易日（None = 首动作前/前沿外——推进缺省日权威源）
                          "margin_ratio": str(_ratio) if _ratio is not None else None,
-                        "nav": str(st.nav()),
-                        "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
-                        "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
+                         "nav": str(st.nav()),
+                         "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
+                         "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
                 if len(parts) in (3, 4) and parts[0] == "season" \
                         and parts[2] == "loan":
 

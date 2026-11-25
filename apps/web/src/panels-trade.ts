@@ -29,21 +29,29 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   } catch (e) { toast(`账户读取失败：${errText(e)}`, "err"); return; }
   // B183（D191 序三）：缺省信号日 = LIVE 库内最大交易日 − 1 天（dataHealth 现读——
   // 公开面 ⛔ secret）；不可达 ⇒ recentTradeDate() 日历昨日兜底（原缺省全量降级路径）。
-  let sigDefault = recentTradeDate().toISOString().slice(0, 10);
-  try {
-    const dh = await api.dataHealth();
-    const liveMax = dh.sources
-      .filter((s) => s.board === "LIVE" && /^\d{4}-\d{2}-\d{2}/.test(s.max_ts))
-      .map((s) => s.max_ts.slice(0, 10))
-      .sort();
-    if (liveMax.length) {
-      // UTC 锚（Z 后缀）：本地时区锚 + toISOString 会在 UTC+8 回退一天（B183 走查
-      // 实锤：max 11-13 算出 11-11——本地 00:00 = UTC 前日 16:00）。日期纯串面 ⛔ 时区。
-      const d = new Date(liveMax[liveMax.length - 1] + "T00:00:00Z");
-      d.setUTCDate(d.getUTCDate() - 1);
-      sigDefault = d.toISOString().slice(0, 10);
-    }
-  } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
+  // B275/走查 UX 伤收口：游戏进度游标（account.last_action_date——服务端 additive）
+  // 已起 ⇒ 缺省信号日 = 游标当日（次日成交恰 = 跳日闸放行的最远日）——游标与
+  // LIVE max 脱节时〔世界只推进到 01-07 而表单仍填 LIVE max − 1 = 01-15〕首单
+  // 必 400 跳日拒，游客首笔买入即断链（b275 走查实锤）。游标 ''（首动作前）⇒
+  // 维持 LIVE max − 1 原逻辑（首笔全史任选——B257 拍板语义零漂移）。
+  const progress = S.acct.last_action_date ?? "";
+  let sigDefault = progress || recentTradeDate().toISOString().slice(0, 10);
+  if (!progress) {
+    try {
+      const dh = await api.dataHealth();
+      const liveMax = dh.sources
+        .filter((s) => s.board === "LIVE" && /^\d{4}-\d{2}-\d{2}/.test(s.max_ts))
+        .map((s) => s.max_ts.slice(0, 10))
+        .sort();
+      if (liveMax.length) {
+        // UTC 锚（Z 后缀）：本地时区锚 + toISOString 会在 UTC+8 回退一天（B183 走查
+        // 实锤：max 11-13 算出 11-11——本地 00:00 = UTC 前日 16:00）。日期纯串面 ⛔ 时区。
+        const d = new Date(liveMax[liveMax.length - 1] + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() - 1);
+        sigDefault = d.toISOString().slice(0, 10);
+      }
+    } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
+  }
 
   // B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的最新行情——
   // 「股票代码还要自己找，来回切换麻烦」痛点收口（点选 ⛔ 手填黑箱）。
@@ -405,10 +413,18 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   // 挂单推进
   // B187（D11）：推进缺省日 = 信号日 + 1 天（UTC 锚——日期纯串面 ⛔ 时区，B183 同款）；
   // 原缺省 = 信号日本日 ⇒ 首次推进目标日早于成交日，空转无任何说明（隐性游戏钟）。
+  // B275/走查 UX 伤收口：服务端权威 next_trade_day（account additive——游标后全市场
+  // 首个有 bar 交易日，即跳日闸恰好放行的推进日）在场 ⇒ 优先用之；缺键/前沿外
+  // （null）⇒ 信号日 + 1 兜底（B187 原逻辑零漂移——旧响应兼容）。
   const advDefault = new Date(sigDefault + "T00:00:00Z");
   advDefault.setUTCDate(advDefault.getUTCDate() + 1);
+  let advDefaultStr = advDefault.toISOString().slice(0, 10);
+  const advNext = S.acct.next_trade_day;
+  if (typeof advNext === "string" && /^\d{4}-\d{2}-\d{2}$/.test(advNext)) {
+    advDefaultStr = advNext;
+  }
   const advRow = el("div", { className: "row", style: "margin-top:12px;padding-top:12px;border-top:1px solid var(--line-1)" });
-  const advDay = el("input", { attrs: { type: "date", value: advDefault.toISOString().slice(0, 10), "aria-label": "推进目标日" } }) as HTMLInputElement;
+  const advDay = el("input", { attrs: { type: "date", value: advDefaultStr, "aria-label": "推进目标日" } }) as HTMLInputElement;
   const advBtn = el("button", { text: "推进挂单", className: "btn" });
   advRow.append(el("span", { className: "hint", text: "推进目标日（时间随推进前进——挂单按交易日逐日撮合）：" }), advDay, advBtn);
   formCard.append(advRow);

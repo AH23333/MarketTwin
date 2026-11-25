@@ -1,0 +1,77 @@
+{
+  "batch": "B275",
+  "date": "2026-11-25",
+  "title": "B275 玩家旅程 UX 走查开面——游客首单跳日断链收口（D279/G175/E122）：走查方法论（第一视角 Playwright 全旅程 + 截图/文案 dump/错误三通道）捕获游客买入 400 + 推进 400（缺省信号日 LIVE max−1 与游戏进度游标脱节）⇒ /account additive 两键（last_action_date/next_trade_day）+ FE 缺省锚定游标 + 全量 1106/1106 单跑绿——用户方向令「专注用户交互和产品设计」首个专项批",
+  "user_mandate": "用户令「继续自检用户交互和产品设计面」（B274 方向令延续——专注用户交互/产品设计 ⛔ 死磕过程正确性）：B275 = 玩家旅程 UX 走查开面——第一视角走查取证 → 审计定问题清单 → 修明确 UX 伤 → 棘轮 + 台账 + 两提交",
+  "walkthrough": {
+    "method": "scratch fixture（b275_srv.py——生产 DB ⛔ 写）+ Playwright 第一视角全旅程（入口 → 游客 → 交易 → 注册 → 入季 → 交易 → 教学 → 移动端 390×844 → settle → SETTLED 腿）+ 每步截图（25 张 shots275）+ innerText 文案 dump（txt_*）+ pageerror/console/HTTP≥400 三通道收集",
+    "findings": [
+      "P0（主刀修）：游客首笔买入 HTTP 400 + 推进 HTTP 400——交易台缺省信号日 = LIVE max − 1（B183/D191 = 01-15）与游戏进度游标（B257/V-02 last_action_date = 01-07，走查种子推进×2 后）脱节 ⇒ 跳日闸拒单：「信号日 2026-01-15 的成交日（2026-01-16）超出游戏进度 2026-01-07 的下一交易日 2026-01-08（跳日 ⛔）」——「游客直接玩」承诺首步断链（probe2 复现根因闭环：无种子世界 200 / 已推进世界 400 ⇒ 根因 = 缺省日与游标脱节非权限闸）",
+      "走查脚本 bug ×2（非 app 错）：make_profile 选择器 #auth-join-row input 不存在（注册后 doLogin→ensurePlayerContext 已自动建档——档案输入在 profCard）；SETTLED 腿新 context 无 token ⇒「继续游戏」超时（应复用 storage_state）",
+      "环境差异非 bug：HTTP 404 /probes/teaching-demo（scratch 无演示数据——真实部署有）",
+      "健康面：help 面板/教学任务/榜单口径行/游客名次卡三分支（G127）文案健康；auth 面板信息架构清晰；零 pageerror"
+    ]
+  },
+  "fix": {
+    "root_cause": "FE 缺省信号日取 dataHealth LIVE max − 1（数据面）而跳日闸锚 account.last_action_date（游戏进度面）——两面无通道：/account 响应不带游标 ⇒ FE 无从得知 01-07，首单必 400",
+    "server": "GET /season/{sid}/account additive 两键：last_action_date（游戏进度游标——'' = 首动作前）+ next_trade_day（_next_bar_day 单源——游标后全市场首个有 bar 交易日；None = 首动作前/前沿外）；跳日闸语义零改（B257/V-02 ⛔ 回潮锚在 G175 ②）",
+    "fe_defaults": "panels-trade.ts：游标已起 ⇒ 缺省信号日 = 游标当日（次日成交恰 = 跳日闸放行最远日）；游标 '' ⇒ LIVE max − 1 原逻辑（首笔全史任选 B257 拍板语义零漂移）；推进缺省日 next_trade_day 权威优先（形校验）⇒ 缺键/前沿外 ⇒ 信号日 + 1 兜底（B187 零漂移）；types.ts AccountStateView 两可选键（旧响应缺键降级）"
+  },
+  "gate_g175": {
+    "file": "tests/api/test_g175_b275_progress_defaults.py",
+    "arms": 4,
+    "arm_summary": [
+      "① e2e：additive 两键全态（首动作前 ''/None → 推进 01-06 后 01-06/01-07 全市场相邻口径 → 前沿 01-09 后 None）+ 缺省导出订单过闸（游标日买入 ⇒ exec == next_trade_day ⇒ 200 真成交——走查断链场景根除）",
+      "② server 源码锚：account B275 注释锚 + last_action_date/next_trade_day 出点 + 跳日闸双文案 ⛔回潮锚（B257 在位）",
+      "③ FE 源码锚：progress 读取（?? 兜底）+ sigDefault 游标优先 + if (!progress) 短路 LIVE max − 1 + B183 兜底保留 + advNext 形校验优先 + B187 兜底保留 + types.ts 两可选键",
+      "④ js 产物 local 臂（last_action_date/next_trade_day——缺场 skip）"
+    ],
+    "first_pass_corrections": "无（四臂首跑绿）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA server 撤两键出点 ⇒ ①红；MB FE 撤 progress 短路（回 LIVE max − 1 直取）⇒ ③红；MC FE 撤 next_trade_day 优先（回信号日 + 1 直取）⇒ ③红；MD server 撤跳日闸 ⇒ G159 红"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b275_replay.py + b275_srv.py + webdbg275（apps/web robocopy /MIR 镜像——修后代码）；首跑走查 b275_walk.py 证据（shots275 25 张 + b275_walk_out txt_*）留档（walk 脚本后因 PS 5.1 Get-Content ANSI 重编码损坏中文——教训：改含中文脚本用 write 工具 ⛔ PS 管道重写）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "guest_defaults_from_cursor：游客交易台缺省信号日 = 游标 2026-01-07（修前 2026-01-15）+ 推进缺省 2026-01-08（= next_trade_day）",
+      "guest_buy_200 / guest_advance_200：修前双 400 根除——回执卡可见、status 空、bad_http 空",
+      "auto_profile：注册并登录后 journey275 自动建档在场（ensurePlayerContext 语义验证）",
+      "walker_buy_200 + teach_first_trade：注册旅程买入成交 + 教学关成就「已落账」",
+      "mobile_defaults：390×844 游客缺省 = 账户游标真值对拍（01-08——桌面腿已推进；对拍 ⛔ 写死）",
+      "settle_200 + settled_continue（storage_state 修后「继续游戏」通过）+ readonly_banner + settled_shadow_rows（「影」影子行在场）",
+      "pageerrors=0 + bad_http=[]（首跑两 400 清零）"
+    ]
+  },
+  "full_suite": {
+    "runs": "1×（用户方向令轻过程——单跑）",
+    "count": 1106,
+    "baseline": "1102（B274 后）+ G175×4",
+    "exit_code": 0,
+    "method": "点计数（regex \\. 计数=1106）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "无（双跑首绿）" },
+  "diff_scope": {
+    "packages/api/server.py": "account GET handler additive 两键（last_action_date + next_trade_day——_next_bar_day 单源）",
+    "apps/web/src/panels-trade.ts": "缺省信号日/推进日游戏进度锚定 + B183/B187 降级兜底保留",
+    "apps/web/src/types.ts": "AccountStateView 两可选键",
+    "tests/api/test_g175_b275_progress_defaults.py": "G175 四臂新闸"
+  },
+  "followup_pool": {
+    "gp02_punpend": "GP-02 a 真折算 / c 冻结期盲测（拍板待用户——b 文案诚实化 B272 已闭合）",
+    "gap_two_bar_decomposition": "gap 两段分解条（设计级拍板待用户）",
+    "w12_shadow_account": "W12 会话 + C26④ 影子账户（拍板待用户 ⛔ 代拍）",
+    "ux_review_next": "走查剩余低危观察项（截图细审视觉/间距面——本批主刀 P0 已收口；后续批候选：help 入口可发现性 / 移动端 tab 紧凑度）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b275_srv.py",
+    "D:\\tmp\\mt-bt\\b275_walk.py（首跑走查——已损坏留档）",
+    "D:\\tmp\\mt-bt\\b275_probe.py / b275_probe2.py（根因探针）",
+    "D:\\tmp\\mt-bt\\b275_replay.py（修后复放）",
+    "D:\\tmp\\mt-bt\\shots275\\（25 张）+ shots275b\\（复放 15 张）+ b275_walk_out\\（文案 dump）",
+    "D:\\tmp\\mt-bt\\webdbg275\\（apps/web /MIR 镜像——修后）"
+  ]
+}
