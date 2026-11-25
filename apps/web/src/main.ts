@@ -148,8 +148,30 @@ function entryGate(): void {
   box.append(
     el("div", { className: "entry-brand mono", text: "◤ MarketTwin" }),
     el("h1", { className: "entry-title", text: "三盘对照投资游戏" }),   // B227/H-01：双盘→三盘命名裁决（四处同改——title/brand-sub/开局页/帮助首句 B211 已清）
-    el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照，量的是盘间落差——先玩后注册，战绩随时保留" }),
+    // B278/W5（LF-文案-05 品牌叙事）：开局页一句话定位——「这是什么游戏/为什么
+    // 值得玩」先于操作项（B276 help 链接答「怎么玩」，定位句答「为何玩」）。
+    el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册，随时保留战绩" }),
   );
+
+  // B278/W5（LF-文案-05 品牌叙事）三卖点卡：定位句之下的具象展开——真实行情/
+  // 盲盘考试/赛季档案（文案全部对齐已验证事实：真历史标的、盲盘结算才揭晓、入季
+  // 领 100 万 + 名次/段位/奖牌）。行式卡 430px 盒内可读优先（⛔ 三列挤）；次路径
+  // 弱化——卖点卡视觉恒弱于「游客直接玩」主按钮（W6/B208 单绿纪律不破）。
+  const points = el("div", { className: "entry-points" });
+  const POINT_DATA: Array<{ ico: string; k: string; d: string }> = [
+    { ico: "🏛", k: "真实行情", d: "A 股 + 美股真实历史价格——费用、涨跌停、除权都算数" },
+    { ico: "🎲", k: "盲盘考试", d: "没见过的行情才是考题——放榜才揭晓它的真面目" },
+    { ico: "🏆", k: "赛季档案", d: "入季领 100 万初始资金，放榜定名次/段位/奖牌，战绩跨季累积" },
+  ];
+  for (const p of POINT_DATA) {
+    const item = el("div", { className: "entry-point" });
+    item.append(el("span", { className: "entry-point-ico", text: p.ico }));
+    const body = el("div", { className: "entry-point-b" });
+    body.append(el("div", { className: "entry-point-k", text: p.k }), el("div", { className: "entry-point-d", text: p.d }));
+    item.append(body);
+    points.append(item);
+  }
+  box.append(points);
 
   // B276/走查观察项①（help 可发现性）：开局页全屏遮罩（.entry z-index 150）盖住
   // 顶栏「帮助」钮——用户第一屏无任何玩法说明入口（B275 走查实锤：首访只能盲点

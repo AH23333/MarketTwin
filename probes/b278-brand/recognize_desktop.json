@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "2ed24a33-d7c0-42fd-9491-646db5a9cc91",
+    "createdAt": "2026-11-25T08:37:43.134Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b278-brand/entry_desktop.png",
+      "sha256": "efb8921cd02b5d51ffe4261cfd2a244c3baf03261f5b0d091bdd3f3524f4a839"
+    },
+    "requirements": {
+      "text": "这是 MarketTwin 投资游戏的开局页（品牌叙事 B278 主刀）。请细审：① 一句话定位句（真实·合成·盲盘三盘对照——放榜那天…）是否完整可读、居中、不被截断；② 三卖点卡（🏛真实行情/🎲盲盘考试/🏆赛季档案）是否行式卡排列整齐、图标+标题+说明对齐良好、卡片间距一致、无文字溢出或挤压；③ 「游客直接玩（演示账户）」主按钮是否仍是视觉最突出（绿色 accent）元素——三卖点卡是否弱于主按钮视觉（弱边框弱底色，不抢主按钮）；④ help 链接（❓ 这游戏怎么玩？）是否可见且为虚线下划线弱化样式；⑤ 整体版式：品牌名/标题/定位句/三卡/帮助链接/主按钮的间距节奏是否协调，430px 内容盒是否居中，有无重叠、错位、溢出。",
+      "sha256": "f8f415ae08c8c0e4df89f4b2a0cd100d4d25f78f96a66407cd3e0dd86200a3ef"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1280,
+      "height": 1109
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "品牌标识",
+        "visual_evidence": "顶部显示 'MarketTwin' 文字及图标",
+        "component_candidates": [
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "用于水平排列图标和文本"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.9,
+            "reason": "显示品牌名称"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "主标题",
+        "visual_evidence": "大号白色粗体文字 '三盘对照投资游戏'",
+        "component_candidates": [
+          {
+            "name": "Text",
+            "confidence": 0.95,
+            "reason": "显示主要标题内容"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "副标题/定位句",
+        "visual_evidence": "标题下方较小的灰色说明文字 '真实·合成·盲盘三盘对照...'",
+        "component_candidates": [
+          {
+            "name": "Text",
+            "confidence": 0.9,
+            "reason": "显示辅助说明文本"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "卖点卡片列表",
+        "visual_evidence": "三个垂直排列的深色背景卡片，包含图标、标题和描述（真实行情、盲盘考试、赛季档案）",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.85,
+            "reason": "用于展示垂直排列的列表项"
+          },
+          {
+            "name": "Column",
+            "confidence": 0.8,
+            "reason": "简单的垂直布局容器"
+          },
+          {
+            "name": "ListItem",
+            "confidence": 0.9,
+            "reason": "列表中的每一项"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "帮助链接",
+        "visual_evidence": "带有问号图标和虚线下划线的文字 '这游戏怎么玩？'",
+        "component_candidates": [
+          {
+            "name": "Hyperlink",
+            "confidence": 0.9,
+            "reason": "具有下划线样式的可点击文本链接"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "包含图标和文本的横向布局"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "主操作按钮",
+        "visual_evidence": "醒目的青绿色圆角矩形按钮 '游客直接玩（演示账户）'",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.95,
+            "reason": "主要交互入口，具有明显的背景色和圆角"
+          }
+        ]
+      },
+      {
+        "id": "component-7",
+        "name": "登录表单区域",
+        "visual_evidence": "包含标题、说明文字、两个输入框和两个按钮的深色容器",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.9,
+            "reason": "垂直排列表单元素"
+          },
+          {
+            "name": "TextInput",
+            "confidence": 0.9,
+            "reason": "用于输入用户名和密码"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "登录和注册按钮"
+          }
+        ]
+      },
+      {
+        "id": "component-8",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕底部的深色横条，包含 '去交易'、'看排行' 等四个选项",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.85,
+            "reason": "底部导航通常使用 Tabs 组件实现"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "水平排列导航项"
+          },
+          {
+            "name": "TabContent",
+            "confidence": 0.8,
+            "reason": "导航栏中的单个标签页内容"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "整体采用深色模式（Dark Mode）设计",
+      "布局呈现明显的垂直居中特征",
+      "视觉层级分明，主按钮颜色最亮"
+    ],
+    "uncertainties": []
+  }
+}

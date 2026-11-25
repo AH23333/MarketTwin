@@ -1,0 +1,60 @@
+{
+  "batch": "B278",
+  "date": "2026-11-25",
+  "title": "B278 W5 品牌叙事（D282/G178/E125）：B276 help 链接解决「怎么玩」后，开局页仍缺「这是什么游戏/为什么值得玩」——首屏只有标题+操作按钮，品牌叙事为零（新访客三秒内答不出「这游戏量什么」）。主刀：开局页一句话定位（entry-tag 重写——「真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册，随时保留战绩」）+ 三卖点卡（entry-points 行式卡：🏛 真实行情/🎲 盲盘考试/🏆 赛季档案——文案全部对齐已验证事实：真历史标的、盲盘结算才揭晓、入季领 100 万+名次/段位/奖牌）+ 全量 1118 绿",
+  "user_mandate": "用户拍板（B277 候选池六项裁决）：W5 品牌叙事=做（短平快文案刀：一句话定位+三卖点卡）；「都按你的建议，继续」——B279 W12 会话语义、B280 C26④ 刀一后续按序执行",
+  "design_rationale": "叙事序 = 阅读序：定位（为何玩）→ 三卡（玩什么）→ help（怎么玩——B276）→ 游客 CTA（开始玩）；行式卡 430px 盒内可读优先（⛔ 三列挤）；卖点卡弱视觉纪律（--line-1 边框 + --bg-1 底色——恒弱于「游客直接玩」主按钮，W6/B208 单绿不破）；先玩后注册承诺保留（D191 不翻案）",
+  "gate_g178": {
+    "file": "tests/api/test_g178_b278_brand_narrative.py",
+    "arms": 4,
+    "arm_summary": [
+      "① main.ts 源码锚：定位句 + 三卖点卡结构文案逐枚 + box.append(points) 挂载 + 先玩后注册承诺 + 游客主按钮单绿（W6/B208 不破）",
+      "② 叙事序锚：定位句 → 卖点卡 → help 链接 → 游客 CTA（index 序断言——DOM 序即阅读序）",
+      "③ styles.css 锚：五类样式在场 + 弱视觉纪律（line-1/bg-1）+ .entry-cta/.entry-help 原样式零漂移（B189/B276 锚）",
+      "④ js 产物 local 臂：main.js 编译产物含定位句 + 三卡文案（entryGate 归属 main.ts → main.js——G177 ④ copy.js 教训：按编译归属定位；缺场 skip ⛔ CI 假红）"
+    ],
+    "first_pass_corrections": "无（四臂首跑全绿）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA main.ts 撤 box.append(points) ⇒ ①②红；MB styles.css 撤 .entry-points 块 ⇒ ③红；MC entry-tag 定位句回旧文案 ⇒ ①红；MD tsc emit 不跑 ⇒ ④skip（local 臂语义 ⛔ CI 假红）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b278_replay.py + b275_srv.py（种子世界复用）+ webdbg278（修后 apps/web 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "entry_tag_positioning：定位句在场（「真本事还是运气」）",
+      "entry_points_visible：三卖点卡恰 3 枚 + 三卡标题文案逐枚（桌面 1280×960）",
+      "b276_entry_help_regression：help 链接在三卡后仍可见（⛔ 被挤掉）",
+      "guest_cta_single_green：游客主按钮仍 btn-accent 单绿（卖点卡不抢 CTA）",
+      "guest_enter_regression：游客直进仍一键关遮罩进游戏",
+      "mobile_points_visible + mobile_no_h_overflow：390×844 三卡堆叠可见 + scrollWidth-ClientWidth=0（零横向溢出）",
+      "mobile_help_regression：窄视口 help 链接可见",
+      "pageerrors=0 + bad_http=[]"
+    ]
+  },
+  "visual_review": "recognize_ui_components 2 张成功（entry_desktop：定位句完整可读居中、三卡行式排列整齐、主按钮视觉最突出、help 虚线下划线弱化可见；entry_mobile390：三卡堆叠整齐无文字溢出、单列流式布局、无横向溢出迹象）——无高危视觉缺陷",
+  "full_suite": {
+    "count": 1118,
+    "baseline": "1114（B277 后）+ G178×4",
+    "method": "点计数（1118 collected）+ EXIT 双通道"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "无（双跑首绿）" },
+  "diff_scope": {
+    "apps/web/src/main.ts": "entryGate 一句话定位句重写 + entry-points 三卖点卡（B278/W5——LF-文案-05 品牌叙事主刀）",
+    "apps/web/styles.css": ".entry-points/.entry-point/.entry-point-ico/.entry-point-k/.entry-point-d 五类样式（弱视觉纪律）",
+    "tests/api/test_g178_b278_brand_narrative.py": "G178 四臂新闸",
+    "probes/b278-brand/report.json + recognize_desktop.json + recognize_mobile.json": "E125 落档（视觉细审产物随档提交）"
+  },
+  "followup_pool": {
+    "b279_w12_session_semantics": "下一批（用户已拍板=做）：会话语义卫生刀——游客=本页会话、注册=持久、清演示账户残留",
+    "b280_c26iv_knife1": "C26④ 刀一（用户已拍板分期做）：三盘对照只读卡（LIVE/SYNTH/BLIND 并排）",
+    "deferred": "GP-02 a 真折算=不做（降级成就/徽章面候选）；GP-02 c + gap 两段分解条=缓议（等 C26④ 数据面）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b278_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots278\\（复放 70-73 截图）+ b278_walk_out\\（srv_log）",
+    "D:\\tmp\\mt-bt\\webdbg278\\（apps/web 修后镜像）"
+  ]
+}

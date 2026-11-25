@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "ff81d3b3-66b5-4c16-8ed3-c91fe2dd2479",
+    "createdAt": "2026-11-25T08:38:36.682Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b278-brand/entry_mobile390.png",
+      "sha256": "4fc836a6600fb5af2b8e24592e007839f52d91e27ce1a3c60e321232ab0cbcd9"
+    },
+    "requirements": {
+      "text": "这是 MarketTwin 投资游戏开局页在 390×844 移动视口的截图（品牌叙事 B278 主刀）。请细审：① 一句话定位句是否完整可读、无截断换行异常；② 三卖点卡（🏛真实行情/🎲盲盘考试/🏆赛季档案）是否堆叠整齐、卡片内图标+标题+说明对齐、无文字溢出卡片边界或横向挤压；③ 「游客直接玩（演示账户）」主按钮是否完整可见且宽度合理；④ help 链接与注册/登录表单是否可见可用、无重叠错位；⑤ 390px 窄视口整体：内容盒是否居中、有无横向溢出迹象、触摸目标尺寸是否足够。",
+      "sha256": "e9f7f22e786e06bea562a3d8ec2a18b9041e98c362fe8459ee6475b0b3a76f7c"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 390,
+      "height": 1706
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "顶部品牌与标题",
+        "visual_evidence": "顶部显示 'MarketTwin' 品牌标识，下方为大号标题 '三盘对照投资游戏' 及副标题描述。",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.9,
+            "reason": "用于垂直排列品牌Logo、主标题和副标题文本。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.9,
+            "reason": "用于展示标题和描述性文字。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "功能特性卡片列表",
+        "visual_evidence": "三个深色背景的圆角矩形区域，分别包含图标（如银行、骰子、奖杯）和标题（真实行情、盲盘考试、赛季档案）及说明文字。",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.8,
+            "reason": "用于展示垂直排列的多个相似条目。"
+          },
+          {
+            "name": "ListItem",
+            "confidence": 0.8,
+            "reason": "作为列表中的单个卡片容器。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "卡片内部用于水平排列图标和文本内容。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "游客直接玩按钮",
+        "visual_evidence": "页面中部显眼的青绿色宽按钮，文字为 '游客直接玩（演示账户）'。",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.95,
+            "reason": "标准的操作按钮，具有明显的背景色和点击态暗示。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "登录注册表单区域",
+        "visual_evidence": "包含 '注册 / 登录' 标题，用户名和密码输入框，以及下方的 '登录' 和 '注册并进入' 两个按钮。",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.9,
+            "reason": "用于垂直堆叠表单标题、输入框和按钮组。"
+          },
+          {
+            "name": "TextInput",
+            "confidence": 0.9,
+            "reason": "用于输入用户名和密码的文本框组件。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "用于提交表单的操作按钮。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "差值数据展示卡片",
+        "visual_evidence": "显示 '-4.25pp' 数值的深色卡片，包含标签 '差值' 和解释文本。",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.8,
+            "reason": "用于布局数值和说明文字。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.9,
+            "reason": "用于显示具体的数值和标签。"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "折线图表区域",
+        "visual_evidence": "显示 '三盘对照曲线' 标题，包含一条绿色的折线走势图，以及底部的日期轴（1日...第9日）和右侧的数值轴。",
+        "component_candidates": [
+          {
+            "name": "LineChart",
+            "confidence": 0.9,
+            "reason": "ArkUI 中用于绘制折线图的专用组件。"
+          },
+          {
+            "name": "Canvas",
+            "confidence": 0.7,
+            "reason": "如果图表高度自定义，可能使用 Canvas 进行绘制。"
+          }
+        ]
+      },
+      {
+        "id": "component-7",
+        "name": "底部操作网格",
+        "visual_evidence": "页面底部包含 '去交易'、'看排行'、'盲盘揭示'、'两融借款' 四个带图标的矩形按钮。",
+        "component_candidates": [
+          {
+            "name": "Grid",
+            "confidence": 0.8,
+            "reason": "用于构建 2x2 的按钮布局。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "每个网格项均为可点击的按钮组件。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "用于在按钮内部水平排列图标和文字。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "整体采用深色模式（Dark Mode）设计风格，背景为深蓝/黑色，文字为白色或浅灰色，强调色为青绿色。",
+      "布局为典型的移动端单列流式布局，内容垂直堆叠，适应 390px 窄视口。",
+      "视觉层级分明，通过卡片（Card）样式将不同功能模块（介绍、登录、数据、图表、操作）进行区隔。"
+    ],
+    "uncertainties": []
+  }
+}
