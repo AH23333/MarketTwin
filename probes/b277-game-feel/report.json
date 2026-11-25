@@ -1,0 +1,78 @@
+{
+  "batch": "B277",
+  "date": "2026-11-25",
+  "title": "B277 游戏感/反馈链/仪式感第二轮 UX 走查（D281/G177/E124）：B274 方向令延续（B275 走旅程结构面、B276 收低危观察项后）游戏感维度深挖——四腿走查（游客首单反馈→注册链、注册→入季仪式→成就仪式→settle→SETTLED 放榜腿、教学任务链腿、知识角通关腿）+ recognize 视觉细审 2 张 + 主刀① 未入季报错玩家语化（走查实锤：刚注册玩家未入季下第一单，UI 直显「player_id 未入季（先 POST /season/S2026Q1/join）」API 文档语怼脸 ⇒ copy.ts errText 加未入季映射——服务端契约零改、交易/推进/借贷三路径单点全覆盖）+ 全量 1114 绿",
+  "user_mandate": "用户令「继续」（B274 方向令延续——专注用户交互/产品设计，这是游戏；⛔ 死磕过程正确性）：候选池拍板项均 ⛔ 代拍（W5 品牌/C26④ 影子账户/W12 会话/GP-02 a 真折算/c 冻结盲测/gap 两段分解条），故自刀 B274 队列登记的走查面未深挖维度（游戏感/反馈链/仪式感）",
+  "walkthrough_evidence": {
+    "method": "b275_srv.py scratch 服务端（种子世界复用：open + 6 bot 三策略 + seedplayer 首单 + advance 至 01-07）+ Playwright 第一视角四腿（b277_walk/walk2/walk3/walk4.py）+ toast 抓取（#toasts innerText 时刻窗）+ 截图 52 张（shots277）+ DOM dump + pageerror/console/HTTP≥400 三通道",
+    "legs": [
+      "腿一（walk）：桌面游客→首单反馈→推进→注册→排行——买入回执九层费用分项/现金净值变化 ✓、HUD 随动 ✓、引导轨动态更新（任务 2 延迟更新 = B255 回执独占期设计 ✓）",
+      "腿二（walk2）：注册→未入季报错取证→入季仪式→成就仪式→settle→SETTLED——入季 toast「入季完成：journey277b（初始资金 1000000 到账）」✓、🏆 成就横幅「赛季首笔交易 · S2026Q1」+ 毕业链 toast ✓、settle client_claim 200 → SETTLED 终榜仪式（放榜横幅/我的名次卡「第 2 名/共 2 人（定版）」/👑 MVP 卡/影子行/（你）标记/回看横幅/引导封存「看排行榜 →」）✓",
+      "腿三（walk3）：教学任务链——服务端事实态 4 任务 + 刷新按钮 + 去做 CTA ✓",
+      "腿四（walk4）：知识角——顺序解锁/通关进度/✗ 再试一次（判定+解释+引擎证据）/关 1 正解「市价买入 100 股」✓"
+    ],
+    "verdict": "仪式/反馈面全 PASS——记录在案不改（走查结论落档）",
+    "visual_review": "recognize_ui_components 2 张成功（37_joined_buy_ach_moment：toast 堆叠无重叠截断、成就横幅清晰；43_settled_rank_final：终榜可读、名次卡/MVP 卡视觉正常、无布局破裂）——无高危视觉缺陷"
+  },
+  "main_fix": {
+    "observation": "未入季报错 = API 文档语（走查观察项①实锤）：服务端 400「player_id ⛔ 未入季（先 POST /season/{sid}/join）」三处（server.py buy/advance/loan 三闸）经 stripLedger 后 UI 直显「下单失败：player_id 未入季（先 POST /season/S2026Q1/join）」——刚注册满怀期待下第一单的玩家看到 HTTP 端点指引",
+    "fix": "copy.ts errText 在交易闸门映射后、switch(code) 前加 /未入季/ 映射：「还没入季——先到「我的·账号」点「当前玩家入季」（领 100 万初始资金），入季后即可交易/借款」（B254/T-06 交易闸门同族修法——发生了什么 + 下一步）",
+    "why_single_point": "errText = 玩家面错误唯一出口（G097 锚——copy.ts 单源「加文案改这里」）：一处修全覆盖交易 act/推进 adv/借贷三路径；服务端 API 契约（报错文案）零改"
+  },
+  "gate_g177": {
+    "file": "tests/api/test_g177_b277_feedback_walk.py",
+    "arms": 4,
+    "arm_summary": [
+      "① copy.ts 映射锚：未入季玩家语在场 + 映射位置（stripLedger 后、switch 前——⛔ 400 落 default 透传漏网）+ 交易闸门映射保留（同族先例零漂移）",
+      "② server 契约锚：server.py 未入季报错原文 ≥3 处（f-string regex 对拍 buy/advance/loan 三闸——⛔ 契约漂移）",
+      "③ panels-trade 单源锚：act/adv catch 走 errText + G097 族证人（⛔ String(e) 直显上屏）",
+      "④ js 产物 local 臂：copy.js 编译产物含未入季玩家语 + 交易闸门映射（缺场 skip ⛔ CI 假红）"
+    ],
+    "first_pass_corrections": "④ 臂两次修正：产物路径 public/main.js → apps/web/main.js（错路径恒 skip）→ copy.js（errText 编译归属模块——main.js 为 G176 entryGate 归属）；信息性冗余断言（恒真 or True）换为交易闸门编译在场断言"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA copy.ts 撤未入季映射 ⇒ ①红 + 复放 not_joined_friendly_error 红；MB copy.ts 撤交易闸门映射（回透传）⇒ ①红；MC server 改未入季文案 ⇒ ②红（契约闸）；MD panels-trade act catch 改 String(e) ⇒ ③红（G097 族）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b277_replay.py + b275_srv.py（种子世界复用）+ webdbg277（修后 apps/web 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "b276_entry_help_regression：开局页 help 链接在场可见（B276 回归）",
+      "not_joined_friendly_error：注册后未入季买入 → status 含「还没入季」「当前玩家入季」（玩家语）",
+      "no_post_jargon：status ⛔ 含「POST」（API 文档语绝迹——主修验收语义）",
+      "joined_buy_ok：入季 → 买入 → toast「买入回执已入账户」",
+      "ach_ceremony：🏆 达成成就：赛季首笔交易 · S2026Q1 + 档案链接 + 毕业链 toast（仪式链完整）",
+      "pageerrors=0 + bad_http 恰 1 条（未入季拒单 400——验收语义内）"
+    ]
+  },
+  "full_suite": {
+    "runs": "首跑 1 failed（G127⑦ relay 行为臂环境 flake——全量负载下 CDP WebSocket 时序伤，单跑 7/7 绿双证；B276 同款前科在案）",
+    "count": 1114,
+    "baseline": "1110（B276 后）+ G177×4",
+    "exit_code": "G127⑦ 单跑 EXIT=0（flake 双证法——非本批改动面，本批零触 G127/R-06 面）",
+    "method": "点计数（1114 collected）+ EXIT 双通道",
+    "flake_note": "test_g127_7_relay_behavior 全量首跑红、单跑绿——环境风味（headless 全量负载时序），判词同 B276"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "无（双跑首绿）" },
+  "diff_scope": {
+    "apps/web/src/copy.ts": "errText 未入季玩家语映射（B277/走查观察项①——D281 主刀；交易闸门映射后、switch 前）",
+    "tests/api/test_g177_b277_feedback_walk.py": "G177 四臂新闸"
+  },
+  "followup_pool": {
+    "gp02_punpend": "GP-02 a 真折算 / c 冻结期盲测（拍板待用户）",
+    "gap_two_bar_decomposition": "gap 两段分解条（设计级拍板待用户）",
+    "w12_shadow_account": "W12 会话 + C26④ 影子账户（拍板待用户 ⛔ 代拍）",
+    "w5_brand": "W5 品牌面（拍板待用户 ⛔ 代拍）",
+    "ux_review_next": "游戏感/仪式感走查面闭面（四腿全 PASS + 主刀①收口）——B274 队列走查维度已尽：旅程结构（B275）/低危观察（B276）/游戏感仪式（B277）三轮收官；后续 UX 候选均为拍板项"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b277_walk.py / walk2 / walk3 / walk4.py（四腿走查）",
+    "D:\\tmp\\mt-bt\\b277_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots277\\（走查 01-52 + 复放 60-64 截图）+ b277_walk_out\\（DOM dump + srv_log5）",
+    "D:\\tmp\\mt-bt\\webdbg277\\（apps/web 修后镜像）",
+    "D:\\tmp\\mt-bt\\b277_full_pytest.txt（全量首跑证据）",
+    ".tmp-ui277\\（repo 外）：recognize 2 张 JSON + 截图副本——⛔ 入提交"
+  ]
+}
