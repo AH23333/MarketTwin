@@ -4,7 +4,8 @@
 # account_states.last_action_date 单源——'' = 首动作前）；推进/交易 ⇒ 影子
 # 多走一天（W10 推进可见变化兑现）；读时重算 ⛔ 增量状态（rank D83 同构）；
 # 游戏日超窗末 ⇒ 封口窗末（note 诚实披露）。
-# LIVE 缺格物化 = 影子私有数据层（_shadow_materialize）：停牌/缺行/非正价日
+# LIVE 缺格物化 = LIVE 物化层（_live_materialize——B282/D286 三面共用；B281
+# 时影子私有）：停牌/缺行/非正价日
 # 按前收盘补格（0 收益段——无假信号）+ 窗首日无价标的剔除（诚实计数入
 # note）——生产 LIVE 盘 517 标的全部 <25 行（停牌 = 缺行非标志行）实锤
 # D284 ④ 为此而设。
@@ -18,7 +19,7 @@
 # ④ 契约锁（ShadowAccount 字段形 + 生成 TS + 前端视图型——WIRE_MODELS 22
 #   计数主人 = G008 ⛔ 重复计数断言）⑤ js 产物 local 臂（缺场 skip）。
 # 变异候选（记录在案 ⛔ 本轮全跑——用户方向令轻过程）：MA 影子写 experiments
-# 行 ⇒ ③ledger 红；MB 缺格直喂 ⛔ 物化（删 _shadow_materialize 调用）⇒
+# 行 ⇒ ③ledger 红；MB 缺格直喂 ⛔ 物化（删 _live_materialize 调用）⇒
 # ②ok 臂红（absent/缺格）；MC 游戏日不封窗（end = game_day 越窗末）⇒
 # ①窗末封口红；MD 换树 INSERT ⛔ REPLACE（双行/旧树滞留）⇒ ①dsl_json 红。
 import datetime as dt
@@ -270,10 +271,10 @@ def test_g181_3_forbidden_ground_and_negative_anchors(srv_factory):
     code, _ = _post(url + "/season/S2026Q1/shadow/unregister", {})
     assert code == 200
     assert _exp_rows(exp_path) == 0, "影子全流程 ledger 零行（⛔ 记账）"
-    # 源级负锚：server.py 影子段（_shadow_materialize → _load_manual_readings 前）
-    # ⛔ ExperimentLedger/experiments 触碰
+    # 源级负锚：server.py 影子段（_live_materialize → _load_manual_readings 前）
+    # ⛔ ExperimentLedger/experiments 触碰（B282 共用化随动——段名 _shadow→_live）
     srvsrc = (ROOT / "packages" / "api" / "server.py").read_text(encoding="utf-8")
-    seg = srvsrc[srvsrc.index("def _shadow_materialize"):
+    seg = srvsrc[srvsrc.index("def _live_materialize"):
                  srvsrc.index("def _load_manual_readings")]
     assert "ExperimentLedger" not in seg and "experiments" not in seg, \
         "影子面源级 ⛔ 记账触碰"

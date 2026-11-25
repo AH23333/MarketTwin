@@ -1,0 +1,70 @@
+{
+  "batch": "B282",
+  "date": "2026-11-25",
+  "title": "B282 主跑 LIVE 数据面统一（D286/G182/E129）：_shadow_materialize → _live_materialize 三面共用（boards LIVE 臂 / rank live_alpha / 影子账户）——B281 影子私有层提升共用。一次清两条潜伏项：backtest 主跑 LIVE 臂生产诚实缺席 → 物化在场+注记（G180 ② E 有意翻案——B280 登记 fix 候选兑现）；rank D83 LIVE α 潜伏缺格-400 根除。",
+  "user_mandate": "用户方向令（B274 起延续）：专注用户交互/产品设计（这是游戏），⛔ 死磕过程正确性——全量单跑、变异仅记录 ⛔ 全跑、复放保留。B282 方向经用户 question tool 拍板（「主跑 LIVE 数据面统一 (Recommended)」——物化层共用化）。",
+  "design_rationale": "物化语义单一零变（B281 定案承袭）：轴 = 窗内实际 ts 并集（⛔ 发明日历）/universe = 轴首日有价标的（首日无价/全窗无行剔除入 note）/停牌缺行非正价 close = 前收补格（DSL 见 0 收益段）/窗内 <2 ts ⇒ ([], None)（pending/缺席归一）。三面接线：boards LIVE 臂（server.py:1238——物化在场 + mat_note 上臂 note + <2 ts ⇒ absent「LIVE 真实盘窗内不足 2 个交易日（诚实缺席）」）；rank live_alpha（server.py:3902——潜伏缺格-400 根除；空 bars ⇒ raise ValueError「LIVE 面窗内不足 2 个交易日（物化后仍空）」保 400 face）；影子账户（行为零变——共用层换名）。全格面 = 恒等变换（三面读数零影响——G182 ④ 恒等臂）。FE 零改：三盘卡 note 渲染兜底 arm.note ?? \"对照读数（不进成绩）\"（panels-lab.ts:292）——物化注记直通上屏。语义不变量：跳日闸 B257/V-02 零改；helpHTML 单源零改；errText 玩家面错误唯一出口（G097）；先玩后注册 D191 不翻案；游客主按钮单绿（W6/B208）不破；「随时保留战绩」式许诺 ⛔ 复辟（G179 ①）；影子四禁（⛔ 记账 ⛔ 成绩 ⛔ 进榜 ⛔ settle 定版）；GP-02 a 真折算=不做；panels-lab.ts「折算」仅否定式 count==2（G180 ④）。",
+  "data_provenance": {
+    "live_materialize": "_live_materialize（server.py:1253——原 _shadow_materialize 重命名提升）：rows → 轴/universe/补格/剔除 → (bars, note)；三面调用点 = boards LIVE 臂:1238 / rank:3902 / _shadow_view（影子读时重算）",
+    "three_data_planes": "LIVE = live_store 现读 + live_scan 窗口注册（D83）；SYNTH = synth_snapshot 主跑复用（单跑 ⛔ 二跑）；BLIND = 盲盘快照混淆面（audit 双键 leak_clean+brute_force_guard_clean 必 True——I6/B258/V-04）",
+    "production_live_gap_finding": "生产 LIVE 缺格实锤承袭（D284 ④）：注册窗 517 标的全部 <25 行（908/958 缺格；停牌 = 缺行非 halted 标志行）⇒ 原始行直喂 run_backtest/_recompute_metrics 必缺格——B282 起三面全走物化层（潜伏面全清）"
+  },
+  "gate_g182": {
+    "file": "tests/api/test_g182_b282_live_unify.py",
+    "arms": 6,
+    "arm_summary": [
+      "① 三面共用源级锚：def _live_materialize 在 + _live_materialize(rows, scan[\"symbols\"]) count==3 + 旧名 _shadow_materialize 退场 + 影子段禁地面复验",
+      "② rank 物化臂：缺格盘 rank 200 ⛔ 400（潜伏根除）+ live_alpha 等权 sharpe 独立复算对拍（_eq_sharpe round 6 float str 等值）",
+      "③ 影子零漂移臂：共用层换名后影子行为零变（注册/推进/现读/注记全链回归）",
+      "④ 恒等零影响臂：全格面三面直读等值 + 无物化注记（恒等变换实证）",
+      "⑤ FE note 直通源级锚：arm.note ?? \"对照读数（不进成绩）\"（panels-lab.ts:292——FE 零改兜底渲染物化注记）",
+      "⑥ js local 臂：panels-lab.js skipif 缺场（FE 零改——产物未重生亦绿）"
+    ],
+    "mutations": {
+      "policy": "记录在案 ⛔ 本轮全跑（用户方向令——过程正确性轻过）",
+      "candidates": "MA rank 绕物化直读（la_bars = rows）→ ② 红（缺格 ValueError 400）；MB boards LIVE 臂缺格回缺席（删物化）→ G180 ② E 红 + ① count 降 2；MC 全格面伪造补格（全格也加注记）→ ④ 红（恒等臂断言无注记）；MD 影子弃共用复制第二套物化 → ① 红（count 3→2）"
+    },
+    "g180_g181_followup": "G180 ② E 有意翻案：「LIVE 缺格 ⇒ 缺席」→「物化在场+补格注记+本地物化 run 对拍」（B280 登记 fix 候选兑现——D284 ④ 生产 517 标的全缺格实锤）；G181 ③ 源级负锚段名随动 def _shadow_materialize → def _live_materialize（影子段禁地面断言不变——⛔ ExperimentLedger/experiments）",
+    "first_pass_corrections": "G182 首写六函数一次全绿（零修坑——B280/B281 复放教训前置吸收：fixture 单工厂 spec full/gap（_SPEC_GAP 6000003 缺末日 ⇒ 前收 5.2 补格）；SECRET=\"witness-secret-B282\"；对拍口径 metrics_from_returns round 6 Decimal——_eq_sharpe round(x,6) float str 等值）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b282_replay.py + b282_srv.py（承袭 b281 缺格 fixture 世界：600002 末日缺行补前收 + 600004 晚起剔除 + 3000001/3000002 种子 + 三盘注册件 audit 双键 + live_scan；TMP=b282_srv_tmp）+ webdbg282（apps/web 修后镜像——FE 零改逐字节同）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "judgments": 18,
+    "runs_to_green": "四跑收敛（三修实录——均复放脚本/口径修正，零产品代码修）：首跑 UI FAIL×9——三盘卡 wait 超时 + bad_http=[]（POST 未发出）；diag 实锤 panels-lab.js:227 前端回测闸（B219/D225：!getSecret() && !getAuthToken() ⇒ toast 拒 return）——游客无 token ⛔回测；B280 E127 走查实为注册账户进场（b280_replay:182-204），复放脚本误用游客链 → 修注册进场。二跑：b280 两步进场（reload→「直接进入」）系游客 reload 场景——干净 entry 实况注册即进场一步 → 修 wait_for_selector(\"#entry-root\", state=\"hidden\", 45s)。三跑：ui_conv_negative count==1→2 口径随动（B281 影子卡注记「影子不折算」= 第二处否定式——G180 ④ 源级 count==2 同锚）。终跑 18/18 PASS。",
+    "checks": [
+      "API 臂 9 判定：api_open_season/api_rank_gap_200（B282 核心①：缺格盘 rank 200——D83 潜伏 -400 根除 + official.source=BLIND + live_alpha=2.778362/synth_alpha=12.950637 有限非零）/api_backtest_live_arm_materialized（B282 核心②：LIVE 臂 ok + window LIVE:2026-01-05..2026-01-12 + 「前收盘补格（1 格）」+「剔除 1 个（600004）」双注记上臂）/api_boards_synth_blind_ok（SYNTH/BLIND 主跑零影响）/api_ledger_single（experiment_N 1→2——LIVE 臂物化在场 ⛔ 额外记账）/api_shadow_public_read/api_shadow_regression（B281 压缩链：pending→advance→在场 n_ts=6 n_symbols=5 双注记）/api_ledger_shadow_zero（影子全链后 backtest 计数仅 +1——⛔ 记账纪律不变）",
+      "UI 臂桌面 7 判定：honest_entry_tag/register_enter_regression（注册账户进场链——B219/D225 前端回测闸语义）/ui_tri_card_title/ui_tri_live_note（B282 核心③：LIVE 行说明列「停牌/缺行日按前收盘补格（1 格）；窗首日无价标的剔除 1 个（600004）」上屏——arm.note 直通 FE 零改）/ui_tri_windows/ui_conv_negative（否定式 count==2：三盘卡+影子卡，肯定式零容忍）/ui_shadow_card_regression（B281 影子卡/三按钮在场）",
+      "UI 臂移动 2 判定：mobile_tri_live_note（390×844 同链路 LIVE 注记可读）/mobile_no_h_overflow",
+      "pageerrors=0 + bad_http=[]（桌面 1280×960 + 移动 390×844）",
+      "hero 读数：rank live_alpha=2.778362 / synth_alpha=12.950637；boards LIVE 臂 sharpe 0.862228 / cum_ret 0.133227 / max_dd -0.04（物化在场——与 B281 影子同读数：共用层实证）"
+    ]
+  },
+  "visual_review": "recognize_ui_components 1 张成功（walk_tri_card——三跑收敛：模型 schema 漂移两次后压缩 requirements 过闸）：策略树编辑器/指标卡（SHARPE·CUM_RET·MAX_DD 三卡并排）/三盘对照表格（LIVE·SYNTH·BLIND 三行）/影子账户卡/算子注册表/顶部导航六组件识别清晰，深色主题卡片式布局无高危视觉缺陷",
+  "full_suite": {
+    "count": 1138,
+    "baseline": "1132（B281 后）+ G182×6",
+    "method": "全量单跑 python -m pytest（testpaths=tests）",
+    "note": "1138 passed in 358.42s——零 flake 零 skip 异常，预期口径全中（1132+6=1138）；定向 G182+G180+G181=16 passed in 11.13s 前置"
+  },
+  "tsc": { "status": "零涉（FE 零改——无 ts 文件变更，产物未重生）" },
+  "diff_scope": {
+    "packages/api/server.py": "_shadow_materialize→_live_materialize 重命名+docstring（:1253）；boards LIVE 臂物化接线（:1227-1248——物化+mat_note 上臂+<2 ts absent）；rank la_bars 接线（:3900-3905——潜伏缺格-400 根除+空 bars 400 face）；_shadow_view docstring 随动（:1303）",
+    "tests/api/test_g182_b282_live_unify.py": "G182 六臂新闸（fixture 单工厂 spec full/gap）",
+    "tests/api/test_g180_b280_tri_board_compare.py": "② E 臂随动（缺格→物化在场+补格注记+本地物化 run 对拍）+ docstring/头注",
+    "tests/api/test_g181_b281_shadow_account.py": "③ 源级负锚段名随动（def _live_materialize）+ 注释",
+    "probes/b282-live-unify/": "E129 落档（report.json + recognize_tri_card.json + walk_tri_card/walk_desktop/walk_mobile390.png）"
+  },
+  "followup_pool": {
+    "done": "主跑 LIVE 数据面统一落地（本批）——B281 followup_pool.known_latent 两条潜伏项全清（backtest 主跑 LIVE 臂 + rank D83 缺格-400）；C26④ 全分期收口（B280 三盘对照 + B281 影子 + B282 数据面统一）",
+    "deferred": "GP-02 a 真折算不做（降级为篇章面候选）；GP-02 c 缓议；gap 两段分解条缓议"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b282_srv.py + b282_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\diag_b282.py（前端回测闸诊断脚本——三修实录首跑定位用，可弃）",
+    "D:\\tmp\\mt-bt\\shots282\\（复放 81-84 截图）+ b282_walk_out\\（srv_log + verdicts.json）",
+    "D:\\tmp\\mt-bt\\webdbg282\\（apps/web 修后镜像——FE 零改逐字节同）",
+    "D:\\tmp\\mt-bt\\k007_b282.py + commit_feat_b282.txt + commit_docs_b282.txt（K007/提交信息）"
+  ]
+}

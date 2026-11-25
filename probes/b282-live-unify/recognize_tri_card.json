@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "7e6b4a04-a704-402f-b350-3e46927a1ef0",
+    "createdAt": "2026-11-25T14:20:47.127Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b282-live-unify/walk_tri_card.png",
+      "sha256": "a094f0cc92123c12dd9a6bb6b37d9acb9c8936fcce627aecaf08755a8fa01747"
+    },
+    "source": {
+      "path": "MarketTwin/apps/web/src/panels-lab.ts",
+      "sha256": "16bce301741a5eebed88f4c1d9e81c7ab4c36f556babf19e29c7201ed2310986"
+    },
+    "requirements": {
+      "text": "按 schema 输出 visible_components 清单：识别三盘对照卡表格（LIVE/SYNTH/BLIND 三行+说明列物化注记）、指标卡、影子账户卡、策略工作台的 ArkUI/HTML 组件类型与布局缺陷",
+      "sha256": "4d1684fed6079998452aa15445b47339f379ea7b18310537142ba70c25f401c7"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1280,
+      "height": 2213
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "策略树编辑器",
+        "visual_evidence": "页面中部包含一个多行文本输入框，显示 JSON 格式的策略树代码，上方有“结构生成器”下拉菜单和参数输入框。",
+        "component_candidates": [
+          {
+            "name": "TextArea",
+            "confidence": 0.95,
+            "reason": "用于输入和编辑多行 JSON 代码，支持滚动和格式化显示。"
+          },
+          {
+            "name": "Select",
+            "confidence": 0.9,
+            "reason": "用于选择信号算子（如动量、均线等）。"
+          },
+          {
+            "name": "TextInput",
+            "confidence": 0.9,
+            "reason": "用于输入参数数值（如 n, k, rp）。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "指标卡 (Metrics Cards)",
+        "visual_evidence": "回测结果区域显示三个并排的卡片，分别展示 SHARPE, CUM_RET, MAX_DD 数值。",
+        "component_candidates": [
+          {
+            "name": "Grid",
+            "confidence": 0.9,
+            "reason": "用于将多个指标卡片以网格形式排列。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.95,
+            "reason": "用于显示具体的数值和标签。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "三盘对照表格",
+        "visual_evidence": "页面中部有一个表格，列出了 LIVE, SYNTH, BLIND 三行的状态、SHARPE, CUM_RET, MAX_DD 等数据。",
+        "component_candidates": [
+          {
+            "name": "Table",
+            "confidence": 0.95,
+            "reason": "标准的表格组件，用于展示多行多列的对照数据。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "影子账户卡",
+        "visual_evidence": "页面下方显示“影子账户”区域，包含状态卡片（如“未挂影”）和操作按钮。",
+        "component_candidates": [
+          {
+            "name": "Card",
+            "confidence": 0.9,
+            "reason": "用于包裹影子账户的状态信息和相关操作。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.95,
+            "reason": "用于执行“挂上/换树”、“撤销影子”等操作。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "算子注册表",
+        "visual_evidence": "页面底部有一个详细的表格，列出了算子名称、Arity、Params 和说明。",
+        "component_candidates": [
+          {
+            "name": "Table",
+            "confidence": 0.95,
+            "reason": "用于展示算子列表及其属性。"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "顶部导航栏",
+        "visual_evidence": "页面顶部包含“赛季总览”、“交易”、“排行”、“我的”、“实验室”等导航项。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.9,
+            "reason": "用于在不同功能模块间切换。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.85,
+            "reason": "用于水平排列导航项。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "整体布局采用深色主题，卡片式设计，信息密度较高。",
+      "页面分为策略编辑区、回测结果区、三盘对照区、影子账户区和算子参考区。",
+      "交互元素包括按钮、输入框、下拉菜单和文本域。"
+    ],
+    "uncertainties": []
+  }
+}

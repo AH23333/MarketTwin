@@ -10,7 +10,9 @@
 # 判据四臂：① 三臂 happy（在场三臂 + SYNTH 臂 == 主跑 metrics 单跑复用 +
 #   BLIND/LIVE 臂独立路径对拍 + 记账 N 每 POST +1（臂 ⛔ 记账——一次 POST
 #   N=1 非 3））② 诚实缺席与臂隔离（无 live_scan/无快照/脏审计（I6）/无
-#   live_store/LIVE 缺格五面 ⇒ 对应臂 absent + note；主面 200 ⛔ 臂失败）；
+#   live_store 四面 ⇒ 对应臂 absent + note；主面 200 ⛔ 臂失败；LIVE 缺格 ⇒
+#   物化在场 + 补格注记——B282/D286 主跑数据面统一随动（原诚实缺席翻案——
+#   共用 _live_materialize 物化层）；
 # ③ 契约锁（BacktestBoardArm 模型字段 + BacktestResult.boards + 生成 TS 对齐）；
 # ④ 前端卡锚（panels-lab.ts 三盘对照卡 + types.ts 视图型 + 负锚：折算仅否定式
 #   出现一次）+ js 产物 local 臂（panels-lab.js——缺场 skip）。
@@ -198,8 +200,10 @@ def test_g180_1_tri_arms_happy(srv_factory):
 
 
 def test_g180_2_honest_absence_and_arm_isolation(srv_factory):
-    """② 诚实缺席与臂隔离：五缺席面各归位 + 主面 200 ⛔ 臂失败（缺席 = absent +
-    note ⛔ 假读数——三盘曲线 D222 同族）。"""
+    """② 诚实缺席与臂隔离：四缺席面各归位 + 主面 200 ⛔ 臂失败（缺席 = absent +
+    note ⛔ 假读数——三盘曲线 D222 同族）；LIVE 缺格面 = 物化在场 + 补格注记
+    （B282/D286 主跑数据面统一——共用 _live_materialize，原「缺格 ⇒ 缺席」
+    有意翻案——B280 登记 fix 候选兑现）。"""
     # A：无 live_scan ⇒ LIVE 臂缺席（SYNTH/BLIND 在场）
     url, _ = srv_factory(with_scan=False)
     code, obj = _post(url + "/season/S2026Q1/backtest", {"dsl": _TREE})
@@ -226,12 +230,25 @@ def test_g180_2_honest_absence_and_arm_isolation(srv_factory):
     assert code == 200
     live_arm = obj["boards"][0]
     assert live_arm["status"] == "absent" and "live_store ⛔ 未注入" in live_arm["note"]
-    # E：LIVE 缺格 ⇒ LIVE 臂缺席（真实停牌/缺口面——px_matrix 缺格拒归一）
+    # E：LIVE 缺格 ⇒ LIVE 臂物化在场 + 补格注记（B282/D286 随动——共用
+    # _live_materialize：600300 末日缺行 ⇒ 前收 5.2 补格 1 格；原「诚实缺席」
+    # 有意翻案——B280 登记 fix 候选兑现；主面 200 + SYNTH/BLIND 不受影响）
     url, _ = srv_factory(live_gap=True)
     code, obj = _post(url + "/season/S2026Q1/backtest", {"dsl": _TREE})
     assert code == 200
     live_arm = obj["boards"][0]
-    assert live_arm["status"] == "absent" and "缺格" in live_arm["note"]
+    assert live_arm["status"] == "ok", "缺格盘 ⇒ 物化后在场（⛔ 假缺席）"
+    assert "前收盘补格" in live_arm["note"] and "1 格" in live_arm["note"]
+    # 对拍：物化面本地直跑（600300 末日缺行 ⇒ 前收 5.2 补格——0 收益段）
+    gap_bars = [{"symbol_id": s, "ts": t, "close": c}
+                for s, cs in (("600100", [8.0, 8.3, 8.1, 8.5, 8.8]),
+                              ("600200", [12.0, 11.7, 12.3, 12.1, 12.6]),
+                              ("600300", [5.0, 5.1, 5.3, 5.2, 5.2]))
+                for t, c in zip(_LIVE_TS, cs)]
+    assert live_arm["metrics"] == {"sharpe": str(run_backtest(_TREE, gap_bars)["metrics"]["sharpe"]),
+                                   "cum_ret": str(run_backtest(_TREE, gap_bars)["metrics"]["cum_ret"]),
+                                   "max_dd": str(run_backtest(_TREE, gap_bars)["metrics"]["max_dd"])}
+    assert live_arm["window"] == "LIVE:2026-01-05..2026-01-09"
     assert obj["boards"][1]["status"] == "ok" and obj["boards"][2]["status"] == "ok"
 
 

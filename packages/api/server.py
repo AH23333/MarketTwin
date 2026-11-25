@@ -1224,7 +1224,8 @@ def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
         blind_arm = _absent("BLIND", "盲盘快照不可得（前置未跑——对照臂诚实缺席）")
     except ValueError as e:
         blind_arm = _absent("BLIND", f"盲盘对照面不可用：{str(e)[:160]}")
-    # —— LIVE 臂：live_scan 窗口注册 + live_store 现读（rank D83 重算同构）——
+    # —— LIVE 臂：live_scan 窗口注册 + live_store 现读 → 共用 LIVE 物化层（B282/D286
+    #     主跑数据面统一——缺格生产面诚实缺席 → 物化在场 + 注记披露；全格面恒等零影响）——
     if live_store is None:
         live_arm = _absent("LIVE", "live_store ⛔ 未注入（LIVE 对照臂需要）")
     else:
@@ -1234,9 +1235,13 @@ def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
             for s in scan["symbols"]:
                 rows.extend(live_store.read_bars(
                     "LIVE", s, scan["window"][0], scan["window"][1]))
-            live_arm = _ok("LIVE", run_backtest(dsl, [
-                {"symbol_id": str(r["symbol_id"]), "ts": str(r["ts"]),
-                 "close": r["close"]} for r in rows]))
+            bars, mat_note = _live_materialize(rows, scan["symbols"])
+            if not bars:
+                live_arm = _absent("LIVE", "LIVE 真实盘窗内不足 2 个交易日（诚实缺席）")
+            else:
+                live_arm = _ok("LIVE", run_backtest(dsl, bars))
+                if mat_note:
+                    live_arm["note"] = mat_note    # 物化注记（补格/剔除——口径披露）
         except LookupError:
             live_arm = _absent("LIVE", "live_scan 注册不可得（前置未跑——先跑 pipelines/alpha_scan.py）")
         except ValueError as e:
@@ -1245,15 +1250,17 @@ def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
     return [live_arm, synth_arm, blind_arm]
 
 
-def _shadow_materialize(rows, expected_symbols) -> tuple:
-    """B281/C26④ 刀二：影子私有 LIVE 物化层（px_matrix 网格严格前提）。
-    生产 LIVE 盘缺格实锤（D284 ④）：注册窗 517 标的全部 <25 行（停牌 = 缺行
-    非 halted 标志行）⇒ 原始行直喂 run_backtest 必缺格 ValueError。物化语义 =
-    真实行情 feed 同族：轴 = 窗内实际 ts 并集（⛔ 发明日历）；universe = 轴首日
-    有价标的（首日无价/全窗无行剔除——上市晚/长期停牌，诚实计数入 note）；
+def _live_materialize(rows, expected_symbols) -> tuple:
+    """B282/D286：LIVE 物化层（三面共用——boards LIVE 臂 / rank live_alpha / 影子
+    账户；B281 影子私有层提升共用——主跑数据面统一）。生产 LIVE 盘缺格实锤
+    （D284 ④）：注册窗 517 标的全部 <25 行（停牌 = 缺行非 halted 标志行）⇒
+    原始行直喂 run_backtest/_recompute_metrics 必缺格。物化语义 = 真实行情
+    feed 同族：轴 = 窗内实际 ts 并集（⛔ 发明日历）；universe = 轴首日有价
+    标的（首日无价/全窗无行剔除——上市晚/长期停牌，诚实计数入 note）；
     停牌/缺行/非正价日 close = 前收补格（DSL 见 0 收益——⛔ 假信号；非正价
     D247/EM-09 同族防御）。返回 (bars, note)——bars = {symbol_id, ts, close}
-    严格网格行；窗内 <2 ts ⇒ ([], None)（pending 归一——调用方判定）。"""
+    严格网格行（全格面 = 恒等变换——三面读数零影响）；窗内 <2 ts ⇒
+    ([], None)（pending/缺席归一——调用方判定）。"""
     tss = sorted({str(r["ts"]) for r in rows})
     if len(tss) < 2:
         return [], None
@@ -1293,7 +1300,7 @@ def _shadow_view(con: sqlite3.Connection, sid: str, pid: str,
     游戏日)]（游戏日 = account_states.last_action_date 单源——'' = 首动作前）；
     推进/交易 ⇒ 影子多走一天（W10 推进可见变化兑现）；游戏日超窗末 ⇒ cap 窗末
     （窗末封口——note 诚实披露）。读时重算 ⛔ 增量状态（rank D83 同构）；数据面
-    = _shadow_materialize 影子私有物化层。⛔ 记账（试验台账零涉——源级负锚
+    = _live_materialize 共用 LIVE 物化层（B282/D286 三面共用——影子行为零变）。⛔ 记账（试验台账零涉——源级负锚
     G181 ③）/⛔ 成绩/⛔ 折算（GP-02 a 不做）。status：none = 未注册 / pending = 窗未足
     （游戏日未起/未到窗起/<2 交易日）/ ok = 可算 / absent = 数据面不可用
     （诚实缺席 ⛔ 假线——三盘曲线 D222 同族）。"""
@@ -1344,7 +1351,7 @@ def _shadow_view(con: sqlite3.Connection, sid: str, pid: str,
     rows: list = []
     for s in scan["symbols"]:
         rows.extend(live_store.read_bars("LIVE", s, w0, end))
-    bars, mat_note = _shadow_materialize(rows, scan["symbols"])
+    bars, mat_note = _live_materialize(rows, scan["symbols"])
     if not bars:
         view.update(status="pending",
                     note="窗内不足 2 个交易日（继续推进后开算）")
@@ -3890,9 +3897,12 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         rows.extend(live_store.read_bars("LIVE", s,
                                                          scan["window"][0],
                                                          scan["window"][1]))
-                    la = _recompute_metrics([
-                        {"symbol_id": str(r["symbol_id"]), "ts": str(r["ts"]),
-                         "close": r["close"]} for r in rows])["sharpe"]
+                    # B282/D286：共用 LIVE 物化层（潜伏缺格-400 根除——生产
+                    # 517 标的缺格面照算 + 注记；全格面恒等零影响）
+                    la_bars, _la_note = _live_materialize(rows, scan["symbols"])
+                    if not la_bars:
+                        raise ValueError("LIVE 面窗内不足 2 个交易日（物化后仍空）")
+                    la = _recompute_metrics(la_bars)["sharpe"]
                     r = official_rank(pct, sa, la)
                     assert_rank_purity(r)                    # G047 purity 服务面复验
                 except ValueError as e:
