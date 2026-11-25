@@ -155,6 +155,17 @@ CREATE TABLE IF NOT EXISTS advance_fills (
   estimated_costs INTEGER NOT NULL,
   PRIMARY KEY (season_id, player_id, order_id, adv_day, price, qty)
 );
+-- B281/C26④ 刀二（方案 A 拍板）：影子账户注册面（独立新表——LIVE 影子·
+-- 游戏日同步）。一玩家一影子（season_id+player_id 主键——重注册 = 换树
+-- 覆写 INSERT OR REPLACE）；dsl_json = canonical 树文本 + tree_hash =
+-- 注册面指纹。影子 ⛔ 快照行（读时重算——评估窗随游戏日伸长，rank D83
+-- 同构 ⛔ 增量状态）；⛔ 记账（ExperimentLedger 零涉）/⛔ 成绩/⛔ 折算。
+CREATE TABLE IF NOT EXISTS shadow_registrations (
+  season_id TEXT NOT NULL, player_id TEXT NOT NULL,
+  dsl_json TEXT NOT NULL, tree_hash TEXT NOT NULL,
+  registered_at TEXT NOT NULL,
+  PRIMARY KEY (season_id, player_id)
+);
 """
 
 
@@ -1234,6 +1245,131 @@ def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
     return [live_arm, synth_arm, blind_arm]
 
 
+def _shadow_materialize(rows, expected_symbols) -> tuple:
+    """B281/C26④ 刀二：影子私有 LIVE 物化层（px_matrix 网格严格前提）。
+    生产 LIVE 盘缺格实锤（D284 ④）：注册窗 517 标的全部 <25 行（停牌 = 缺行
+    非 halted 标志行）⇒ 原始行直喂 run_backtest 必缺格 ValueError。物化语义 =
+    真实行情 feed 同族：轴 = 窗内实际 ts 并集（⛔ 发明日历）；universe = 轴首日
+    有价标的（首日无价/全窗无行剔除——上市晚/长期停牌，诚实计数入 note）；
+    停牌/缺行/非正价日 close = 前收补格（DSL 见 0 收益——⛔ 假信号；非正价
+    D247/EM-09 同族防御）。返回 (bars, note)——bars = {symbol_id, ts, close}
+    严格网格行；窗内 <2 ts ⇒ ([], None)（pending 归一——调用方判定）。"""
+    tss = sorted({str(r["ts"]) for r in rows})
+    if len(tss) < 2:
+        return [], None
+    first = tss[0]
+    px: dict = {}
+    for r in rows:
+        s, t = str(r["symbol_id"]), str(r["ts"])
+        c = r["close"]
+        px.setdefault(s, {})[t] = float(c) if isinstance(c, (int, float)) \
+            else float(str(c))
+    universe = sorted(s for s in px if px[s].get(first, 0.0) > 0.0)
+    dropped = sorted((set(px) | {str(s) for s in expected_symbols})
+                     - set(universe))
+    bars: list = []
+    filled = 0
+    for s in universe:
+        last = px[s][first]
+        for t in tss:
+            if px[s].get(t, 0.0) > 0.0:
+                last = px[s][t]
+            else:
+                filled += 1    # 缺行/非正价 ⇒ 前收补格（0 收益段）
+            bars.append({"symbol_id": s, "ts": t, "close": last})
+    notes: list = []
+    if filled:
+        notes.append(f"停牌/缺行日按前收盘补格（{filled} 格）")
+    if dropped:
+        shown = "、".join(dropped[:5]) + ("…" if len(dropped) > 5 else "")
+        notes.append(f"窗首日无价标的剔除 {len(dropped)} 个（{shown}）")
+    return bars, ("；".join(notes) if notes else None)
+
+
+def _shadow_view(con: sqlite3.Connection, sid: str, pid: str,
+                 live_store, probes_root) -> dict:
+    """B281/C26④ 刀二（方案 A 拍板）：LIVE 影子账户视图（读时重算——游戏日同步）。
+    语义：注册策略挂「上场影子」——评估窗 = [live_scan 窗起, min(窗末, 玩家
+    游戏日)]（游戏日 = account_states.last_action_date 单源——'' = 首动作前）；
+    推进/交易 ⇒ 影子多走一天（W10 推进可见变化兑现）；游戏日超窗末 ⇒ cap 窗末
+    （窗末封口——note 诚实披露）。读时重算 ⛔ 增量状态（rank D83 同构）；数据面
+    = _shadow_materialize 影子私有物化层。⛔ 记账（试验台账零涉——源级负锚
+    G181 ③）/⛔ 成绩/⛔ 折算（GP-02 a 不做）。status：none = 未注册 / pending = 窗未足
+    （游戏日未起/未到窗起/<2 交易日）/ ok = 可算 / absent = 数据面不可用
+    （诚实缺席 ⛔ 假线——三盘曲线 D222 同族）。"""
+    st = _load_account(con, sid, pid)
+    view = {"season_id": sid, "player_id": pid, "registered": False,
+            "status": "none", "dsl_json": None, "tree_hash": None,
+            "registered_at": None, "as_of": st.last_action_date,
+            "window": None, "metrics": None, "n_ts": None,
+            "n_symbols": None, "note": None}
+    row = con.execute("SELECT dsl_json, tree_hash, registered_at"
+                      " FROM shadow_registrations"
+                      " WHERE season_id=? AND player_id=?",
+                      (sid, pid)).fetchone()
+    if row is None:
+        return view
+    view.update(registered=True, tree_hash=row[1], registered_at=row[2])
+    try:
+        tree = json.loads(row[0])
+    except Exception:
+        view.update(status="absent",
+                    note="注册树解析失败（注册行损坏——诚实缺席）")
+        return view
+    view["dsl_json"] = row[0]
+    game_day = st.last_action_date
+    if not game_day:
+        view.update(status="pending",
+                    note="游戏日未起（首笔交易/推进后影子开算——注册即挂影）")
+        return view
+    if live_store is None:
+        view.update(status="absent",
+                    note="live_store ⛔ 未注入（影子 LIVE 面需要）")
+        return view
+    try:
+        scan = _load_live_scan(Path(probes_root), sid)
+    except LookupError:
+        view.update(status="absent",
+                    note="live_scan 注册不可得（先跑 pipelines/alpha_scan.py）")
+        return view
+    except ValueError as e:
+        view.update(status="absent", note=f"live_scan ⛔ {str(e)[:160]}")
+        return view
+    w0, w1 = str(scan["window"][0]), str(scan["window"][1])
+    if game_day < w0:   # ISO 日期串比较（ts/scan/last_action_date 均 YYYY-MM-DD）
+        view.update(status="pending",
+                    note=f"游戏日 {game_day} 未到 LIVE 扫描窗起点 {w0}（推进后开算）")
+        return view
+    end = w1 if game_day > w1 else game_day    # 窗末封口（游戏日超窗末 ⇒ cap）
+    rows: list = []
+    for s in scan["symbols"]:
+        rows.extend(live_store.read_bars("LIVE", s, w0, end))
+    bars, mat_note = _shadow_materialize(rows, scan["symbols"])
+    if not bars:
+        view.update(status="pending",
+                    note="窗内不足 2 个交易日（继续推进后开算）")
+        return view
+    from experiment.runner import run_backtest
+    try:
+        res = run_backtest(tree, bars)
+    except ValueError as e:
+        view.update(status="absent", note=f"影子 LIVE 面 ⛔ {str(e)[:160]}")
+        return view
+    m = res["metrics"]
+    notes: list = []
+    if mat_note:
+        notes.append(mat_note)
+    if game_day > w1:
+        notes.append(f"窗末封口（游戏日 {game_day} 超扫描窗末 {w1}——cap 窗末）")
+    view.update(status="ok",
+                window=f"LIVE:{res['window'][0]}..{res['window'][1]}",
+                metrics={"sharpe": str(m["sharpe"]), "cum_ret": str(m["cum_ret"]),
+                         "max_dd": str(m["max_dd"])},
+                n_ts=res["n_ts"], n_symbols=res["n_symbols"],
+                note="；".join(notes) if notes else None)
+    return view
+
+
 def _load_manual_readings(probes_root: Path, season_id: str) -> dict:
     """B144：闸门现读注册口径（D163 服务端注入 audit 现读 ⛔ 硬编码——说明书 = 存档审计面
     公开，⛔ D83 rank 式运行时重算——两语义有意并行）；⛔ 目录名特判（b037 teaching-demo
@@ -1682,8 +1818,26 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                                                          st.last_action_date),   # B275：游标后全市场首个有 bar 交易日（None = 首动作前/前沿外——推进缺省日权威源）
                          "margin_ratio": str(_ratio) if _ratio is not None else None,
                          "nav": str(st.nav()),
-                         "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
-                         "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
+                          "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
+                          "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
+                if len(parts) in (3, 4) and parts[0] == "season" \
+                        and parts[2] == "shadow":
+                    # B281/C26④ 刀二（方案 A）：影子账户读端点（⛔ secret——account
+                    # 同款公开读面 D102 GET 先例；路径形 D173 len==4——缺省 MVP
+                    # 向后兼容）。读时重算（_shadow_view——评估窗随游戏日伸长，
+                    # W10 推进可见变化；rank D83 同构 ⛔ 增量状态）；数据面缺口
+                    # = status/note 诚实降级（pending/absent）⛔ 假线。
+                    sid = parts[1]
+                    if not SEASON_RE.fullmatch(sid):
+                        return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                    pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
+                    if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
+                        return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                    con = sqlite3.connect(str(db_path))
+                    _ensure_schema(con)
+                    v = _shadow_view(con, sid, pid, live_store, probes_root)
+                    con.close()
+                    return self._json(200, v)
                 if len(parts) in (3, 4) and parts[0] == "season" \
                         and parts[2] == "loan":
 
@@ -3354,6 +3508,88 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
                     "window": window,
                     "boards": boards})
+            if len(parts) == 3 and parts[0] == "season" and parts[2] == "shadow":
+                # B281/C26④ 刀二（方案 A）：影子注册/换树端点（写面）。
+                # 注册策略 → 上场影子：评估窗 = [扫描窗起, min(窗末, 游戏日)]，
+                # 推进 ⇒ 窗口伸长（W10——_shadow_view 读时重算）；一玩家一影子
+                # ——重注册 = 换树覆写（INSERT OR REPLACE——registered_at 现时
+                # 重置）；撤销走 /shadow/unregister。闸序：sid(400) → body/
+                # dsl(400——validate_dsl B147 同族) → player_id(400) → _auth_write
+                # (401) → RUNNING(400——D172 联动，SETTLED 后 ⛔ 挂影) → _joined
+                # (400)。dsl_json = canonical 树文本 + tree_hash = sha256(canon)
+                # （backtest 端点同式）。⛔ 记账（ExperimentLedger 零涉）/⛔ 成绩
+                # /⛔ 折算（GP-02 a 不做）。响应 = 注册后现读视图（_shadow_view）。
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                if "dsl" not in body:
+                    return self._json(400, {"error": "body ⛔ 缺 dsl"})
+                from experiment.dsl import validate_dsl
+                try:
+                    validate_dsl(body["dsl"])
+                except ValueError as e:
+                    return self._json(400, {"error": f"dsl ⛔ {str(e)[:160]}"})
+                pid = str(body.get("player_id", MVP_ACCOUNT_ID))
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                if not self._auth_write(con, pid):
+                    con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                              "（secret 或账号 token 拥有该玩家——其一）"})
+                _gate = _season_status(con, sid)
+                if _gate != "RUNNING":
+                    con.close()
+                    return self._json(400, {"error": f"season ⛔ {_gate}——影子注册闸门（D172）"})
+                if not _joined(con, sid, pid):
+                    con.close()
+                    return self._json(400, {"error": f"player_id ⛔ 未入季（先 POST /season/{sid}/join）"})
+                import datetime as _dt
+                canon = json.dumps(body["dsl"], sort_keys=True,
+                                   separators=(",", ":"), ensure_ascii=False)
+                tree_hash = hashlib.sha256(canon.encode("utf-8")).hexdigest()
+                con.execute("INSERT OR REPLACE INTO shadow_registrations"
+                            " (season_id, player_id, dsl_json, tree_hash,"
+                            " registered_at) VALUES (?,?,?,?,?)",
+                            (sid, pid, canon, tree_hash,
+                             _dt.datetime.now(_dt.timezone.utc).isoformat()))
+                con.commit()
+                v = _shadow_view(con, sid, pid, live_store, probes_root)
+                con.close()
+                return self._json(200, v)
+            if len(parts) == 4 and parts[0] == "season" and parts[2] == "shadow" \
+                    and parts[3] == "unregister":
+                # B281/C26④ 刀二（方案 A）：影子撤销端点（写面；幂等——无注册行
+                # ⇒ 200 none 视图同形 ⛔ 报错，auth/logout 同族；RUNNING ⛔ 闸
+                # ——撤销 = 移除面非挂影面，settle 后仍可撤）。闸序：sid(400) →
+                # body/player_id(400) → _auth_write(401)。响应 = 撤销后现读视图。
+                sid = parts[1]
+                if not SEASON_RE.fullmatch(sid):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                try:
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                pid = str(body.get("player_id", MVP_ACCOUNT_ID))
+                if not PLAYER_RE.fullmatch(pid):
+                    return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
+                con = sqlite3.connect(str(db_path))
+                _ensure_schema(con)
+                if not self._auth_write(con, pid):
+                    con.close()
+                    return self._json(401, {"error": "⛔ 鉴权失败"
+                                              "（secret 或账号 token 拥有该玩家——其一）"})
+                con.execute("DELETE FROM shadow_registrations"
+                            " WHERE season_id=? AND player_id=?", (sid, pid))
+                con.commit()
+                v = _shadow_view(con, sid, pid, live_store, probes_root)
+                con.close()
+                return self._json(200, v)
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "ml" \
                     and parts[3] == "experiment":
                 # B179（T2 Pyodide 档）：ML 实验提交端点（docs/07 §一 I4 + §六）。

@@ -1,0 +1,79 @@
+{
+  "batch": "B281",
+  "date": "2026-11-25",
+  "title": "B281 C26④ 刀二（D285/G181/E128）：LIVE 影子账户·游戏日同步——方案 A（读时重算）。注册策略挂「上场影子」：评估窗 = [扫描窗起, min(窗末, 游戏日)]——玩家推进/交易 ⇒ 影子多走一天（W10 兑现）；一玩家一影子（换树覆写）；撤销幂等。",
+  "user_mandate": "用户方向令（B274 起延续）：专注用户交互/产品设计（这是游戏），⛔ 死磕过程正确性——全量单跑、变异仅记录 ⛔ 全跑、复放保留。C26④ 刀二方案 A 经用户 question tool 拍板（读时重算优先——rank D83 同构）。",
+  "design_rationale": "影子 = 玩家注册的 DSL 树在 LIVE 面的只读对照账户：读时重算（⛔ 增量状态——_shadow_view 每次现读，rank D83 同构），游戏日 = account_states.last_action_date 单源（'' = 首动作前 ⇒ pending）；数据面 = 影子私有物化层（_shadow_materialize——生产 LIVE 缺格实锤为此而设：轴 = 实际 ts 并集/universe = 首日有价/缺行非正价前收补格/剔除入 note）。语义不变量：跳日闸 B257/V-02 零改（已实证）；helpHTML 单源零改；errText 玩家面错误唯一出口（G097）；先玩后注册 D191 不翻案；游客主按钮单绿（W6/B208）不破；「随时保留战绩」式许诺 ⛔ 复辟（G179 ①）；影子 ⛔ 记账 ⛔ 成绩 ⛔ 进榜 ⛔ settle 定版；GP-02 a 真折算不做；panels-lab.ts「折算」仅否定式出现两次（G180 ④ 随动 count 1→2）。",
+  "data_provenance": {
+    "shadow_registration": "shadow_registrations 表（season_id+player_id PK/dsl_json=canonical 树文本/tree_hash=sha256(canon)——backtest 同式/registered_at）；重注册 = INSERT OR REPLACE 换树覆写",
+    "game_day": "account_states.last_action_date 单源（trade/advance/交易每请求单调前进——服务端权威）",
+    "live_materialize": "_shadow_materialize 影子私有物化层：rows = live_store 逐标的 read_bars（[w0, min(窗末, 游戏日)]）→ 轴 = 实际 ts 并集（⛔ 发明日历）/universe = 轴首日有价（首日无价剔除入 note）/停牌缺行非正价 close = 前收补格（DSL 见 0 收益——⛔ 假信号）→ px_matrix 严格网格行直喂 run_backtest",
+    "production_live_gap_finding": "生产 LIVE 网格缺口实锤（D284 ④ 读码定性）：注册窗 517 标的全部 <25 行（908/958 缺格；halted 列 0 行——停牌 = 缺行非标志行）⇒ 原始行直喂 run_backtest 必缺格 ValueError——物化层为此而设（影子面已封；backtest 主跑 LIVE 臂仍走 B280 诚实缺席语义——两语义有意并行）"
+  },
+  "gate_g181": {
+    "file": "tests/api/test_g181_b281_shadow_account.py",
+    "arms": 5,
+    "arm_summary": [
+      "① 注册+演化：none→pending（游戏日未起）→advance 逐日窗伸长（2 ts→6 ts）→前沿外推窗末封口 note→换树 _TREE2 覆写（tree_hash/registered_at 断言）→撤销幂等再撤 200 none；GET 公开+路径形+坏树 400",
+      "② 物化锚：_SPEC2 缺格 fixture——600300 末日缺行前收补格 + 600600 晚起剔除（n_symbols 断言 + note「前收盘补格」「剔除 1 个」+ 本地 run_backtest 对拍 metrics）",
+      "③ 禁地面：全流程 ledger 零行（惰性建库缺文件 = 0）+ 源级负锚 _shadow_materialize→_load_manual_readings 间 ⛔ ExperimentLedger/experiments + 「保留战绩」负锚",
+      "④ 契约锁：ShadowAccount 13 字段 + 生成 TS + types.ts FE 惯例（契约名 ShadowAccount——FE 加 View 后缀，G008 check_single_source 闸禁手写同名 interface）",
+      "⑤ js local 臂：panels-lab.js skipif 缺场（影子卡源码锚）"
+    ],
+    "first_pass_corrections": "三红修坑实录：① G180 ④ count=3——panels-lab 影子卡注释含「折算」token 击穿计数（源码注释亦击穿——B280 同款先例）→ 注释改「GP-02 a 不做」去 token、锚随动 count==2（三盘卡+影子卡两处均否定式）；② G181 ③ 源级负锚撞 _shadow_view docstring 字面「ExperimentLedger」→ 改「试验台账零涉（源级负锚 G181 ③）」；③ G181 ① 跳日闸 400——advance 从 01-06 直跳 01-09 被 B257/V-02 拦（游标已起 ⛔ 跳过已知交易日）→ 修为 _LIVE_TS[2:] 逐日推进 + 前沿外 01-12 放行（闸代码 server.py:3256 起：last_action_date 已起且 _nxt_day 存在才拦）",
+    "negative_anchor_hygiene": "「折算」在 panels-lab.ts 仅否定式两次（三盘卡「不折算、不进任何成绩」+ 影子卡「影子不折算、不进成绩」——G180 ④ count==2 锚）；「随时保留战绩」负锚三连不破；玩家面 ⛔ 记号零残留（G097 ②）；_shadow_view docstring 不含被负锚字面（③ 修坑）",
+    "g008_followup": "WIRE_MODELS 计数锁 21→22 随动（tests/contracts/test_g008_source_of_truth.py——B281 注释）",
+    "metrics_safety": "metrics_from_returns sd=0 ⇒ sharpe=0.0（D71 缺省）——2 ts 窗不 NaN（读码定性确认）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令——过程正确性轻过）",
+    "candidates": "MA 影子写 experiments 行 → G181 ③ 红（ledger 零行断言）；MB 删 _shadow_materialize 调用（原始行直喂）→ G181 ② 红（缺格 fixture 必缺格 ValueError）；MC end=game_day 越窗末（窗末封口删除）→ G181 ① 红（前沿外推断言）；MD INSERT ⛔ REPLACE → G181 ① dsl_json 换树覆写断言红"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b281_replay.py + b281_srv.py（缺格 fixture 演物化：600002 末日缺行=停牌补前收 + 600004 晚起=首日无价剔除 + 3000001/3000002 交易种子标的全格 + 三盘注册件 + live_scan）+ webdbg281（修后 apps/web 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "judgments": 29,
+    "first_run": "首跑全绿（B280 三修教训前置吸收——种子标的形制/端口锚/登录态照搬范本；31 项含 pageerrors=0 + bad_http=[]）",
+    "checks": [
+      "API 臂 10 判定：api_open_season/api_shadow_public_read（⛔ secret 公开读面——account 同款）/api_bad_tree_400/api_register_pending（注册即挂影——游戏日未起 pending）/api_pending_1ts（1 ts 窗未足诚实注明）/api_window_extends（01-06 开算 LIVE:2026-01-05..2026-01-06 n_ts=2 + 剔除 600004）/api_full_window_materialize（全窗 n_ts=6 n_symbols=5 + 「前收盘补格（1 格）」+「剔除 1 个（600004）」双注记——物化层实演）/api_frontier_cap（前沿外 01-13 跳日闸自然放行 + 「窗末封口（游戏日 2026-01-13 超扫描窗末 2026-01-12——cap 窗末）」）/api_retree_overwrite（tree_hash 换新 + dsl_json=canonical 新树）/api_unregister_idempotent（撤后 none 再撤 200 none）/api_ledger_zero（全链路后试验账本 sqlite 恒缺——影子 ⛔ 记账实证）",
+      "B279 会话语义 7 判定回归全 PASS：honest_entry_tag/guest_cta_public_label/guest_cta_single_green/b276_entry_help_regression/guest_toast_public/guest_enter_regression/ov_quest_honest",
+      "UI 臂 12 判定：ui_shadow_card_title/ui_shadow_buttons（三按钮：挂上/换树（当前编辑器树）·撤销影子·现读影子）/ui_shadow_initial_none（开面板现读 MVP none 未挂影）/ui_register_toast（影子已挂上（换树覆写））/ui_shadow_pending_state（窗未足 + （首动作前））/ui_advance_toast（交易台真实按钮链路推进挂单——推进完成）/ui_shadow_live_state（W10 兑现：现读后在场 + 窗口 LIVE:2026-01-05..2026-01-12 + 时间步 6 + 标的数 5 + 你的游戏日 2026-01-12）/ui_shadow_materialize_notes（补格+剔除注记上屏）/ui_unregister_toast/ui_retree_live（再挂直接在场）/mobile_honest_tag/mobile_no_h_overflow",
+      "ui_retree_dsl_on_server：UI 换树覆写服务端实证——MVP 影子 dsl_json == canonical TREE2（编辑器树原样上服）",
+      "pageerrors=0 + bad_http=[]（桌面 1280×960 + 移动 390×844）",
+      "hero 读数：sharpe 0.862228 / cum_ret 0.133227 / max_dd -0.04（在场·读时重算）"
+    ]
+  },
+  "visual_review": "recognize_ui_components 1 张成功（walk_shadow_card：影子账户卡三按钮 + 状态/游戏日/三指标/窗口/时间步/标的数/挂影时间卡片网格对齐清晰 + 关键数据大字号高亮 + 策略编辑器/算子注册表布局结构清晰——无高危视觉缺陷；首跑成功无需重试）",
+  "full_suite": {
+    "count": 1132,
+    "baseline": "1127（B280 后）+ G181×5",
+    "method": "全量单跑 python -m pytest（testpaths=tests）",
+    "note": "1132 passed in 339.13s——零 flake 零 skip 异常，预期口径全中（1127+5=1132）"
+  },
+  "tsc": { "noEmit": "EXIT=0（RC=0）", "emit": "产物 apps/web/panels-lab.js 46596B（gitignored——G180 ⑤/G181 ⑤ local 臂依赖）" },
+  "diff_scope": {
+    "packages/contracts/models.py": "+ShadowAccount 类（BacktestBoardArm 后）+WIRE_MODELS 22",
+    "packages/contracts/generated/contracts.ts": "AUTO-GENERATED 重生（generate.py——ShadowAccount@216）",
+    "packages/api/server.py": "schema 串 shadow_registrations DDL（advance_fills 后）+_shadow_materialize/_shadow_view（_backtest_board_arms 后/_load_manual_readings 前）+ GET shadow 分支（account 后）+ POST shadow/unregister 分支（backtest 后）",
+    "apps/web/src/types.ts": "+ShadowAccountView（13 字段）",
+    "apps/web/src/api.ts": "+shadowGet/shadowRegister/shadowUnregister 三方法（D173 路径形空 pid=len==3）",
+    "apps/web/src/panels-lab.ts": "影子账户卡（renderBacktest 内 runBtn 块后）：三按钮+SHADOW_STATUS 映射+renderShadow+开面板现读一次+口径注记「影子不折算、不进成绩」",
+    "tests/api/test_g181_b281_shadow_account.py": "G181 五臂新闸",
+    "tests/api/test_g180_b280_tri_board_compare.py": "④ count==2 随动（两处均否定式）",
+    "tests/contracts/test_g008_source_of_truth.py": "计数锁 22 随动（B281 注释）",
+    "probes/b281-shadow/": "E128 落档（report.json + recognize_shadow_card.json + walk_shadow_card/walk_desktop/walk_mobile390.png）"
+  },
+  "followup_pool": {
+    "c26iv_knife2_done": "影子账户 C26④ 刀二落地（本批）——C26④ 全分期收口（刀一 B280 三盘对照 + 刀二 B281 影子账户）",
+    "deferred": "GP-02 a 真折算不做（降级为篇章面候选）；GP-02 c 缓议；gap 两段分解条缓议",
+    "known_latent": "backtest 主跑 LIVE 臂生产现状仍诚实缺席（B280 语义——物化层仅影子私有，主跑数据面拍板待后续）；rank D83 LIVE α 同数据面潜在缺格-400（既有潜伏项——非本批修）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b281_srv.py + b281_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots281\\（复放 81-87 截图）+ b281_walk_out\\（srv_log + verdicts.json）",
+    "D:\\tmp\\mt-bt\\webdbg281\\（apps/web 修后镜像）",
+    "D:\\tmp\\mt-bt\\dbg281a.py（跳日调试脚本——可弃）",
+    "D:\\tmp\\mt-bt\\k006_b281.py + commit_feat_b281.txt + commit_docs_b281.txt（K006/提交信息）"
+  ]
+}

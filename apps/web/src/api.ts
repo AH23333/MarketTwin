@@ -15,6 +15,7 @@ import type {
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
   MlDatasetView, MlWeight, MlExperimentResultView, QuotesView, BarsView, DataIndexView,
+  ShadowAccountView,
 } from "./types.js";
 
 const params = new URLSearchParams(location.search);
@@ -281,6 +282,26 @@ export const api = {
   // 401 secret / 400 validate_dsl / 404 SYNTH 快照缺 / 503 数据面（D71 归一）
   backtest(dsl: unknown): Promise<BacktestResultView> {
     return postJSON(`/season/${SEASON}/backtest`, { dsl });
+  },
+  // ---- B281/C26④ 刀二（方案 A 拍板）：LIVE 影子账户三方法（游戏日同步）----
+  // 注册策略挂上场影子：评估窗 = [扫描窗起, min(窗末, 游戏日)]——推进 ⇒ 窗口
+  // 伸长（W10 推进可见变化）；GET = 公开读面（account 同款 D173 路径形——空
+  // pid = MVP 缺省向后兼容）；register = 换树覆写（一玩家一影子）；unregister
+  // = 幂等撤销；⛔ 记账/⛔ 成绩/⛔ 折算（GP-02 a 不做）。
+  shadowGet(pid: string = getPlayerId()): Promise<ShadowAccountView> {
+    return getJSON(pid
+      ? `/season/${SEASON}/shadow/${encodeURIComponent(pid)}`
+      : `/season/${SEASON}/shadow`);
+  },
+  shadowRegister(dsl: unknown, pid: string = getPlayerId()): Promise<ShadowAccountView> {
+    const body: Record<string, unknown> = { dsl };
+    if (pid) body.player_id = pid;
+    return postJSON(`/season/${SEASON}/shadow`, body);
+  },
+  shadowUnregister(pid: string = getPlayerId()): Promise<ShadowAccountView> {
+    const body: Record<string, string> = {};
+    if (pid) body.player_id = pid;
+    return postJSON(`/season/${SEASON}/shadow/unregister`, body);
   },
   // ---- B179 T2 Pyodide 档（ML 实验室）：dataset 公开读面 + experiment 写面 ----
   // dataset 行含中性名陷阱列 f_aux_07（误用即未来信息——成绩作废）；

@@ -45,7 +45,7 @@ def test_generated_ts_covers_all_models():
         for name in ccls.model_fields:
             assert name in ts
     assert "AUTO-GENERATED" in ts
-    assert len(C.WIRE_MODELS) == 21   # B280：+BacktestBoardArm（20→21——三盘对照只读臂 C26④ 刀一；无 kernel 对应 = Experiment/ModelRegistry 先例；B147 计数 18→20 见史）
+    assert len(C.WIRE_MODELS) == 22   # B281：+ShadowAccountView（21→22——LIVE 影子账户·游戏日同步 C26④ 刀二方案 A；无 kernel 对应 = Experiment/ModelRegistry 先例；B280 计数 20→21 见史）
 
 
 def test_ts_mapping_rules():

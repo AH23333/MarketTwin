@@ -309,6 +309,28 @@ export interface BacktestResultView {
   boards: BacktestBoardArmView[];
 }
 
+// B281/C26④ 刀二（方案 A 拍板）：LIVE 影子账户视图（游戏日同步——读时重算）。
+// 注册策略挂上场影子：评估窗 = [扫描窗起, min(窗末, 游戏日 as_of)]——推进 ⇒
+// 窗口伸长（W10）；dsl_json = canonical 树文本（JSON.parse 展示）；
+// status：none 未注册 / pending 窗未足（游戏日未起/未到窗起/<2 交易日）/
+// ok 可算 / absent 数据面不可用（诚实缺席 ⛔ 假线）；⛔ 记账/⛔ 成绩/⛔ 折算
+// （GP-02 a 不做）。
+export interface ShadowAccountView {
+  season_id: string;
+  player_id: string;
+  registered: boolean;
+  status: string;
+  dsl_json: string | null;
+  tree_hash: string | null;
+  registered_at: string | null;
+  as_of: string;
+  window: string | null;
+  metrics: BacktestMetricsView | null;
+  n_ts: number | null;
+  n_symbols: number | null;
+  note: string | null;
+}
+
 // ---- B179 T2 Pyodide 档（ML 实验室）：数据集 + 实验提交两投影形 ----
 // GET /season/{sid}/ml/dataset——公开读面（⛔ secret）；rows 含中性名陷阱列
 // f_aux_07（末 ts 无 t+1 ⇒ null 诚实缺省）；⛔ 误用（未来信息 ⇒ 成绩作废）。

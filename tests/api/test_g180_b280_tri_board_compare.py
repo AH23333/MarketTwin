@@ -266,8 +266,9 @@ def test_g180_4_frontend_card_anchor():
     # 视图型（types.ts——BacktestBoardArmView + boards 字段）
     assert "interface BacktestBoardArmView" in types
     assert "boards: BacktestBoardArmView[];" in types
-    # 负锚：折算仅否定式出现一次（GP-02 a 不做——承诺式折算 ⛔ 复辟）
-    assert lab.count("折算") == 1 and "不折算" in lab, "折算仅否定式一次"
+    # 负锚：折算仅否定式出现（GP-02 a 不做——承诺式折算 ⛔ 复辟；
+    # B281 刀二影子账户卡加「影子不折算」⇒ count 1→2 随动——两处均否定式）
+    assert lab.count("折算") == 2 and "不折算" in lab, "折算仅否定式（三盘对照 + 影子账户两处）"
     assert "折算为成绩" not in lab and "折算成段位" not in lab, "负锚：承诺式折算"
 
 

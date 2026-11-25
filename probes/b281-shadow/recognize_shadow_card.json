@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "c4abb4f2-44e1-4106-898f-4fdb1076ba6d",
+    "createdAt": "2026-11-25T12:54:49.882Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b281-shadow/walk_shadow_card.png",
+      "sha256": "eadfb34411009ca8aec6fdb0474bebd79be38b91a7f268f089410ca3ed268acf"
+    },
+    "source": {
+      "path": "MarketTwin/apps/web/src/panels-lab.ts",
+      "sha256": "16bce301741a5eebed88f4c1d9e81c7ab4c36f556babf19e29c7201ed2310986"
+    },
+    "requirements": {
+      "text": "B281 LIVE 影子账户卡走查：影子账户（LIVE · 游戏日同步 · 只读对照）标题、三按钮（挂上/换树、撤销影子、现读影子）、影子状态/你的游戏日/sharpe/cum_ret/max_dd/窗口/时间步/标的数/挂影时间卡片是否对齐清晰、口径注记可读性、整体布局有无错位/挤压/高危视觉缺陷",
+      "sha256": "fd3cdec94242e0cf8c0bd6149f9bcb0368f6247bcdd0e9657290b40a685b3393"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1315,
+      "height": 1919
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "ShadowAccountCard",
+        "visual_evidence": "标题为“影子账户（LIVE · 游戏日同步 · 只读对照）”的区域，包含三个操作按钮（挂上/换树、撤销影子、现读影子）以及下方的状态指标卡片（影子状态、你的游戏日、SHARPE、CUM_RET、MAX_DD、窗口、时间步、标的数、挂影时间）。",
+        "component_candidates": [
+          {
+            "name": "GridRow/GridCol",
+            "confidence": 0.9,
+            "reason": "用于构建下方多列指标卡片的网格布局，确保在不同屏幕宽度下自动换行或对齐。"
+          },
+          {
+            "name": "Card",
+            "confidence": 0.9,
+            "reason": "每个指标（如 SHARPE, MAX_DD）都显示在独立的卡片容器中，具有背景色和圆角。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "顶部的“挂上/换树”、“撤销影子”、“现读影子”是明显的交互按钮。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.8,
+            "reason": "用于显示具体的数值（如 0.862228）和标签文本。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "StrategyEditor",
+        "visual_evidence": "标题为“策略树（JSON IR）”的区域，包含一个显示 JSON 代码的大文本框，以及下方的“填入示例树”和“运行回测”按钮。",
+        "component_candidates": [
+          {
+            "name": "TextArea",
+            "confidence": 0.95,
+            "reason": "用于编辑多行 JSON 策略代码的核心组件。"
+          },
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "用于触发回测或填充示例数据的操作按钮。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.8,
+            "reason": "用于显示标题和提示信息。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "OperatorTable",
+        "visual_evidence": "底部的“算子注册表”区域，以表格形式列出了算子名称（如 close, returns）、Arity、Params 和说明。",
+        "component_candidates": [
+          {
+            "name": "Table",
+            "confidence": 0.9,
+            "reason": "标准的表格布局，用于展示多行多列的结构化数据。"
+          },
+          {
+            "name": "Text",
+            "confidence": 0.8,
+            "reason": "表格单元格内的文本内容。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "TopNavigation",
+        "visual_evidence": "页面顶部的导航栏，包含“赛季总览”、“交易”、“排行”、“我的”、“实验室”等标签。",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.9,
+            "reason": "用于在不同主要功能模块之间进行切换的标签页组件。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "整体采用深色模式（Dark Theme）设计，背景为深蓝/黑色，文字为白色或浅灰色。",
+      "布局结构清晰，自上而下分为导航、策略编辑区、影子账户监控区、算子参考表。",
+      "关键数据（如 Sharpe, Cum_ret）使用大字号高亮显示，辅助信息使用小字号。"
+    ],
+    "uncertainties": [
+      "无法确定具体的自定义组件类名（如 ShadowAccountCard），只能推断其由基础组件组合而成。",
+      "无法确定具体的交互逻辑（如点击按钮后的 API 调用细节），仅能识别 UI 表现。"
+    ]
+  }
+}

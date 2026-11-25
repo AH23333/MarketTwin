@@ -250,6 +250,31 @@ class BacktestBoardArm(_Wire):
     note: str | None                 # absent 原因（诚实缺席）；ok ⇒ None
 
 
+class ShadowAccount(_Wire):
+    """B281/C26④ 刀二（方案 A 拍板）：LIVE 影子账户响应——游戏日同步。
+    注册树挂影 + 读时重算（rank D83 同构 ⛔ 增量状态）：评估窗 =
+    [live_scan 窗起, min(窗末, 玩家游戏日)]——推进/交易 ⇒ 窗口伸长
+    （W10 推进可见变化兑现）。LIVE 缺格物化 = 影子私有数据层（停牌/缺行
+    日按前收盘补格——真实行情 feed 同语义；rank D83/刀一 LIVE 臂复用留
+    后续候选）；窗起无价标的诚实剔除 + note。⛔ 记账/⛔ 成绩/⛔ 折算
+    （GP-02 a 不做）。status：none = 未注册 / pending = 已注册窗未足
+    （游戏日未起或 <2 交易日）/ ok = 可算 / absent = 数据面不可用
+    （诚实缺席 ⛔ 假线——三盘曲线 D222 同族）。"""
+    season_id: str
+    player_id: str
+    registered: bool
+    status: str                    # none / pending / ok / absent
+    dsl_json: str | None           # 注册树 canonical JSON 文本（未注册 ⇒ None）
+    tree_hash: str | None
+    registered_at: str | None
+    as_of: str                     # 玩家游戏日（'' = 首动作前——last_action_date 单源）
+    window: str | None             # ok ⇒ "LIVE:首..末"（窗末封口=游戏日超窗末 ⇒ cap 窗末）
+    metrics: BacktestMetrics | None
+    n_ts: int | None
+    n_symbols: int | None
+    note: str | None               # 物化/剔除/不可算注记
+
+
 class BacktestResult(_Wire):
     """B147：T1 DSL 回测端点响应（POST /season/{sid}/backtest——runner/记账 N G036）。
     B280/C26④ 刀一：+boards 三盘对照只读臂（LIVE/SYNTH/BLIND——⛔ 记账/⛔ 成绩）。"""
@@ -266,4 +291,5 @@ WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position,
                ShortPosition, AccountState,
                StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
                ModelRegistry, ManualMetrics, OracleUpperBound, GeneratorDividend,
-               GeneratorManual, BacktestMetrics, BacktestBoardArm, BacktestResult]
+               GeneratorManual, BacktestMetrics, BacktestBoardArm,
+               ShadowAccount, BacktestResult]

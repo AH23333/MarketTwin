@@ -3,7 +3,7 @@
 import { api, SRC, getSecret, getAuthToken } from "./api.js";
 import { errText } from "./copy.js";
 import { el, toast } from "./ui.js";
-import type { GeneratorManualView, MlDatasetView, MlDatasetRow, MlWeight } from "./types.js";
+import type { GeneratorManualView, MlDatasetView, MlDatasetRow, MlWeight, ShadowAccountView } from "./types.js";
 import { panelShell, card, syncSeasonStatus, SEASON_SETTLED } from "./panels-core.js";
 
 // ============================================================
@@ -321,6 +321,96 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       runBtn.textContent = "运行回测";
     }
   });
+
+  // ---- B281/C26④ 刀二（方案 A 拍板）：影子账户卡（LIVE · 游戏日同步）——
+  //      注册策略挂「上场影子」：评估窗 = [扫描窗起, min(窗末, 你的游戏日)]——
+  //      推进/交易 ⇒ 影子多走一天（W10 推进可见变化）；读时重算 ⛔ 增量状态
+  //      （rank D83 同构）；换树 = 重挂覆写（一玩家一影子）；只读对照面——
+  //      ⛔ 记账/⛔ 成绩/GP-02 a 不做（口径注记随动 G180 ④ count 1→2）。----
+  { const h = el("div", { className: "panel-head", style: "margin-top:26px" });
+    h.append(el("h2", { text: "影子账户（LIVE · 游戏日同步 · 只读对照）" }),
+      el("span", { className: "hint", text: "注册策略即挂「上场影子」：评估窗 = [扫描窗起, min(窗末, 你的游戏日)]——你推进/交易，影子多走一天；换树 = 重挂覆写" }));
+    host.append(h); }
+  const SHADOW_STATUS: Record<string, string> = {
+    none: "未挂影", pending: "窗未足（游戏日未起/不足 2 交易日）",
+    ok: "在场", absent: "缺席（诚实注明）",
+  };
+  const shadowOut = el("div", { className: "col", style: "margin-top:4px" });
+  const shadowRegBtn = el("button", { text: "挂上/换树（当前编辑器树）", className: "btn btn-accent" });
+  const shadowUnregBtn = el("button", { text: "撤销影子", className: "btn" });
+  const shadowGetBtn = el("button", { text: "现读影子", className: "btn" });
+  const shadowRow = el("div", { className: "row", style: "gap:10px;flex-wrap:wrap" });
+  shadowRow.append(shadowRegBtn, shadowUnregBtn, shadowGetBtn);
+  host.append(shadowRow, shadowOut);
+  const renderShadow = (v: ShadowAccountView): void => {
+    shadowOut.textContent = "";
+    const m = el("div", { className: "cards" });
+    m.append(
+      card("影子状态", SHADOW_STATUS[v.status] ?? v.status,
+        v.status === "ok" ? "读时重算（评估窗随游戏日伸长）" : (v.note ?? "—")),
+      card("你的游戏日", v.as_of || "（首动作前）", "账户进度游标单源——推进/交易即前进"),
+    );
+    if (v.status === "ok" && v.metrics) {
+      m.append(
+        card("sharpe", v.metrics.sharpe, "影子 LIVE 面（非年化）", true),
+        card("cum_ret", v.metrics.cum_ret, "窗口内累计（原样数值）"),
+        card("max_dd", v.metrics.max_dd, "窗口内回撤（原样数值）"),
+      );
+    }
+    shadowOut.append(m);
+    if (v.status !== "none") {
+      const s = el("div", { className: "cards", style: "margin-top:12px" });
+      s.append(
+        card("窗口", v.window ?? "—", "游戏日超窗末 ⇒ 封口窗末"),
+        card("时间步", v.n_ts !== null ? String(v.n_ts) : "—"),
+        card("标的数", v.n_symbols !== null ? String(v.n_symbols) : "—"),
+        card("挂影时间", v.registered_at ?? "—", "重挂 = 换树覆写（时间重置）"),
+      );
+      shadowOut.append(s);
+    }
+    shadowOut.append(el("div", { className: "hint", style: "margin-top:8px",
+      text: `口径注记：影子不折算、不进成绩（试验 N 只记回测主跑）——只随游戏日延长评估窗；生产 LIVE 缺格按前收盘补格（0 收益段——无假信号）。${v.note ?? ""}` }));
+  };
+  shadowRegBtn.addEventListener("click", async () => {
+    let dsl: unknown;
+    try { dsl = JSON.parse(ta.value); } catch { toast("编辑器内容不是合法 JSON——请先修正", "err"); return; }
+    if (typeof dsl !== "object" || dsl === null || Array.isArray(dsl)) {
+      toast("dsl 必须为 JSON 对象（算子树三键形态）", "err");
+      return;
+    }
+    shadowRegBtn.disabled = true;   // in-flight 防抖（回测同款——双击不重发）
+    try {
+      renderShadow(await api.shadowRegister(dsl));
+      toast("影子已挂上（换树覆写）——评估窗随你的游戏日伸长", "ok", 4200);
+    } catch (e) {
+      toast(`挂影被拒：${errText(e)}`, "err", 5200);
+    } finally {
+      shadowRegBtn.disabled = false;
+    }
+  });
+  shadowUnregBtn.addEventListener("click", async () => {
+    shadowUnregBtn.disabled = true;
+    try {
+      renderShadow(await api.shadowUnregister());
+      toast("影子已撤销（未挂影）", "ok");
+    } catch (e) {
+      toast(`撤影被拒：${errText(e)}`, "err", 5200);
+    } finally {
+      shadowUnregBtn.disabled = false;
+    }
+  });
+  shadowGetBtn.addEventListener("click", async () => {
+    shadowGetBtn.disabled = true;
+    try {
+      renderShadow(await api.shadowGet());
+    } catch (e) {
+      toast(`现读失败：${errText(e)}`, "err", 5200);
+    } finally {
+      shadowGetBtn.disabled = false;
+    }
+  });
+  // 开面板现读一次（非致命——读面失败保留三按钮入口手读）
+  api.shadowGet().then(renderShadow).catch(() => { /* 读面失败 ⛔ 假数据 */ });
 
   // ---- 算子注册表参考（15 算子——与服务端 dsl.py _OPS 双写，D100 注记义务）----
   { const h = el("div", { className: "panel-head", style: "margin-top:26px" });

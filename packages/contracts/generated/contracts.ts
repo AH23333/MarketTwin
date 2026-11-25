@@ -213,6 +213,22 @@ export interface BacktestBoardArm {
   note: string | null;
 }
 
+export interface ShadowAccount {
+  season_id: string;
+  player_id: string;
+  registered: boolean;
+  status: string;
+  dsl_json: string | null;
+  tree_hash: string | null;
+  registered_at: string | null;
+  as_of: string;
+  window: string | null;
+  metrics: BacktestMetrics | null;
+  n_ts: number | null;
+  n_symbols: number | null;
+  note: string | null;
+}
+
 export interface BacktestResult {
   season_id: string;
   experiment_N: number;
