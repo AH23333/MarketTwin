@@ -1,0 +1,77 @@
+{
+  "batch": "B276",
+  "date": "2026-11-25",
+  "title": "B276 玩家旅程 UX 走查——低危观察项收口（D280/G176/E123）：B275 登记三项观察收口——① help 入口可发现性（主刀：开局页全屏遮罩盖顶栏帮助钮 + overlay 层级 100<150 双断链 ⇒ 开局页补「玩法说明」链接复用 showHelpOverlay + overlay 抬 200>150）+ ② 移动端 tab 紧凑度（≤760px 紧凑字号/内距/图标——390px 首屏可见页签 3.4→5/6）+ ③ 视觉间距细审（走查截图 recognize 全轴 5 张无高危——记录在案）+ 全量 1110/1110 绿",
+  "user_mandate": "用户令「Continue if you have next steps」（B274 方向令延续——专注用户交互/产品设计）：B275 收口判词登记的三项低危观察项（候选池内、无需拍板）依序收口",
+  "observations_closure": {
+    "help_discoverability": {
+      "finding": "开局页 .entry 全屏遮罩（z-index 150）盖住顶栏「帮助」钮——用户第一屏无任何玩法说明入口（首访只能盲点「游客直接玩」）；且 .overlay（help 浮层容器）z-index 100 < 150——即使开局页加链接浮层也被盖住（双断链）",
+      "fix": "main.ts entryGate 补「❓ 这游戏怎么玩？——玩法与模式说明」链接（.entry-help 次路径弱化样式——虚线下划线 ⛔ 抢主按钮视觉）复用 showHelpOverlay（helpHTML 单源零改）；styles.css .overlay z-index 100→200（浮层恒在常驻层之上——toast 90/spotlight 95/entry 150 原序保留）；⛔ 关开局页（看完关闭仍在原地）"
+    },
+    "mobile_tab_compactness": {
+      "finding": "6 页签 + 二级页签在 390px 溢出横滚（B207/W8 渐隐提示在场）——原字号/内距下首屏仅 ~3.4/6 页签可见",
+      "fix": "styles.css @media (max-width: 760px)：tabs 紧凑（字号 14→12.5px、内距 16→10px、gap 8→5px）+ tab-ico 18→15px + subtabs 紧凑（12.5→11.5px）+ entry 留白 28→18px；横滚语义保留 ⛔ 撤（紧凑只增可见数）；复放实测 5/6 页签首屏可见"
+    },
+    "visual_spacing_review": {
+      "finding": "B275 走查截图 recognize_ui_components 全轴细审（entry 桌面/移动、mobile trade、mobile rank、help overlay 共 5 张成功解析）：视觉层级分明、无文字截断、无元素重叠、无高危间距伤",
+      "fix": "无（记录在案不改——③ 收口为细审结论落档）"
+    }
+  },
+  "gate_g176": {
+    "file": "tests/api/test_g176_b276_ux_observations.py",
+    "arms": 4,
+    "arm_summary": [
+      "① FE 源码锚：开局页 help 链接创建/接线/挂载/文案 + showHelpOverlay 单源（顶栏钮 + 开局页链接两入口一实现）+ helpHTML 复用锚",
+      "② styles 层级锚：overlay z-index 程序化对拍 > entry 150（regex 抽数值 ⛔ 纯字符串在场断言）+ entry 150 原值零改 + .entry-help 弱化样式 + help-modal 宽体保留",
+      "③ 移动端紧凑锚：≤760px 块 tabs/subtabs 紧凑规则（跨块并集断言）+ entry 留白收紧 + 横滚语义/渐隐提示保留锚",
+      "④ js 产物 local 臂（entry-help/文案/showHelpOverlay——缺场 skip）"
+    ],
+    "first_pass_corrections": "无（四臂首跑绿）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA main.ts 撤 helpLink append ⇒ ①红；MB styles 撤 .overlay 抬层（回 100）⇒ ②红；MC styles 撤 ≤760px tabs 紧凑块 ⇒ ③红；MD styles 撤 .entry-help ⇒ ①/②红"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b276_replay.py + b275_srv.py（种子世界复用）+ webdbg276（修后 apps/web robocopy /MIR 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "checks": [
+      "entry_help_visible：开局页 help 链接在场可见（文案「❓ 这游戏怎么玩？——玩法与模式说明」）",
+      "overlay_above_entry：浮层 z-index 200 > 开局页 150（computed style 对拍）",
+      "help_modal_visible + help_content_present：浮层在开局页之上可见 + helpHTML 内容（「这盘游戏到底在量什么」）在场",
+      "entry_still_open：关闭浮层后仍在开局页（⛔ 关开局页——help 链接不清 entry）",
+      "guest_defaults_regression：B275 无回潮——游客交易台缺省信号日 = 游标 2026-01-07 + 推进缺省 2026-01-08",
+      "mobile_entry_help：390×844 开局页 help 链接同样在场",
+      "mobile_tabs_compact：页签字号 12.5px 实测 + 首屏可见页签 5/6（紧凑前 ~3.4）",
+      "mobile_entry_padding：小屏开局页留白 18px 实测",
+      "pageerrors=0 + bad_http=[]"
+    ]
+  },
+  "full_suite": {
+    "runs": "首跑 1 failed（G127⑦ 行为臂环境 flake——单跑绿 + 全量复跑绿双证；probe 自注释有 G127⑦ 环境伤前科：B256 卫生刀）→ 复跑全绿",
+    "count": 1110,
+    "baseline": "1106（B275 后）+ G176×4",
+    "exit_code": 0,
+    "method": "点计数（regex \\. 计数=1110）+ EXIT 双通道",
+    "flake_note": "test_g127_7_relay_behavior 首跑红（CDP WebSocket 消息派发栈——headless Edge 全量负载下时序伤）单跑绿/复跑全量绿——非本批改动面（本批零触 G127/R-06 面）"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "无（双跑首绿）" },
+  "diff_scope": {
+    "apps/web/src/main.ts": "entryGate 开局页 help 链接（B276 观察项①——showHelpOverlay 复用接线）",
+    "apps/web/styles.css": ".overlay z-index 100→200 + .entry-help 次路径弱化样式 + ≤760px tabs/subtabs 紧凑 + entry 留白收紧",
+    "tests/api/test_g176_b276_ux_observations.py": "G176 四臂新闸"
+  },
+  "followup_pool": {
+    "gp02_punpend": "GP-02 a 真折算 / c 冻结期盲测（拍板待用户）",
+    "gap_two_bar_decomposition": "gap 两段分解条（设计级拍板待用户）",
+    "w12_shadow_account": "W12 会话 + C26④ 影子账户（拍板待用户 ⛔ 代拍）",
+    "ux_review_next": "走查观察项已全收口（本批 ③ 项闭面）——后续 UX 候选：W5 品牌面（拍板待用户）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b276_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots276\\（复放 8 张）+ b276_walk_out\\",
+    "D:\\tmp\\mt-bt\\webdbg276\\（apps/web /MIR 镜像——修后）",
+    "D:\\tmp\\mt-bt\\pytest_b276.log / pytest_b276b.log（全量首跑 flake + 复跑绿证据）"
+  ]
+}

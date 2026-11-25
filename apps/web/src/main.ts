@@ -151,6 +151,14 @@ function entryGate(): void {
     el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照，量的是盘间落差——先玩后注册，战绩随时保留" }),
   );
 
+  // B276/走查观察项①（help 可发现性）：开局页全屏遮罩（.entry z-index 150）盖住
+  // 顶栏「帮助」钮——用户第一屏无任何玩法说明入口（B275 走查实锤：首访只能盲点
+  // 「游客直接玩」）。补「玩法说明」链接复用 showHelpOverlay（.overlay 层级同批
+  // 抬至 200 > 150——浮层在开局页之上可见；⛔ 关开局页：看完关闭仍在原地）。
+  const helpLink = el("button", { className: "entry-help", text: "❓ 这游戏怎么玩？——玩法与模式说明" });
+  helpLink.addEventListener("click", showHelpOverlay);
+  box.append(helpLink);
+
   // ---- 已登录续玩卡（localStorage token → /auth/me 校验——服务端 401 权威裁决） ----
   const contCard = el("div", { className: "entry-cont" });
   contCard.hidden = true;

@@ -456,7 +456,10 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 /* 弹层（modal——破坏性操作确认） */
 .overlay {
-  position: fixed; inset: 0; z-index: 100;
+  /* B276/走查观察项①：层级抬至 200 > 开局页 150——开局页「玩法说明」链接开的
+     help 浮层可见（抬前 100 被开局页盖住——第一屏 help 断链实锤）；浮层本就该
+     恒在一切常驻层之上（toast 90 / spotlight 95 / entry 150 全在其下——原序保留） */
+  position: fixed; inset: 0; z-index: 200;
   background: rgba(5, 8, 14, .62);
   backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center;
@@ -510,6 +513,16 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .entry-title { font-size: 32px; font-weight: 700; color: var(--ink-0); margin: 12px 0 0; }
 .entry-tag { color: var(--ink-2); font-size: 13px; line-height: 1.8; margin: 12px 0 0; }
 .entry-cta { display: block; width: 100%; padding: 13px 0; font-size: 16px; margin-top: 16px; }
+/* B276/走查观察项①：开局页玩法说明链接（次路径——虚线下划线弱化 ⛔ 抢主按钮视觉） */
+.entry-help {
+  appearance: none; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; color: var(--ink-2);
+  margin-top: 14px; padding: 2px 6px;
+  text-decoration: underline dotted; text-underline-offset: 4px;
+  transition: color .18s ease;
+}
+.entry-help:hover { color: var(--accent); }
+.entry-help:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 6px; }
 .entry-cont { margin-top: 16px; }
 .entry-cont .entry-cta { margin-top: 0; }
 .entry-alt { display: block; width: 100%; margin-top: 10px; padding: 8px 0; font-size: 13px; color: var(--ink-2); }
@@ -522,6 +535,15 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
   .chart-host { height: 300px; }
   .brand-sub { display: none; }
   .entry-title { font-size: 26px; }
+  .entry { padding: 18px; }   /* B276：小屏开局页留白收紧（28px 挤 430px 内容盒） */
+  /* B276/走查观察项②（移动端 tab 紧凑度）：6 页签在 390px 溢出横滚（B207 渐隐
+     提示在场）——紧凑字号/内距/图标让更多页签首屏可见（横滚语义保留 ⛔ 撤）；二级
+     页签同理收紧少换行 */
+  .tabs { gap: 0; padding: 0 12px; }
+  .tabs button { font-size: 12.5px; padding: 10px 10px 8px; gap: 5px; }
+  .tab-ico { width: 15px; height: 15px; }
+  .subtabs { gap: 4px; padding: 6px 12px 0; }
+  .subtabs button { font-size: 11.5px; padding: 4px 9px; }
 }
 
 /* ---- B190（D195 游戏外壳批二·批二）交易台标的点选 ---- */
