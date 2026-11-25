@@ -203,6 +203,16 @@ export interface BacktestMetrics {
   max_dd: string;
 }
 
+export interface BacktestBoardArm {
+  board: string;
+  status: string;
+  metrics: BacktestMetrics | null;
+  n_ts: number | null;
+  n_symbols: number | null;
+  window: string | null;
+  note: string | null;
+}
+
 export interface BacktestResult {
   season_id: string;
   experiment_N: number;
@@ -210,4 +220,5 @@ export interface BacktestResult {
   n_ts: number;
   n_symbols: number;
   window: string;
+  boards: BacktestBoardArm[];
 }

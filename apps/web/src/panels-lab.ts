@@ -145,7 +145,7 @@ export async function renderManual(host: HTMLElement): Promise<void> {
 export async function renderBacktest(host: HTMLElement): Promise<void> {
   host.textContent = "";
   host.append(panelShell("策略工作台",
-    "结构生成器搭树回测：下拉选算子自动生成策略树（也可直接编辑 JSON 算子树——15 个白名单算子，根必须 top_k）→ 服务端执行（前视防线）→ 试验计数 N 递增；数据面 = 合成盘快照"));
+    "结构生成器搭树回测：下拉选算子自动生成策略树（也可直接编辑 JSON 算子树——15 个白名单算子，根必须 top_k）→ 服务端执行（前视防线）→ 试验计数 N 递增；数据面 = 合成盘快照；结果并排三盘对照只读卡（同树 LIVE/SYNTH/BLIND——只读不给成绩，缺席盘诚实注明）"));
   if (SRC !== "api") {
     const c = el("div", { className: "card", attrs: { style: "border-color:var(--warn);margin-top:12px" } });
     c.append(el("div", { className: "card-k", text: "本地文件模式不支持回测" }),
@@ -264,6 +264,39 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
         card("窗口", r.window, "SYNTH 盘面（非 BLIND/LIVE——玩家实验在合成盘）"),
       );
       out.append(s);
+      // ---- B280/C26④ 刀一：三盘对照只读卡（同树 LIVE/SYNTH/BLIND 对照读数）——
+      //      只读不给成绩（⛔ 记账——SYNTH 主跑才进试验 N；GP-02 a 不做）；
+      //      缺席臂诚实注明 ⛔ 假线（三盘曲线 D222 同族）；数值服务端
+      //      原样展示 ⛔ 前端重算（D20）。----
+      const triHead = el("div", { className: "panel-head", style: "margin-top:18px" });
+      triHead.append(el("h2", { text: "三盘对照（只读 · 不给成绩）" }),
+        el("span", { className: "hint", text: "同一棵树在 LIVE/SYNTH/BLIND 三盘的对照读数——只看不记账不入成绩（试验 N 只记 SYNTH 主跑）" }));
+      out.append(triHead);
+      const triWrap = el("div", { className: "tbl-wrap" });
+      const tt = el("table");
+      const tthead = el("thead");
+      const tthr = el("tr");
+      for (const h of ["盘", "状态", "sharpe", "cum_ret", "max_dd", "窗口", "说明"]) tthr.append(el("th", { text: h }));
+      tthead.append(tthr);
+      const ttbody = el("tbody");
+      const BOARD_LABEL: Record<string, string> = { LIVE: "真实盘 LIVE", SYNTH: "合成盘 SYNTH", BLIND: "盲盘 BLIND" };
+      for (const arm of r.boards) {
+        const tr = el("tr");
+        tr.append(
+          el("td", { text: BOARD_LABEL[arm.board] ?? arm.board }),
+          el("td", { text: arm.status === "ok" ? "在场" : "缺席" }),
+          el("td", { className: "mono", text: arm.metrics ? arm.metrics.sharpe : "—" }),
+          el("td", { className: "mono", text: arm.metrics ? arm.metrics.cum_ret : "—" }),
+          el("td", { className: "mono", text: arm.metrics ? arm.metrics.max_dd : "—" }),
+          el("td", { className: "mono", text: arm.window ?? "—" }),
+          el("td", { text: arm.note ?? "对照读数（不进成绩）" }),
+        );
+        ttbody.append(tr);
+      }
+      tt.append(tthead, ttbody);
+      triWrap.append(tt);
+      out.append(triWrap);
+      out.append(el("div", { className: "hint", style: "margin-top:8px", text: "口径注记：LIVE = 注册窗现读（真实数据含停牌缺口时该臂诚实缺席，不出假线）；BLIND = 盲盘快照混淆面（匿名序号轴）；对照臂不折算、不进任何成绩——盲测成绩只在放榜时由结算给出。" }));
       out.append(el("div", { className: "hint", style: "margin-top:10px", text: "口径注记：w_i 只用 ≤i 收盘、吃 i→i+1 段收益（前视防线——改末 bar 不改前段）；strategy_hash = params_hash = sha256(canonical tree JSON)（DSL 无独立超参面——同源双记）；split = PURGED_EMBARGO。" }));
       toast(`回测完成——试验 N = ${r.experiment_N}（记账已落）`, "ok");
     } catch (e) {

@@ -1,5 +1,6 @@
 # tests/api/test_g077_dsl_backtest.py —— G077 T1 DSL 回测端到端（B147/D167 二期；D164）
-# 判据：POST /season/{sid}/backtest 七键形状（BacktestResult 契约——contracts 双轨 G008）；
+# 判据：POST /season/{sid}/backtest 八键形状（BacktestResult 契约——contracts 双轨 G008；
+# B280 +boards 三盘对照只读臂）；
 # metrics = 手算独立路径对拍（纯 Python ⛔ numpy——sharpe=mean/sd×√len population、
 # cum、max_dd——experiment.metrics 物理单源 D164 数值零漂移）；
 # 前视防线：末 bar 价格改动 ⇒ returns[:−1] 逐位不变（w_t 只用 ≤t 收盘——G019）；
@@ -148,15 +149,26 @@ def test_g077_runner_rejects():
 
 
 def test_g077_api_happy_and_ledger(srv_factory):
-    """端到端：七键形状 + metrics 手算全等 + 记账 N 递增（G036 ⛔ 重置）+ 账行对拍。"""
+    """端到端：八键形状（B280 +boards）+ metrics 手算全等 + 记账 N 递增（G036
+    ⛔ 重置）+ 账行对拍 + 对照臂诚实缺席（本 fixture 无 live_store/盲盘快照）。"""
     url, exp_path = srv_factory()
     code, obj = _post(url + "/season/S2026Q1/backtest", {"dsl": _TREE})
     assert code == 200
     assert set(obj) == {"season_id", "experiment_N", "metrics",
-                        "n_ts", "n_symbols", "window"}
+                        "n_ts", "n_symbols", "window", "boards"}
     assert obj["season_id"] == "S2026Q1" and obj["experiment_N"] == 1
     assert obj["n_ts"] == 6 and obj["n_symbols"] == 3
     assert obj["window"] == "SYNTH:T01..T06"
+    # B280/C26④ 刀一：boards 三臂在场（本 fixture 无 live_store/盲盘快照 ⇒
+    # LIVE/BLIND 诚实缺席 ⛔ 假线；SYNTH 臂 = 主跑复用——metrics 全等单跑语义）
+    boards = obj["boards"]
+    assert [b["board"] for b in boards] == ["LIVE", "SYNTH", "BLIND"]
+    synth_arm = boards[1]
+    assert synth_arm["status"] == "ok" and synth_arm["window"] == "SYNTH:T01..T06"
+    assert synth_arm["metrics"] == obj["metrics"] and synth_arm["note"] is None
+    for absent_arm in (boards[0], boards[2]):
+        assert absent_arm["status"] == "absent"
+        assert absent_arm["metrics"] is None and absent_arm["note"]
     hm = _hand_metrics(_HAND_RETURNS)
     assert obj["metrics"] == {"sharpe": str(hm["sharpe"]),
                               "cum_ret": str(hm["cum_ret"]),

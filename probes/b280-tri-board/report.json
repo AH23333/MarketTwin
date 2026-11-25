@@ -1,0 +1,80 @@
+{
+  "batch": "B280",
+  "date": "2026-11-25",
+  "title": "B280 C26④ 刀一（D284/G180/E127）：三盘对照只读卡——同树 LIVE/SYNTH/BLIND 对照臂，只读不给成绩（⛔ 记账/⛔ 折算——GP-02 a 不做）。用户拍板分期（C26④ 刀一先行，影子账户大件待后）。",
+  "user_mandate": "用户方向令（B274 起延续）：专注用户交互/产品设计（这是游戏），⛔ 死磕过程正确性——全量单跑、变异仅记录 ⛔ 全跑、复放保留。C26④ 分期拍板：刀一=只读三盘对照卡。",
+  "design_rationale": "同树三盘对照 = 玩家在策略工作台跑一次回测，即并排看到同一棵树在真实盘（LIVE）/合成盘（SYNTH）/盲盘（BLIND）的对照读数——只看不记账不入成绩（试验 N 只记 SYNTH 主跑）。语义不变量：跳日闸 B257 零改；helpHTML 单源零改；errText 唯一出口零改；先玩后注册 D191 不翻案；游客主按钮单绿（W6/B208）不破；「随时保留战绩」式许诺 ⛔ 复辟（G179 ① 负锚三连）；panels-lab.ts 中「折算」仅否定式出现一次（G180 ④ 负锚）。",
+  "data_provenance": {
+    "LIVE": "live_scan.json 注册窗 + live_store 现读逐标的 read_bars（rank D83 重算同构——映射 {symbol_id,ts,close} 后进 run_backtest）",
+    "SYNTH": "主跑 res 复用（单跑 ⛔ 二跑——同树同数据）",
+    "BLIND": "盲盘快照混淆面（_load_snapshot 审计门 I6——leak_clean+brute_force_guard_clean 双键 B258/V-04；树 symbol 无关（interpret_dsl 吃 {symbol: closes}）⇒ 混淆面可跑，指标聚合 ⛔ 单标的身份信息）",
+    "production_live_gap_finding": "生产 LIVE 网格缺口实锤（读码定性——非本批修）：注册窗内 517 标的全部 <25 行（908/958 缺格；halted 列 0 行——停牌=缺行非标志行；2026-10-06/07 仅 50 标的覆盖）⇒ run_backtest/px_matrix 网格严格前提在真 LIVE 面必然缺格 ⇒ LIVE 臂生产现状=诚实缺席（设计接受——D222 三盘曲线同族先例）；fix（停牌行物化/common-grid）登记后续候选。rank D83 LIVE α 同数据面潜在缺格-400 为既有潜伏项。"
+  },
+  "gate_g180": {
+    "file": "tests/api/test_g180_b280_tri_board_compare.py",
+    "arms": 5,
+    "arm_summary": [
+      "① 三臂 happy：三面价格互异 fixture（SYNTH=FAKE01-03×T01-06 / BLIND=BA0000001-3×B-01-05 / LIVE=600x00×2026-01-05..09）；SYNTH 臂==主跑（metrics/window 全等+note None）；BLIND/LIVE 独立路径 run_backtest 对拍；记账 N 每 POST+1 非 3（对照臂 ⛔ 记账）",
+      "② 诚实缺席五面：无 scan/无快照/脏审计（audit 双键脏）/无 live_store/LIVE 末格缺——各臂缺席归位（note 诚实注明）+ 主面恒 200（臂失败 ⛔ 主面失败）",
+      "③ 契约锁：BacktestBoardArm 字段形 + 生成 TS 对齐（contracts.ts）",
+      "④ 前端卡锚：三盘对照卡标题/七列表/在场缺席/口径注记 + 负锚 lab.count(\"折算\")==1 且为「不折算」（源码注释引负锚 token 原文亦击穿——注释去 token 修坑实录）",
+      "⑤ js 产物 local 臂：panels-lab.js skipif 缺场（tsc emit 后绿——首跑红=旧产物）"
+    ],
+    "first_pass_corrections": "两坑实录：① panels-lab.ts 口径注记原文含 ⛔ 记号击穿 G097 ② 禁词锚（玩家面 ⛔ 字面量）→ 改「不出假线」措辞；② js ⑤ 首跑红 = tsc emit 前旧产物，原地重编后转绿",
+    "negative_anchor_hygiene": "「折算」在 panels-lab.ts 仅否定式一次（「不折算、不进任何成绩」）；「随时保留战绩」负锚三连不破；玩家面 ⛔ 记号零残留（G097 ②）"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令——过程正确性轻过）",
+    "candidates": "① boards 键删除 → G180 ①③红+复放 API 臂 FAIL；② 账本三记（臂各 record）→ G180 ①记账断言红（N=3 非 1）；③ LIVE 缺格容忍（common-grid 第二语义偷渡）→ G180 ② LIVE 缺格臂红（网格严格前提）；④ 口径注记加「折算为成绩」正向承诺 → G180 ④ 负锚红（conv_count==1）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b280_replay.py + b280_srv.py（三面全备 scratch 种子——LIVE store 6 标的×6 日网格含 3000001/3000002 + synth_snapshot + 盲盘快照 audit 双键净 + live_scan）+ webdbg280（修后 apps/web 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "judgments": 22,
+    "first_run_corrections": "三修实录：① seed buy 3000001 400（本盘无此标的）→ LIVE 盘补 3000001/3000002（交易种子所需）；② 登录态须点「直接进入（保持当前账号）」才进主 app（b279 走查止于 CTA 检查——entry 未关 tabs 不可达）；③ 登出入口在主 app = 我的·第 3 子页签（p-auth）「登出」+ 重载复现 entry（非 entry 页「换个账号」按钮）",
+    "checks": [
+      "api_tri_arms_ok：secret 直打 POST——boards 3 臂序 [LIVE,SYNTH,BLIND] 全 ok + 窗口三面（LIVE:2026-01-05..2026-01-12 / SYNTH:SY-01..SY-06 / BLIND:B-01..B-06）+ metrics 全非空",
+      "api_ledger_single：experiment_N 1→2（每 POST +1 非 +3——对照臂 ⛔ 记账）",
+      "B279 会话语义 13 判定回归全 PASS：honest_entry_tag/guest_cta_public_label/guest_cta_single_green/b276_entry_help_regression/guest_toast_public/guest_enter_regression/ov_quest_honest/register_isnew_toast/logged_in_relabel/logged_in_cta_degreen/logout_label_revert/mobile_honest_tag/mobile_no_h_overflow",
+      "tri_card_title：三盘对照（只读 · 不给成绩）渲染在场",
+      "tri_arms_labels：真实盘 LIVE/合成盘 SYNTH/盲盘 BLIND 三行",
+      "tri_rows_present：三行状态列均「在场」",
+      "tri_windows：三盘窗口列 LIVE:2026-01-05..2026-01-12 / SYNTH:SY-01..SY-06 / BLIND:B-01..B-06",
+      "tri_conversion_negative：面板「折算」计数==1 且为「不折算」（负锚）+「折算成/折算为」零出现",
+      "enter_app_regression + lab_backtest_panel：登录态直接进入主 app + 实验室·策略工作台可达",
+      "pageerrors=0 + bad_http=[]（桌面 1280×960 + 移动 390×844）"
+    ]
+  },
+  "visual_review": "recognize_ui_components 1 张成功（walk_tri_card：三盘对照表格对齐/指标卡片 SHARPE·CUM_RET·MAX_DD 大字号高亮/策略树 JSON 编辑器/算子注册表——布局结构清晰无高危视觉缺陷；首跑响应结构无效重试一次成功——b279 同款先例）",
+  "full_suite": {
+    "count": 1127,
+    "baseline": "1122（B279 后）+ G180×5",
+    "method": "点计数（1127 collected）+ EXIT 双通道（Start-Process cmd /c 后台法）",
+    "note": "1127 passed in 355.29s——零 flake 零 skip 异常，预期口径全中（G180 实际 5 臂——原预期 4，全量预期随动 1122+5=1127）"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "首绿（G097 ② 禁词修后双跑均 EXIT=0）" },
+  "diff_scope": {
+    "packages/contracts/models.py": "+BacktestBoardArm/+boards/WIRE_MODELS 21",
+    "packages/contracts/generated/contracts.ts": "AUTO-GENERATED 重生（generate.py）",
+    "packages/api/server.py": "_backtest_board_arms（模块级）+ backtest 端点 boards 接线",
+    "apps/web/src/types.ts": "+BacktestBoardArmView+boards",
+    "apps/web/src/panels-lab.ts": "三盘对照只读卡（renderBacktest 结果区）+ panelShell 副题随动",
+    "tests/api/test_g180_b280_tri_board_compare.py": "G180 五臂新闸",
+    "tests/api/test_g077_dsl_backtest.py": "八键形状随动（+boards 断言）",
+    "tests/contracts/test_g008_source_of_truth.py": "计数锁 21 随动",
+    "probes/b280-tri-board/": "E127 落档（report.json + recognize_tri_card.json + walk_tri_card/walk_desktop/walk_mobile390.png）"
+  },
+  "followup_pool": {
+    "c26iv_knife2": "影子账户 C26④ 大件（分期后刀二——待用户拍板节奏）",
+    "live_gap_fix": "LIVE 盘网格缺口修复候选（停牌行物化/common-grid 容忍）——等 C26④ 数据面拍板",
+    "deferred": "GP-02 a 真折算不做（降级为篇章面候选）；GP-02 c 缓议；gap 两段分解条缓议",
+    "known_latent": "rank D83 LIVE α 同数据面潜在缺格-400（既有潜伏项——非本批修）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b280_srv.py + b280_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots280\\（复放 80-86 截图）+ b280_walk_out\\（srv_log）",
+    "D:\\tmp\\mt-bt\\webdbg280\\（apps/web 修后镜像）",
+    "D:\\tmp\\mt-bt\\k005_b280.py + commit_feat_b280.txt + commit_docs_b280.txt（K005/提交信息）"
+  ]
+}

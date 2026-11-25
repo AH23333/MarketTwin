@@ -281,10 +281,22 @@ export interface GeneratorManualView {
 // POST /season/{sid}/backtest —— T1 积木 DSL 回测（D168/G077——B147 二期端点，P10 工作台消费）
 // Decimal 字段 = 字符串线格式（D20）——前端原样展示 ⛔ 重算；
 // experiment_N = 服务端 ExperimentLedger 记账（G036 ⛔ 重置/⛔ 客户端传）。
+// B280/C26④ 刀一：+boards 三盘对照只读臂（同树 LIVE/SYNTH/BLIND 对照读数——
+// ⛔ 记账/⛔ 成绩/⛔ 折算（GP-02 a 不做）；缺席 = absent + note 诚实缺席）。
 export interface BacktestMetricsView {
   sharpe: string;
   cum_ret: string;
   max_dd: string;
+}
+
+export interface BacktestBoardArmView {
+  board: string;
+  status: string;
+  metrics: BacktestMetricsView | null;
+  n_ts: number | null;
+  n_symbols: number | null;
+  window: string | null;
+  note: string | null;
 }
 
 export interface BacktestResultView {
@@ -294,6 +306,7 @@ export interface BacktestResultView {
   n_ts: number;
   n_symbols: number;
   window: string;
+  boards: BacktestBoardArmView[];
 }
 
 // ---- B179 T2 Pyodide 档（ML 实验室）：数据集 + 实验提交两投影形 ----

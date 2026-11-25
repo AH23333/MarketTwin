@@ -237,18 +237,33 @@ class BacktestMetrics(_Wire):
     max_dd: Decimal
 
 
+class BacktestBoardArm(_Wire):
+    """B280/C26④ 刀一：三盘对照只读臂（同树 LIVE/SYNTH/BLIND 对照读数）。
+    ⛔ 记账（ExperimentLedger 只记 SYNTH 主跑）/⛔ 成绩/⛔ 折算（GP-02 a 不做）；
+    缺席 = status=absent + note 诚实缺席 ⛔ 假线（三盘曲线 D222 同族）。"""
+    board: str                       # LIVE / SYNTH / BLIND
+    status: str                      # ok / absent
+    metrics: BacktestMetrics | None  # absent ⇒ None
+    n_ts: int | None
+    n_symbols: int | None
+    window: str | None
+    note: str | None                 # absent 原因（诚实缺席）；ok ⇒ None
+
+
 class BacktestResult(_Wire):
-    """B147：T1 DSL 回测端点响应（POST /season/{sid}/backtest——runner/记账 N G036）。"""
+    """B147：T1 DSL 回测端点响应（POST /season/{sid}/backtest——runner/记账 N G036）。
+    B280/C26④ 刀一：+boards 三盘对照只读臂（LIVE/SYNTH/BLIND——⛔ 记账/⛔ 成绩）。"""
     season_id: str
     experiment_N: int
     metrics: BacktestMetrics
     n_ts: int
     n_symbols: int
     window: str
+    boards: list[BacktestBoardArm]
 
 
 WIRE_MODELS = [Bar, OrderIntent, CostBreakdown, Fill, Reject, Position,
                ShortPosition, AccountState,
                StepResult, CorporateAction, FeeTable, MarketProfile, Experiment,
                ModelRegistry, ManualMetrics, OracleUpperBound, GeneratorDividend,
-               GeneratorManual, BacktestMetrics, BacktestResult]
+               GeneratorManual, BacktestMetrics, BacktestBoardArm, BacktestResult]

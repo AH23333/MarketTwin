@@ -1174,6 +1174,66 @@ def _load_live_scan(probes_root: Path, season_id: str) -> dict:
                       f"（先跑 pipelines/alpha_scan.py）")
 
 
+def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
+                         synth_res: dict) -> list:
+    """B280/C26④ 刀一：同树三盘对照只读臂（LIVE/SYNTH/BLIND）。
+    语义：对照 = 展示读数 ⛔ 记账（ExperimentLedger 只记 SYNTH 主跑——本函数
+    ⛔ 触碰账本）/⛔ 成绩/⛔ 折算（GP-02 a 不做——绕开折算争议）。臂独立容错
+    （缺席 = absent + note 诚实缺席 ⛔ 假线——三盘曲线 D222/B225 同族）；
+    臂失败 ⛔ 主面失败。数据源三件（D83 注册口径同族）：LIVE = live_scan 窗口
+    注册 + live_store 现读（rank 重算同构）；SYNTH = 主跑 res 复用（同树同
+    数据 ⛔ 二跑）；BLIND = 盲盘快照混淆面（_load_snapshot 审计门 I6——
+    leak_clean + brute_force_guard_clean 双键 B258/V-04；树 symbol 无关 ⇒
+    混淆面可跑，指标 = 聚合读数 ⛔ 单标的身份信息）。"""
+    from experiment.runner import run_backtest
+
+    def _ok(board, res):
+        m = res["metrics"]
+        return {"board": board, "status": "ok",
+                "metrics": {"sharpe": str(m["sharpe"]), "cum_ret": str(m["cum_ret"]),
+                            "max_dd": str(m["max_dd"])},
+                "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
+                "window": f"{board}:{res['window'][0]}..{res['window'][1]}",
+                "note": None}
+
+    def _absent(board, note):
+        return {"board": board, "status": "absent", "metrics": None,
+                "n_ts": None, "n_symbols": None, "window": None, "note": note}
+
+    # —— SYNTH 臂：主跑 res 复用（单跑 ⛔ 二跑——同树同数据重复执行浪费）——
+    synth_arm = _ok("SYNTH", synth_res)
+    # —— BLIND 臂：盲盘快照混淆面（I6 审计门）——
+    try:
+        snap = _load_snapshot(Path(probes_root), season_id)
+        blind_bars = snap.get("blind_bars")
+        if not isinstance(blind_bars, list) or not blind_bars:
+            raise ValueError("盲盘快照 ⛔ 结构（blind_bars 空缺）")
+        blind_arm = _ok("BLIND", run_backtest(dsl, blind_bars))
+    except LookupError:
+        blind_arm = _absent("BLIND", "盲盘快照不可得（前置未跑——对照臂诚实缺席）")
+    except ValueError as e:
+        blind_arm = _absent("BLIND", f"盲盘对照面不可用：{str(e)[:160]}")
+    # —— LIVE 臂：live_scan 窗口注册 + live_store 现读（rank D83 重算同构）——
+    if live_store is None:
+        live_arm = _absent("LIVE", "live_store ⛔ 未注入（LIVE 对照臂需要）")
+    else:
+        try:
+            scan = _load_live_scan(Path(probes_root), season_id)
+            rows = []
+            for s in scan["symbols"]:
+                rows.extend(live_store.read_bars(
+                    "LIVE", s, scan["window"][0], scan["window"][1]))
+            live_arm = _ok("LIVE", run_backtest(dsl, [
+                {"symbol_id": str(r["symbol_id"]), "ts": str(r["ts"]),
+                 "close": r["close"]} for r in rows]))
+        except LookupError:
+            live_arm = _absent("LIVE", "live_scan 注册不可得（前置未跑——先跑 pipelines/alpha_scan.py）")
+        except ValueError as e:
+            live_arm = _absent("LIVE", f"LIVE 真实盘 ⛔ {str(e)[:160]}")
+    # 展示列序：LIVE/SYNTH/BLIND（对照卡列序——三盘曲线同序）
+    return [live_arm, synth_arm, blind_arm]
+
+
 def _load_manual_readings(probes_root: Path, season_id: str) -> dict:
     """B144：闸门现读注册口径（D163 服务端注入 audit 现读 ⛔ 硬编码——说明书 = 存档审计面
     公开，⛔ D83 rank 式运行时重算——两语义有意并行）；⛔ 目录名特判（b037 teaching-demo
@@ -3231,6 +3291,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # 数据面坏（缺格/非正价）⇒ 503（D71 同族归一）。
                 # D193（B188）：鉴权 = secret 或注册账户 token（D13 免口令——
                 # 「按开户账户而非口令」）；游客仍 401。
+                # B280/C26④ 刀一：响应 +boards 三盘对照只读臂（LIVE/SYNTH/BLIND
+                # 同树对照——⛔ 记账/⛔ 成绩/⛔ 折算，GP-02 a 不做；缺席诚实注明）。
                 if not self._auth_progression():
                     return self._json(401, {"error": "⛔ 回测需注册账户登录或管理口令"})
                 sid = parts[1]
@@ -3283,12 +3345,15 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         created_at=dt.datetime.now(dt.timezone.utc).isoformat())   # I4 服务端权威
                 finally:
                     led.close()
+                boards = _backtest_board_arms(body["dsl"], sid, probes_root,
+                                              live_store, res)
                 return self._json(200, {
                     "season_id": sid,
                     "experiment_N": experiment_N,
                     "metrics": metrics_wire,
                     "n_ts": res["n_ts"], "n_symbols": res["n_symbols"],
-                    "window": window})
+                    "window": window,
+                    "boards": boards})
             if len(parts) == 4 and parts[0] == "season" and parts[2] == "ml" \
                     and parts[3] == "experiment":
                 # B179（T2 Pyodide 档）：ML 实验提交端点（docs/07 §一 I4 + §六）。
