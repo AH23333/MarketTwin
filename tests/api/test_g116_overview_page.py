@@ -48,7 +48,7 @@ def test_g116_2_three_zones() -> None:
     assert "三区 · 行动：当前任务 + 快捷入口" in panels, "行动区"
     assert "const goto = (panel: string): void => {" in panels, "行动区跳转单点 helper（mt:goto-tab 事件契约）"
     assert '"⚡ 去交易"' in panels and '"🏆 看排行"' in panels and '"🎭 盲盘揭示"' in panels, "快捷入口"
-    assert "先玩后注册（战绩随时保留）" in panels, "游客行动卡"
+    assert "先玩后注册：公共演示账户试玩，建档后战绩归你" in panels, "游客行动卡（B279/W12 诚实化随动——旧「战绩随时保留」误导撤）"
     assert "任务链已毕业 🎓" in panels, "毕业态行动卡"
 
 

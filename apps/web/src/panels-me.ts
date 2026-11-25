@@ -340,7 +340,7 @@ async function renderLoggedIn(box: HTMLElement): Promise<void> {
   const who = el("div", { className: "cards" });
   who.append(card("已登录", me.username, `注册于 ${me.created_at?.slice(0, 10) ?? "—"}`, true),
     card("档案数", String(me.profiles.length), "一账号多档案（拍板①）"),
-    card("当前玩家", getPlayerId() || "未选择（正在用演示账户）", "本机记住（7 天）——档案旁「以此身份游戏」可切换"));
+    card("当前玩家", getPlayerId() || "未选择（正在用公共演示账户）", "本机记住（7 天）——档案旁「以此身份游戏」可切换"));   // B279/W12 刀②：共享语义统一
   box.append(who);
   // ---- 档案列表 ----
   const profCard = el("div", { className: "card", attrs: { style: "margin-top:12px" } });

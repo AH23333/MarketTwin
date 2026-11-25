@@ -1,0 +1,74 @@
+{
+  "batch": "B279",
+  "date": "2026-11-25",
+  "title": "B279 W12 会话语义（D283/G179/E126）：先玩后注册承诺链诚实化 + 公共演示账户统一 + 登录态标签卫生（纯 FE 文案/标注刀——服务端 API 契约零改）。读码定性：三句「保留战绩」式承诺误导（实况：公共演示账户操作不带入新档案——B270 教学事实；D191 先玩后注册流程不翻案，改措辞不改流程）+「演示账户」玩家面标注缺「公共」前缀（共享语义丢失）+ 登录态游客按钮标签错上下文（B270/P2② 只修 toast 未修标签本体）",
+  "user_mandate": "用户拍板（B277 候选池六项裁决）：W12 会话语义=做（卫生刀：游客=本页会话、注册=持久、清演示账户残留）；「都按你的建议，继续」——B279 落地序二，B280 C26④ 刀一续后",
+  "design_rationale": "三刀边界：刀① 承诺诚实化——entry-tag/ov-quest/reg-nudge 三句改两段式实况（「先玩后注册：公共演示账户试玩，建档后战绩归你」——试玩/建档分开说 ⛔ 许诺试玩战绩保留）+ isNew 注册回执「操作不带入」预期管理；刀② 公共演示账户统一——游客按钮/toast/playerBadge hint（共享语义说透：「持仓/操作为所有游客共享累积，非你专属」）/panels-me 卡/panels-admin chip+清空 toast/panels-teach ctxText×2「公共」前缀统一；刀③ 登录态标签卫生——authMe 成功后 guestBtn relabel「直接进入（保持当前账号）」+ 登出还原（⛔ 残留上下文错位）。语义不变量：D191/W6/B208/B270/errText/helpHTML/跳日闸零改；会话存储原语与 ensurePlayerContext 身份链（D194/D196）零改；per-session 游客账户 ⛔ 做（服务端语义变更超卫生刀范围——B194 开放项②标注诚实化代偿）",
+  "gate_g179": {
+    "file": "tests/api/test_g179_b279_session_semantics.py",
+    "arms": 4,
+    "arm_summary": [
+      "① 承诺诚实锚：reg-nudge/isNew 新句在场 + 旧句负锚三连（想保留战绩/先玩后注册，随时保留战绩/战绩随时保留 ⛔ 在场）+ D191 先玩后注册保留（诚实形态）",
+      "② 公共演示账户统一锚：五面板标注（core/me/admin×2/teach×2）+ 共享语义 hint + 原共享标注回归（B268 hero/B270 G127 分支）+ 旧标注负锚（正在用演示账户）/（游客（演示账户））/（战绩随时保留）⛔ 在场",
+      "③ 登录态标签卫生锚：relabel + 登出还原 + index 顺序锚（relabel 挂 authMe 成功分支/还原挂登出 handler）+ W6/B208 撤绿与 B270/P2② toast 修正不破",
+      "④ js 产物 local 臂：main.js 含 relabel/诚实句/统一标注 + 旧句负锚（entryGate 编译归属 main.ts → main.js；缺场 skip ⛔ CI 假红）"
+    ],
+    "first_pass_corrections": "无（四臂首跑全绿）；随动面四处：G178 ①②（POSITIONING 常量/游客按钮串/index 锚）、G116:51（ov-quest）、G170:60（guest toast 串）——随动后单跑 16 绿",
+    "negative_anchor_hygiene": "三处源码注释引用旧句原文击穿 not in 负锚（main.ts entry-tag 注释/reg-nudge 注释/panels-overview ov-quest 注释）——注释改述不引原文后四臂绿"
+  },
+  "mutations": {
+    "policy": "记录在案 ⛔ 本轮全跑（用户方向令轻过程）",
+    "candidates": "MA 撤 guestBtn relabel ⇒ ③红；MB reg-nudge 回「想保留战绩」旧句 ⇒ ①红；MC panels-core hint 撤「共享累积」共享语义 ⇒ ②红；MD tsc emit 不跑 ⇒ ④skip（local 臂语义 ⛔ CI 假红）"
+  },
+  "replay": {
+    "script": "D:\\tmp\\mt-bt\\b279_replay.py + b275_srv.py（种子世界复用）+ webdbg279（修后 apps/web 镜像）",
+    "mode": "scratch fixture 写隔离（生产库零触碰）",
+    "verdict": "PASS",
+    "first_run_corrections": "首跑 strict mode violation（button.entry-cta 匹配双按钮——隐藏续玩卡「继续游戏」同带 entry-cta 类）⇒ 定位器加 has_text 文本过滤（游客直接玩/直接进入）后 13 判定全 PASS",
+    "checks": [
+      "honest_entry_tag：定位句含「建档后战绩归你」且不含「随时保留战绩」（承诺诚实）",
+      "guest_cta_public_label：游客按钮文案=「游客直接玩（公共演示账户）」",
+      "guest_cta_single_green：游客主按钮 btn-accent 单绿（W6/B208 不破）",
+      "b276_entry_help_regression：help 链接回归可见",
+      "guest_toast_public：游客直进 toast 含「公共演示账户」",
+      "guest_enter_regression：游客直进一键关遮罩",
+      "ov_quest_honest：总览 ov-quest 诚实句在场 + 旧句（战绩随时保留）绝迹",
+      "register_isnew_toast：注册回执含用户名 +「操作不带入」预期管理",
+      "logged_in_relabel：续玩卡可见 + 游客按钮=「直接进入（保持当前账号）」",
+      "logged_in_cta_degreen：登录态游客按钮撤绿（btn-accent 退场）",
+      "logout_label_revert：登出后标签还原「游客直接玩（公共演示账户）」",
+      "mobile_honest_tag + mobile_no_h_overflow：390×844 诚实句可读 + 横向溢出 0px",
+      "pageerrors=0 + bad_http=[]"
+    ]
+  },
+  "visual_review": "recognize_ui_components 2 张成功（walk_desktop：定位句完整/三卡行式整齐/绿色游客主按钮最突出/无截断挤压；walk_logged_in：续玩卡「继续游戏（u279…）」绿色醒目 + 「直接进入（保持当前账号）」深色撤绿 + 「换个账号（登出）」描边次按钮——relabel 视觉确认；首跑桌面图响应结构无效重试一次成功）——无高危视觉缺陷",
+  "full_suite": {
+    "count": 1122,
+    "baseline": "1118（B278 后）+ G179×4",
+    "method": "点计数（1122 collected）+ EXIT 双通道",
+    "note": "首跑 1121 passed + 1 flake（G127⑦ relay 行为臂——Edge CDP WebSocket 派发层异常，负载性假红；单跑复验 2/2 绿；probe 页内流与 B279 文案零耦合——游客钮子串匹配不受影响）。有效口径：1122 绿（1118 + G179×4）"
+  },
+  "tsc": { "noEmit": "EXIT=0", "emit": "EXIT=0", "first_pass": "无（双跑首绿）" },
+  "diff_scope": {
+    "apps/web/src/main.ts": "entry-tag/reg-nudge/isNew toast 诚实化（刀①③）+ 游客按钮/toast 公共前缀（刀②）+ authMe relabel/登出还原（刀③）",
+    "apps/web/src/panels-overview.ts": "ov-quest 诚实句（刀①）",
+    "apps/web/src/panels-core.ts": "playerBadge 空 pid hint 共享语义说透（刀②）",
+    "apps/web/src/panels-me.ts": "当前玩家卡公共前缀（刀②）",
+    "apps/web/src/panels-admin.ts": "playerChip + 清空 toast 公共前缀（刀②）",
+    "apps/web/src/panels-teach.ts": "ctxText ×2 公共前缀（刀②）",
+    "tests/api/test_g179_b279_session_semantics.py": "G179 四臂新闸",
+    "tests/api/test_g178_b278_brand_narrative.py + test_g116_overview_page.py + test_g170_b270_p2_quartet.py": "随动（定位句/ov-quest/guest toast 串）",
+    "probes/b279-session/report.json + recognize_desktop.json + recognize_logged_in.json + walk_desktop.png + walk_logged_in.png": "E126 落档（视觉细审产物 + 复放关键截图随档提交）"
+  },
+  "followup_pool": {
+    "b280_c26iv_knife1": "下一批（用户已拍板分期做）：C26④ 刀一——三盘对照只读卡（LIVE/SYNTH/BLIND 并排），设计读码后定刀",
+    "deferred": "GP-02 a 真折算=不做（降级成就/徽章面候选）；GP-02 c + gap 两段分解条=缓议（等 C26④ 数据面）",
+    "known_flake_watch": "G127⑦ relay 行为臂（Edge CDP 传输层）——全量负载下偶发假红，单跑复验绿即过（B279 首录）"
+  },
+  "temp_scripts": [
+    "D:\\tmp\\mt-bt\\b279_replay.py（本批复放）",
+    "D:\\tmp\\mt-bt\\shots279\\（复放 80-85 截图）+ b279_walk_out\\（srv_log）",
+    "D:\\tmp\\mt-bt\\webdbg279\\（apps/web 修后镜像）",
+    "D:\\tmp\\mt-bt\\k005_b279.py + commit_feat_b279.txt + commit_docs_b279.txt（K005/提交信息）"
+  ]
+}

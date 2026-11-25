@@ -573,7 +573,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const playerChip = el("span", { className: "badge", text: "" });
   function syncPlayerChip(): void {
     const pid = getPlayerId();
-    playerChip.textContent = pid ? `当前玩家：${pid}` : "当前玩家：未选择（正在用演示账户）";
+    playerChip.textContent = pid ? `当前玩家：${pid}` : "当前玩家：未选择（正在用公共演示账户）";   // B279/W12 刀②：共享语义统一
   }
   syncPlayerChip();
   const row2 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
@@ -630,7 +630,7 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
 
   switchBtn.addEventListener("click", () => {
     const pid = switchPidIn.value.trim();
-    if (!pid) { setPlayerId(""); syncPlayerChip(); toast("已清空当前玩家——现在用的是演示账户", "info"); return; }
+    if (!pid) { setPlayerId(""); syncPlayerChip(); toast("已清空当前玩家——现在用的是公共演示账户", "info"); return; }   // B279/W12 刀②：共享语义统一
     if (!PLAYER_RE_FRONTEND.test(pid)) { toast("玩家 id 格式不对（1-32 位字母数字_-）", "err"); return; }
     setPlayerId(pid);
     syncPlayerChip();

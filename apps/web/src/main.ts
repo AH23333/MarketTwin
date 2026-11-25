@@ -75,8 +75,10 @@ function maybeCoach(): void {
     // B197/F2：reg-nudge 受众 = 游客（先玩后注册）——已登录玩家本就保有档案战绩，
     // 再弹「去注册」即受众错（B197 注册玩家走查实锤）；其毕业指路由 refreshGuide 毕业分支承接。
     if (!getAuthToken()) {
+      // B279/W12 刀①：旧句以「保留战绩」为由劝注册，读作「注册可保留这笔试玩
+      // 战绩」——实况：公共演示账户的操作不带入新档案（B270 教学事实）⇒ 承诺诚实化。
       coachMark("reg-nudge",
-        "第一单成交！想保留战绩：到「我的·账号」注册（开局页也能注册）——档案自动就绪，再入季领 100 万初始资金", 7000);
+        "第一单成交！注册即得专属战绩档案（公共演示账户的操作不带入）：到「我的·账号」注册，再入季领 100 万初始资金", 7000);
     }
     void refreshGuide();   // B194：成交即重查引导轨（第一单点亮服务端事实即时反映 ⛔ 等切页）——轨文本即时、spotlight 由让位门拦
     // B255/R-06 后半（卷 23 修法②）：t=3.3s 接力抢滚根除——回执仍可见 ⇒ 推迟接力
@@ -150,7 +152,9 @@ function entryGate(): void {
     el("h1", { className: "entry-title", text: "三盘对照投资游戏" }),   // B227/H-01：双盘→三盘命名裁决（四处同改——title/brand-sub/开局页/帮助首句 B211 已清）
     // B278/W5（LF-文案-05 品牌叙事）：开局页一句话定位——「这是什么游戏/为什么
     // 值得玩」先于操作项（B276 help 链接答「怎么玩」，定位句答「为何玩」）。
-    el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册，随时保留战绩" }),
+    // B279/W12：旧句许诺「随时保留战绩」误导（读作「游客战绩注册后保留」
+    // ——实况：公共演示账户操作不带入新档案）⇒ 诚实化——试玩/建档两段说清。
+    el("p", { className: "entry-tag", text: "真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册：公共演示账户试玩，建档后战绩归你" }),
   );
 
   // B278/W5（LF-文案-05 品牌叙事）三卖点卡：定位句之下的具象展开——真实行情/
@@ -197,6 +201,9 @@ function entryGate(): void {
     setAuthToken("");
     setPlayerId("");    // D196：登出清玩家上下文（⛔ 上一账号档案残留进游客面）
     contCard.hidden = true;
+    // B279/W12：登出即真游客——按钮标签还原（⛔ 残留「直接进入（保持当前账号）」
+    // 上下文错位——token 已清，「保持当前账号」无所指）。
+    guestBtn.textContent = "游客直接玩（公共演示账户）";
     window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登出=身份变化
     toast("已登出——可用下方表单登录其他账号，或游客直接玩", "info");
   });
@@ -208,16 +215,22 @@ function entryGate(): void {
       contBtn.textContent = `继续游戏（${me.username}）`;
       contCard.hidden = false;
       guestBtn.classList.remove("btn-accent");   // W6（B208）：登录态单绿——续玩为唯一主按钮，游客按钮撤绿（双绿并存易误点）
+      // B279/W12（会话语义卫生）：登录态游客按钮标签错上下文根除——「游客直接玩
+      // （公共演示账户）」对已登录玩家撒谎（点击不切演示账户——玩家上下文不变；
+      // B270/P2② 已修 toast 同族面，标签本体未修）⇒ 如实改「直接进入」。
+      guestBtn.textContent = "直接进入（保持当前账号）";
     }).catch(() => { setAuthToken(""); });   // 过期/无效——清态回标准开局面（服务端权威）
   }
 
-  // ---- 游客直进（演示账户——D191 免注册可玩不翻案） ----
-  const guestBtn = el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（演示账户）" });
+  // ---- 游客直进（公共演示账户——D191 免注册可玩不翻案） ----
+  const guestBtn = el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（公共演示账户）" });
   guestBtn.addEventListener("click", () => {
     closeEntry();
     // B270/P2②：toast 上下文修正——已登录玩家（token 在场）点游客直进 ⛔「用演示
     // 账户」话术（玩家上下文未换——错上下文实锤：B267 走查定版站登录态见此 toast）。
-    toast(getAuthToken() ? "已进入" : "已进入——用演示账户买第一单试试", "info");   // B201/C3：已在交易台——不再指路
+    // B279/W12 刀②：未登录臂「演示账户」→「公共演示账户」——共享语义统一（所有
+    // 游客共用同一账户：持仓/操作为共享累积，非任何人的专属战绩）。
+    toast(getAuthToken() ? "已进入" : "已进入——用公共演示账户买第一单试试", "info");   // B201/C3：已在交易台——不再指路
   });
   box.append(guestBtn);
 
@@ -250,8 +263,10 @@ function entryGate(): void {
       void seedAchievements();   // B210/C11：换号/登录后重播种新档案既有成就（静默——同 boot 语义）
       closeEntry();
       window.dispatchEvent(new CustomEvent("mt:identity-changed"));   // B200/W3：登录态=身份变化——面板全面板重建
+      // B279/W12 刀③：注册预期管理——游客常把公共演示账户的试玩操作读作「我的战绩」
+      //（旧句无「不带入」预期 ⇒ 首单后见 0 持仓落差）；如实说清起点。
       toast(isNew
-        ? `账号已创建：${r.username}${pid ? `——档案「${pid}」已就绪，去「交易台」买第一只股票` : ""}`
+        ? `账号已创建：${r.username}${pid ? `——档案「${pid}」已就绪（公共演示账户的操作不带入），去「交易台」买第一只股票` : ""}`
         : `欢迎回来：${r.username}${pid ? `（以档案「${pid}」对局）` : ""}`, "ok");
       return;
     } catch (e) {

@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "b016c64a-917a-4304-88f2-5798ac88ef07",
+    "createdAt": "2026-11-25T09:20:41.734Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b279-session/walk_logged_in.png",
+      "sha256": "2a3cc0973ea245e19139592ffe45c2587a802dcf387389a494d829f3ffd4c0b4"
+    },
+    "requirements": {
+      "text": "登录态开局页卫生检查：续玩卡（继续游戏（用户名）+ 换个账号（登出））可见；游客按钮标签是否为「直接进入（保持当前账号）」且非绿色（撤绿）；标签文案与登录态上下文一致性；有无错位/截断",
+      "sha256": "287879f90a6e791dfcee3e47fd1e16010de609e7dbb660c6b1d71523697362d8"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1280,
+      "height": 1088
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "页面标题",
+        "visual_evidence": "屏幕顶部居中显示的大号白色文字“三盘对照投资游戏”",
+        "component_candidates": [
+          {
+            "name": "Text",
+            "confidence": 0.95,
+            "reason": "用于展示静态标题文本，支持字体大小和颜色样式设置。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "功能入口卡片列表",
+        "visual_evidence": "标题下方垂直排列的三个深色矩形区域，分别包含图标和“真实行情”、“盲盘考试”、“赛季档案”文本",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.9,
+            "reason": "用于展示垂直排列的列表项，每个条目包含图标和文本描述。"
+          },
+          {
+            "name": "Column",
+            "confidence": 0.85,
+            "reason": "作为基础布局容器，垂直堆叠多个自定义卡片组件。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "继续游戏按钮",
+        "visual_evidence": "醒目的青绿色圆角矩形按钮，文本为“继续游戏 (u279598374)”",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.95,
+            "reason": "标准的可点击操作按钮，具有明显的背景色和圆角样式。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "换个账号按钮",
+        "visual_evidence": "位于绿色按钮下方的深色边框按钮，文本为“换个账号 (登出)”",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "次要操作按钮，通常使用幽灵按钮（Ghost Button）或描边样式。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "直接进入按钮",
+        "visual_evidence": "位于登出按钮下方的深色按钮，文本为“直接进入 (保持当前账号)”",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.9,
+            "reason": "主要操作按钮之一，用于确认当前状态并进入。"
+          }
+        ]
+      },
+      {
+        "id": "component-6",
+        "name": "登录表单区域",
+        "visual_evidence": "包含“用户名”、“密码”输入框以及“登录”、“注册并进入”按钮的深色卡片区域",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.9,
+            "reason": "用于垂直排列表单元素（输入框和按钮）。"
+          },
+          {
+            "name": "TextInput",
+            "confidence": 0.95,
+            "reason": "用于用户输入用户名和密码的文本输入控件。"
+          }
+        ]
+      },
+      {
+        "id": "component-7",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕最底部的横向排列区域，包含“去交易”、“看排行”、“盲盘提示”、“两融借款”四个带图标的选项",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.85,
+            "reason": "用于应用底部的多页面或功能切换导航。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.9,
+            "reason": "用于水平排列导航项的布局容器。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "界面采用深色模式（Dark Mode）设计，背景为深蓝黑色。",
+      "整体布局为垂直单列流式布局，元素居中对齐。",
+      "视觉层级分明，通过颜色（青绿色）突出主要行动点（Call to Action）。"
+    ],
+    "uncertainties": []
+  }
+}

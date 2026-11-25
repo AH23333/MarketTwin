@@ -13,6 +13,9 @@
 # (points) ⇒ ①②红；MB styles.css 撤 .entry-points 块 ⇒ ③红；MC entry-tag 定位
 # 句回旧文案（撤「真本事还是运气」）⇒ ①红；MD tsc emit 不跑 ⇒ ④skip（local 臂
 # 语义 ⛔ CI 假红）。
+# B279/W12 随动：定位句后半段「先玩后注册，随时保留战绩」→「先玩后注册：公共
+# 演示账户试玩，建档后战绩归你」（游客战绩不转移——承诺诚实化，W12 主刀面）；
+# 游客按钮「演示账户」→「公共演示账户」（共享语义统一）——①②④锚随动，语义不变。
 from pathlib import Path
 
 import pytest
@@ -22,7 +25,7 @@ SRC = ROOT / "apps" / "web" / "src"
 STYLES = ROOT / "apps" / "web" / "styles.css"
 MAINJS = ROOT / "apps" / "web" / "main.js"
 
-POSITIONING = "真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册，随时保留战绩"
+POSITIONING = "真实 · 合成 · 盲盘三盘对照——放榜那天，量出你的收益是真本事还是运气；先玩后注册：公共演示账户试玩，建档后战绩归你"
 
 
 def test_g178_1_entry_source_anchor() -> None:
@@ -42,9 +45,9 @@ def test_g178_1_entry_source_anchor() -> None:
     ):
         assert frag in main, f"卖点卡文案在场：{frag[:12]}…"
     assert "box.append(points);" in main, "卖点卡挂载（⛔ 创建不入树 = 白写）"
-    # 先玩后注册承诺保留（D191 不翻案）+ 游客主按钮单绿（W6/B208 不破）
-    assert "先玩后注册，随时保留战绩" in main
-    assert 'el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（演示账户）" })' in main
+    # 先玩后注册承诺保留（D191 不翻案——B279 诚实化形态）+ 游客主按钮单绿（W6/B208 不破）
+    assert "先玩后注册：公共演示账户试玩，建档后战绩归你" in main
+    assert 'el("button", { className: "btn btn-accent entry-cta", text: "游客直接玩（公共演示账户）" })' in main
 
 
 def test_g178_2_narrative_order_anchor() -> None:
@@ -53,7 +56,7 @@ def test_g178_2_narrative_order_anchor() -> None:
     i_tag = main.index(POSITIONING)
     i_points = main.index('el("div", { className: "entry-points" })')
     i_help = main.index("❓ 这游戏怎么玩？——玩法与模式说明")
-    i_cta = main.index("游客直接玩（演示账户）")
+    i_cta = main.index("游客直接玩（公共演示账户）")
     assert i_tag < i_points < i_help < i_cta, \
         "叙事序：定位（为何玩）→ 卖点（玩什么）→ help（怎么玩）→ CTA（开始玩）"
 

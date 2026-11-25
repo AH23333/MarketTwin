@@ -225,7 +225,9 @@ export function playerBadge(): HTMLElement {
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
     b.append(el("p", { className: "hint", text: "本面板数据按此玩家显示；未入季的玩家会提示先入季。切换/清除玩家 = 「账号」或「游戏主控台」。" }));
   } else {
-    b.append(el("p", { className: "hint", text: "未选玩家——本面板显示公共演示账户。注册/切换玩家 = 「账号」或「游戏主控台」。" }));
+    // B279/W12 刀②：空 pid 面临公共演示账户——共享语义说透（多游客共用累积，
+    // ⛔ 读作「我一个人的战绩」——B194 开放项②面：标注诚实化，多账户面不在本刀）。
+    b.append(el("p", { className: "hint", text: "未选玩家——本面板显示公共演示账户（持仓/操作为所有游客共享累积，非你专属）。注册/切换玩家 = 「账号」或「游戏主控台」。" }));
   }
   return b;
 }

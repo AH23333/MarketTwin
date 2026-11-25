@@ -37,7 +37,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   // ---- 主线：第一局任务链（真实动作 + 服务端现读完成态） ----
   const ctx = el("div", { className: "card", attrs: { style: "margin-top:12px" } });
   ctx.append(el("div", { className: "card-k", text: "当前玩家" }));
-  const ctxText = el("p", { className: "hint", text: `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。` });
+  const ctxText = el("p", { className: "hint", text: `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（公共演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。` });   // B279/W12 刀②：共享语义统一
   ctx.append(ctxText);
   const refreshBtn = el("button", { text: "刷新完成状态", className: "btn", attrs: { style: "margin-top:8px" } });
   ctx.append(refreshBtn);
@@ -46,7 +46,7 @@ export async function renderTeaching(host: HTMLElement): Promise<void> {
   host.append(questBox);
   const loadQuests = async (): Promise<void> => {
     const pid = getPlayerId() || "mvp-player";   // 点击时现读 ⛔ 渲染时快照（B181 走查实锤：注册后回本页刷新必须查新 pid——懒加载面板不重渲染）
-    ctxText.textContent = `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。`;
+    ctxText.textContent = `赛季 ${SEASON} · 玩家 ${getPlayerId() || "游客（公共演示账户）"}——完成动作后回本页点「刷新完成状态」重查（完成态 = 服务端事实，与本页开合无关）。`;
     questBox.textContent = "";
     refreshBtn.textContent = "查询中…";
     try {

@@ -56,8 +56,9 @@ def test_g170_2_settled_guide_rail():
     # 先行闸：状态源单源 await 现读 + SETTLED 分支接管（join 类任务轨 ⛔ 渲染）
     assert "await syncSeasonStatus();\n  if (seq !== guideSeq) return;\n  if (SEASON_SETTLED) { spotlightClear(); renderSettledGuide(rail); return; }" in m, \
         "refreshGuide 先行闸（B270/P2②）"
-    # guest toast 上下文修正（已登录 ⛔「用演示账户」话术）
-    assert 'toast(getAuthToken() ? "已进入" : "已进入——用演示账户买第一单试试", "info")' in m, \
+    # guest toast 上下文修正（已登录 ⛔「用演示账户」话术；B279/W12 刀②随动：
+    # 未登录臂「演示账户」→「公共演示账户」共享语义统一）
+    assert 'toast(getAuthToken() ? "已进入" : "已进入——用公共演示账户买第一单试试", "info")' in m, \
         "guest toast 上下文修正（B270/P2②）"
     # js 产物 local 臂（缺场 skip ⛔ 假红）
     p = WEB / "main.js"

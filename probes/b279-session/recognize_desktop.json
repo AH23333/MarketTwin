@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "status": "ok",
+  "producer": {
+    "tool": "recognize_ui_components",
+    "model": "Qwen3_5_397B_A17B_w8a8_single",
+    "invocationId": "fd173cf4-e7c5-4834-9b4a-43ac19151da9",
+    "createdAt": "2026-11-25T09:21:07.075Z"
+  },
+  "inputs": {
+    "image": {
+      "path": "MarketTwin/probes/b279-session/walk_desktop.png",
+      "sha256": "ec29cb9f70bf042cf0eb58c179f8c96667f2b4371aa7948b34f61ec88e53d035"
+    },
+    "requirements": {
+      "text": "检查此开局页截图的布局完整性：顶部定位句、三张卖点卡、help 链接、绿色游客按钮是否依次可见；有无文字截断、挤压、重叠",
+      "sha256": "165ba841929627dd7ca1f8049d638a26bee1e953b6298fe3e42ed2f693534e0a"
+    }
+  },
+  "analysis": {
+    "canvas": {
+      "width": 1280,
+      "height": 1109
+    },
+    "visible_components": [
+      {
+        "id": "component-1",
+        "name": "页面标题",
+        "visual_evidence": "顶部居中显示的大号白色文字“三盘对照投资游戏”",
+        "component_candidates": [
+          {
+            "name": "Text",
+            "confidence": 0.95,
+            "reason": "用于展示页面的主要标题文本。"
+          }
+        ]
+      },
+      {
+        "id": "component-2",
+        "name": "卖点卡片列表",
+        "visual_evidence": "中间区域垂直排列的三个深色背景卡片，分别包含图标和“真实行情”、“盲盘考试”、“赛季档案”等文本",
+        "component_candidates": [
+          {
+            "name": "List",
+            "confidence": 0.9,
+            "reason": "用于展示垂直排列的多个相似条目。"
+          },
+          {
+            "name": "Column",
+            "confidence": 0.85,
+            "reason": "用于垂直布局包含图标和文本的卡片组件。"
+          }
+        ]
+      },
+      {
+        "id": "component-3",
+        "name": "游客直接玩按钮",
+        "visual_evidence": "中间醒目的绿色圆角矩形按钮，文字为“游客直接玩（公共演示账户）”",
+        "component_candidates": [
+          {
+            "name": "Button",
+            "confidence": 0.95,
+            "reason": "标准的可点击操作按钮，具有明显的背景色和圆角样式。"
+          }
+        ]
+      },
+      {
+        "id": "component-4",
+        "name": "登录表单区域",
+        "visual_evidence": "底部包含“用户名”、“密码”输入框以及“登录”、“注册并进入”按钮的深色面板",
+        "component_candidates": [
+          {
+            "name": "Column",
+            "confidence": 0.9,
+            "reason": "用于垂直排列表单元素（输入框和按钮）。"
+          },
+          {
+            "name": "TextInput",
+            "confidence": 0.9,
+            "reason": "用于输入用户名和密码的文本输入控件。"
+          }
+        ]
+      },
+      {
+        "id": "component-5",
+        "name": "底部导航栏",
+        "visual_evidence": "屏幕最底部的深色横条，包含“去交易”、“看排行”、“盲盘揭示”、“两融借款”四个带图标的选项",
+        "component_candidates": [
+          {
+            "name": "Tabs",
+            "confidence": 0.85,
+            "reason": "用于底部主要功能模块的切换导航。"
+          },
+          {
+            "name": "Row",
+            "confidence": 0.8,
+            "reason": "用于水平排列底部的导航按钮。"
+          }
+        ]
+      }
+    ],
+    "global_observations": [
+      "页面采用深色模式设计，整体布局为垂直居中对称结构。",
+      "视觉层级清晰，通过颜色（绿色按钮）和大小区分主要操作和次要信息。"
+    ],
+    "uncertainties": []
+  }
+}

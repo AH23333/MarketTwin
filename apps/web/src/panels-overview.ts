@@ -160,7 +160,9 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       actCard.append(el("div", { className: "hint", text: "继续冲段位，或去「排行」看对手们——下一季见。" }));
     }
   } else if (!pid) {
-    actCard.append(el("div", { className: "ov-quest", text: "先玩后注册（战绩随时保留）" }));
+    // B279/W12 刀①：旧句「先玩后注册（随时保留战绩）」误导（游客战绩不转移——
+    // 公共演示账户操作不带入新档案）⇒ 与开局页定位句同语义诚实化。
+    actCard.append(el("div", { className: "ov-quest", text: "先玩后注册：公共演示账户试玩，建档后战绩归你" }));
     actCard.append(el("div", { className: "hint", text: "① 交易页买第一单（游客就能玩）→ ② 注册账号 → ③ 入季领 100 万初始资金。" }));
     const goBtn = el("button", { text: "去交易 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
     goBtn.addEventListener("click", () => goto("p-trade"));
