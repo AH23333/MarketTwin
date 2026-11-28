@@ -1,0 +1,15 @@
+{
+ "register": "PASS",
+ "join": "PASS",
+ "rank_podium": "PASS",
+ "gap_to_ahead": "PASS",
+ "overview": "PASS",
+ "season_progress": "PASS",
+ "quest_progress": "PASS",
+ "gap_badge": "PASS",
+ "ov_single_render": "PASS",
+ "tri_chart": "PASS",
+ "tri_host_single": "PASS",
+ "pageerrors": "PASS",
+ "m5_wal": "PASS"
+}

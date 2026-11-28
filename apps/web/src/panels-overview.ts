@@ -6,14 +6,21 @@ import { renderMultiLine, type LinePoint } from "./chart.js";
 import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, toast, confirmModal } from "./ui.js";
 import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
-import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierLabel, medalLabel, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason } from "./panels-core.js";
+import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason } from "./panels-core.js";
 
 // ============================================================
 // P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）
 // 每次进页全量现读（新鲜度 = B212 mt:acct-changed 失效 + 页重进渲染）；各源独立容错
 // ——⛔ 一源炸全屏炸（诚实缺省逐块标注）；落差区复用 twin 展示派生口径 ⛔ 语义计算。
 // ============================================================
+// B284/竞态修复：总览渲染令牌——入季/交易后 acct 事件触发重渲与玩家手点页签
+// 交错时两路 async renderOverview 并发（await 链各走各的）⇒ 双英雄卡/双曲线
+// 实锤（b284 冒烟 run1）。守卫：每渲染取序号；await 链毕后序号已旧 ⇒ 旧渲染
+// 弃置（新渲染已 textContent="" 清场负责重建——旧路零 append）。
+let ovRenderSeq = 0;
+
 export async function renderOverview(host: HTMLElement): Promise<void> {
+  const mySeq = ++ovRenderSeq;
   host.textContent = "";
   host.append(panelShell("赛季总览", "一屏看清：赛季到哪了 · 你打得怎么样 · 下一步做什么"));
   if (SRC !== "api") {
@@ -46,6 +53,7 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     const s = await ensureSnapshot();
     blind = blindEqualWeight(s.blind_bars);
   } catch { /* 快照不可得——盲盘块如实 */ }
+  if (mySeq !== ovRenderSeq) return;   // B284/竞态修复：并发重渲——本路已旧，弃置
   loading.remove();
 
   const goto = (panel: string): void => {
@@ -64,18 +72,51 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     : SEASON === ""
       ? "还没有开赛的赛季——管理员开赛后自动出现"
       : "赛季状态不可得——服务端可能未启动或正忙，⟳ 刷新重试" }));
+  // B284/游戏性③：赛季进度条（展示派生——opened_at（服务端单源）→ 季末
+  // （seasonQuarterEnd 日历派生单源）；开赛时刻不可得/未开季 ⇒ 诚实缺省不渲染）。
+  const qEnd = seasonQuarterEnd(SEASON);
+  if (SEASON_OPENED_AT && qEnd) {
+    const t0 = Date.parse(SEASON_OPENED_AT);
+    const t1 = Date.parse(`${qEnd}T23:59:59`);
+    if (Number.isFinite(t0) && Number.isFinite(t1) && t1 > t0) {
+      const pct = Math.max(0, Math.min(100, Math.round(((Date.now() - t0) / (t1 - t0)) * 100)));
+      const sp = el("div", { className: "hint", attrs: { style: "margin-top:10px" } });
+      const spBar = el("div", { className: "bar", attrs: { style: "max-width:280px;margin-top:4px" } });
+      spBar.append(el("i", { attrs: { style: `width:${pct}%` } }));
+      sp.append(el("span", { text: `赛季进度 ${pct}%（${fmt.day(SEASON_OPENED_AT)} 开赛 → ${qEnd} 季末）` }), spBar);
+      heroMain.append(sp);
+    }
+  }
   const heroSide = el("div", { className: "ov-hero-side" });
   if (pid && prof) {
     const cur = prof.seasons.find((s) => s.season_id === SEASON);
     heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
-    heroSide.append(el("div", { className: "ov-line", text: cur?.tier
-      ? `段位 ${tierLabel(cur.tier)}${cur.medal ? ` · ${medalLabel(cur.medal)}` : ""}${cur.rank !== undefined ? ` · 名次 #${cur.rank}` : ""}`
-      : "本季暂无段位（赛季结算定版后上榜）" }));
+    // B284/游戏性①：段位徽章上桌——纯文本行升 tierBadge 彩徽（B158 语汇既有
+    // 未接线）+ 名次强调；奖牌墙同批上桌（跨季 medal/tier 一眼可见——激励元素）。
+    const tierLine = el("div", { className: "ov-line", attrs: { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" } });
+    if (cur?.tier) {
+      tierLine.append(tierBadge(cur.tier));
+      if (cur.medal) tierLine.append(el("span", { className: "medal-chip", text: medalLabel(cur.medal) }));
+      if (cur.rank !== undefined) tierLine.append(el("span", { className: "ov-line", attrs: { style: "font-weight:600" }, text: `名次 #${cur.rank}` }));
+    } else {
+      tierLine.textContent = "本季暂无段位（赛季结算定版后上榜）";
+    }
+    heroSide.append(tierLine);
+    if (prof.seasons.length > 0) heroSide.append(medalWall(prof.seasons));
     // B217/D224：进度可见（C8 演进）——任务完成 X/N（服务端 quest 现读——完成 =
     // 事实的函数 ⛔ 本地打卡）+ 成就枚数（服务端注册表授予面现读）。
+    // B284/游戏性②：任务进度条——纯文本「X/N」升 .bar 可视化（游戏感主屏）。
     const passedN = quest ? quest.quests.filter((q) => q.passed).length : null;
     const questN = quest ? quest.quests.length : null;
-    heroSide.append(el("div", { className: "ov-line", text: `本季进度：任务 ${passedN ?? "—"}/${questN ?? "—"} 完成 · 成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}` }));
+    const progLine = el("div", { className: "ov-line", attrs: { style: "margin-top:6px" } });
+    if (passedN !== null && questN !== null && questN > 0) {
+      const bar = el("div", { className: "bar", attrs: { style: "max-width:320px;margin-top:4px" } });
+      bar.append(el("i", { attrs: { style: `width:${Math.min(100, Math.round((passedN / questN) * 100))}%` } }));
+      progLine.append(el("span", { text: `本季任务 ${passedN}/${questN} · 成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}` }), bar);
+    } else {
+      progLine.textContent = `本季进度：成就 ${prof.achievements.length} 枚${prof.achievements.length ? `——最近「${prof.achievements[0].name}」` : ""}`;
+    }
+    heroSide.append(progLine);
   } else {
     heroSide.append(el("div", { className: "ov-line", text: "游客模式（公共演示账户）" }));
     heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——随时可注，先玩不亏" }));
@@ -124,6 +165,11 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       el("div", { className: "twin-sub hint", text: "盲盘快照未生成——跑 season_e2e 后 ⟳" }));
   }
   const gapRet = myRet !== null && blind.ret !== null ? myRet - blind.ret : null;
+  // B284/游戏性⑤：差值卡跑赢/跑输徽章——正负结论一眼可见（游戏感正反馈；
+  // gapRet === null 两侧未齐诚实缺省不渲染）。
+  if (gapRet !== null) {
+    gbGap.append(el("span", { className: `badge ${gapRet >= 0 ? "badge-ok" : "badge-bad"}`, attrs: { style: "margin-bottom:4px" }, text: gapRet >= 0 ? "跑赢市场" : "跑输市场" }));
+  }
   gbGap.append(
     el("div", { className: "twin-k", text: "差值" }),
     el("div", { className: `twin-num mono${gapRet === null ? " hint" : gapRet >= 0 ? " up" : " down"}`,
@@ -143,6 +189,10 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   triCard.append(el("div", { className: "card-k", text: "三盘对照曲线（等权指数 · 基 100 · 展示派生——同一天数窗内看三盘走势分离）" }));
   const triLegend = el("div", { className: "ov-legend hint" });
   const triHost = el("div", { className: "ov-chart-host" });
+  // B284/游戏性④：曲线载入占位（B283 验收截图实锤——真实数据面首访三盘索引
+  // 并发拉取期图区空白被误读「没数据」；loadTriCurve 开头清占位——成功挂 canvas
+  // / 失败落分因文案，占位不残留）。
+  triHost.append(el("div", { className: "hint", attrs: { style: "padding:26px 4px" }, text: "三盘曲线载入中——真实数据面首访稍慢，稍候…" }));
   triCard.append(triLegend, triHost);
   host.append(triCard);
   void loadTriCurve(triLegend, triHost);
@@ -232,6 +282,7 @@ async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<v
   const css = getComputedStyle(document.documentElement);
   const series: Array<{ label: string; points: LinePoint[]; color: string }> = [];
   const notes: string[] = [];
+  hostEl.textContent = "";   // B284：清载入占位（成功挂 canvas / 失败落分因文案——占位不残留）
   // B225/卷12 G-02：失败分类计数（文案分因——全忙/全空/混合三态终文各归位）
   let busyN = 0;
   let emptyN = 0;

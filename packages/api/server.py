@@ -70,6 +70,30 @@ def _player_lock(sid: str, pid: str) -> threading.RLock:
         return lk
 
 
+# B284/M5（生产加固候选转正——B283 run4 观察项）：sqlite 读写并发修复——
+# 三盘回测（重计算）持写事务期间并发 /account 读阻塞超时（run4 srv_log 6 条
+# ConnectionAbortedError——服务端 200 写回时客户端已 abort）。修法 = WAL 日志
+# 模式（读与单写并行的库级持久属性——首连接设一次即持久）+ per-连接
+# busy_timeout=15s（锁竞争时排队等待 ⛔ 立抛 SQLITE_BUSY）。降级诚实：WAL
+# 切换失败（只读盘/网络盘）⇒ 原日志模式继续（既有行为零漂移——try/except
+# OperationalError 吞并显式 pass，busy_timeout 仍生效）。
+_SQLITE_BUSY_TIMEOUT_MS = 15000
+
+
+def _sqlite_connect(db_path) -> sqlite3.Connection:
+    """B284/M5：统一连接工厂——WAL + busy_timeout（34 处散装 connect 单源收口；
+    timeout 形参与 PRAGMA 同值双保险——sqlite3.connect timeout 即 busy_timeout
+    秒形，PRAGMA 显式毫秒形可读性优先）。"""
+    con = sqlite3.connect(str(db_path),
+                          timeout=_SQLITE_BUSY_TIMEOUT_MS / 1000.0)
+    try:
+        con.execute(f"PRAGMA busy_timeout={_SQLITE_BUSY_TIMEOUT_MS}")
+        con.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError:
+        pass   # WAL 不可用（只读盘/网络盘）——busy_timeout 尽力生效，缺省日志模式诚实降级
+    return con
+
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS models (
   strategy_hash TEXT NOT NULL, params_hash TEXT NOT NULL, season_id TEXT NOT NULL,
@@ -1570,7 +1594,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             secret 闸改走本闸，游客/伪 token 仍 401）。"""
             if self._check_secret():
                 return True
-            con = sqlite3.connect(str(db_path))
+            con = _sqlite_connect(db_path)
             try:
                 _ensure_schema(con)   # 分支惯例同构（auth_sessions 首触可存在）
                 return self._session_user(con) is not None
@@ -1601,7 +1625,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if parts == ["auth", "me"]:
                     # D186（B175 登录体系序一）：登录身份现读（X-Auth-Token 闸——
                     # ⛔ secret 替代：并行双鉴权面；档案面 = owner 归属行现读）。
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     user = self._session_user(con)
                     if user is None:
@@ -1743,7 +1767,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                     from decimal import Decimal as _D
                     from api.teaching import quest_status
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     _row = con.execute(
                         "SELECT loan_principal FROM account_states"
@@ -1788,7 +1812,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
                     if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     st = _load_account(con, sid, pid)
                     from kernel.loan import margin_ratio
@@ -1840,7 +1864,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
                     if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     v = _shadow_view(con, sid, pid, live_store, probes_root)
                     con.close()
@@ -1860,7 +1884,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     pid = parts[3] if len(parts) == 4 else MVP_ACCOUNT_ID
                     if len(parts) == 4 and not PLAYER_RE.fullmatch(pid):
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     st = _load_account(con, sid, pid)
                     con.close()
@@ -1875,7 +1899,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     row = con.execute("SELECT status, opened_at, settled_at"
                                       " FROM seasons WHERE season_id=?",
@@ -1894,7 +1918,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     rows = con.execute(
                         "SELECT a.player_id, p.display_name FROM account_states a"
@@ -1924,7 +1948,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     if live_store is None:
                         return self._json(503, {"error": "live_store ⛔ 未注入"
                                                  "（D174——leaderboard 现读定价需要）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     # D184（B173 序四）：事件季估值面覆写（events_enabled=1 ⇒
                     # es——最新收盘事件价；缺省原样透传零漂移）。
@@ -1971,7 +1995,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     sid = parts[1]
                     if not SEASON_RE.fullmatch(sid):
                         return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     srow = con.execute(
                         "SELECT status, opened_at, settled_at, archived_at"
@@ -2025,7 +2049,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                     if live_store is None:      # 年化分母交易日单源依赖（诚实缺省 ⛔ 假日历）
                         return self._json(503, {"error": "行情数据源未接（归因不可用）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     try:
                         view = _attribution_view(con, live_store, sid, pid)
@@ -2047,7 +2071,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # 自会兜底回退）。⛔ secret——status/seasons 同款公开读语义；
                     # 「default」非 SEASON_RE sid——纯字面分支 ⛔ 与
                     # /season/{sid}/... 系列冲突（len==2 各归各）。
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     row = con.execute(
                         "SELECT season_id, status FROM seasons"
@@ -2075,7 +2099,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # 入季数/定版数计数（子查询现读——定版数 > 0 ⇔ 已批量结算
                     # 定版 D175 拍板③）；仅显式落行季（无行隐式 RUNNING D172 ②
                     # 不在列表——未受状态机管如实 ⛔ 虚构行）。
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     # B270/P2④：入季数与名单/排行/定版同口径（players ⋈
                     # account_states 内连——隐式缺省玩家 mvp-player 演示行 ⛔ 计入；
@@ -2104,7 +2128,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     pid = parts[1]
                     if not PLAYER_RE.fullmatch(pid):
                         return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                    con = sqlite3.connect(str(db_path))
+                    con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     row = con.execute("SELECT display_name, created_at FROM players"
                                       " WHERE player_id=?", (pid,)).fetchone()
@@ -2292,7 +2316,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 password = str(body["password"])
                 if not 6 <= len(password) <= 128:
                     return self._json(400, {"error": "password ⛔ 长度（6-128）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 row = con.execute("SELECT password_hash, salt, created_at"
                                   " FROM accounts WHERE username=?",
@@ -2332,7 +2356,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         return self._json(400, {"error": f"body ⛔ 缺 {k}"})
                 username = str(body["username"])
                 password = str(body["password"])
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 row = con.execute("SELECT password_hash, salt FROM accounts"
                                   " WHERE username=?", (username,)).fetchone()
@@ -2355,7 +2379,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # D186：登出（token 撤销——行删除；无 token/无效 token ⇒ 200
                 # idempotent ⛔ 报错——登出语义幂等）。
                 tok = self.headers.get("X-Auth-Token", "")
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if tok:
                     con.execute("DELETE FROM auth_sessions WHERE token=?", (tok,))
@@ -2389,7 +2413,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "experiment_N ⛔ 非整数"
                                              "（B235/AP-03——输入面归一 400）"})
                 import datetime as dt
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 row = con.execute(
                     "SELECT experiment_N FROM models WHERE strategy_hash=? AND params_hash=?"
@@ -2426,7 +2450,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 events_enabled = body.get("events_enabled", False)   # D184 opt-in 闸
                 if not isinstance(events_enabled, bool):
                     return self._json(400, {"error": "events_enabled ⛔ 布尔"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 row = con.execute("SELECT status, opened_at, events_enabled"
                                   " FROM seasons WHERE season_id=?",
@@ -2489,7 +2513,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if ev_flag is not None and not isinstance(ev_flag, bool):
                     return self._json(400, {"error": "events_enabled ⛔ 布尔"})
                 new_sid = _next_season_id(sid)
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 _old = _season_status(con, sid)
                 if _old not in ("SETTLED", "ARCHIVED"):
@@ -2560,7 +2584,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 sid = parts[1]
                 if not SEASON_RE.fullmatch(sid):
                     return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 row = con.execute("SELECT status, archived_at FROM seasons"
                                   " WHERE season_id=?", (sid,)).fetchone()
@@ -2608,7 +2632,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 display_name = str(body["display_name"])
                 if not display_name or len(display_name) > 32:
                     return self._json(400, {"error": "display_name ⛔ 空/超 32 字"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 owner = self._session_user(con)          # D186：token 路档案归属
                 if owner is None and not self._check_secret():
@@ -2664,7 +2688,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 pid = str(body["player_id"])
                 if not PLAYER_RE.fullmatch(pid):
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if not self._auth_write(con, pid):
                     con.close()
@@ -2741,7 +2765,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not universe:
                     return self._json(400, {"error": "universe ⛔ 空（LIVE 盘无行情"
                                              "——诚实缺省 ⛔ 虚构 D10）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 _gate = _season_status(con, sid)
                 if _gate != "RUNNING":
@@ -2810,7 +2834,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if not PLAYER_RE.fullmatch(pid):
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 from kernel.loan import apply_borrow, apply_repay
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if not self._auth_write(con, pid):
                     con.close()
@@ -2883,7 +2907,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 # D186：玩家写面鉴权（secret 或账号 token 拥有该玩家——拍板②；
                 # 瞬态连接同 _con0 先例——主连接下文独立开）。
-                _cona = sqlite3.connect(str(db_path))
+                _cona = _sqlite_connect(db_path)
                 _ensure_schema(_cona)
                 _ok = self._auth_write(_cona, pid)
                 _cona.close()
@@ -2896,7 +2920,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 #（events_enabled=1 ⇒ EventStore read_bars 价格覆写——跳空成交
                 # 语义；缺省原样透传零漂移）；旗标现读 = 瞬态连接（覆写层纯函数
                 # ⛔ 持库句柄——下文主连接独立开——I2 确定性）。
-                _con0 = sqlite3.connect(str(db_path))
+                _con0 = _sqlite_connect(db_path)
                 _ensure_schema(_con0)
                 es = _event_store(_con0, live_store, sid)
                 _con0.close()
@@ -2971,7 +2995,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 segment = ("star" if symbol_id.startswith("688")
                            else "bjb" if symbol_id.startswith(("8", "4", "92"))
                            else "main")   # O8 板别判定先例 + D114 北交所 bjb（8xx/43x/920xxx）
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 with _player_lock(sid, pid):   # D238：per-player 写锁（AP-01——RMW 全程互斥 ⛔ last-writer-wins）
                     # B231/MK-03（D237）：order_id 幂等闸——claim-first（INSERT OR
@@ -3139,7 +3163,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
                 from kernel.matching import step as kernel_step
                 from kernel.types import Bar
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if not self._auth_write(con, pid):
                     con.close()
@@ -3154,7 +3178,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 # raise）取 pending 面 + 逐 symbol 当日 bar/全史前收/封板派生
                 # （D152 同款双读）；锁内权威 st 复读 + 预读缺席（peek→锁窗内
                 # 并发加单窄窗）回退现读——每挂单 symbol 必经其一（⛔ 漏处理）。
-                _con0 = sqlite3.connect(str(db_path))
+                _con0 = _sqlite_connect(db_path)
                 _ensure_schema(_con0)
                 es = _event_store(_con0, live_store, sid)
                 _con0.close()
@@ -3543,7 +3567,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 pid = str(body.get("player_id", MVP_ACCOUNT_ID))
                 if not PLAYER_RE.fullmatch(pid):
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if not self._auth_write(con, pid):
                     con.close()
@@ -3585,7 +3609,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 pid = str(body.get("player_id", MVP_ACCOUNT_ID))
                 if not PLAYER_RE.fullmatch(pid):
                     return self._json(400, {"error": "player_id ⛔ 格式（1-32 位字母数字_-）"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 if not self._auth_write(con, pid):
                     con.close()
@@ -3693,7 +3717,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 #      D172 ③——G055 二连 settle 语义随动改判：幂等 noop → 闸门拒
                 #      （双发防线升级——settle() 内核幂等语义仍留）；无行 = RUNNING
                 #      向后兼容 D172 ②——既有单结算证人零破坏）。
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 _pre_status = _season_status(con, sid)
                 con.close()
@@ -3733,7 +3757,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 pid = body.get("player_id")
                 if pid is not None and not isinstance(pid, str):
                     return self._json(400, {"error": "player_id ⛔ 非 str"})
-                con = sqlite3.connect(str(db_path))
+                con = _sqlite_connect(db_path)
                 _ensure_schema(con)
                 # D184（B173 序四）：结算定版面事件覆写（_settle_account 强平/
                 # 定版 _leaderboard_equity 同源 es——events_enabled=1 ⇒

@@ -338,6 +338,9 @@ export const PLAYER_RE_FRONTEND = /^[A-Za-z0-9_-]{1,32}$/;
 export let SEASON_STATUS = "";            // "" = 状态不可得（RUNNING 缺省族）
 export let SEASON_SETTLED = false;
 export let SEASON_SETTLED_LABEL = "";     // 放榜日 YYYY-MM-DD（settled_at.slice(0,10)）
+// B284/游戏性：赛季进度条数据源——opened_at（服务端权威单源 fetch 顺带持有
+// ⛔ 第二套现读；"" = 开赛时刻不可得 ⇒ 进度条诚实缺省不渲染）。
+export let SEASON_OPENED_AT = "";
 // 状态同步事件（main 只读横幅随动重画——MT_ACCT_CHANGED 同款单源常量纪律）
 export const MT_SEASON_STATUS = "mt:season-status";
 
@@ -347,11 +350,13 @@ export async function syncSeasonStatus(): Promise<void> {
     SEASON_STATUS = st.status;
     SEASON_SETTLED = st.status !== "RUNNING";
     SEASON_SETTLED_LABEL = SEASON_SETTLED && st.settled_at ? st.settled_at.slice(0, 10) : "";
+    SEASON_OPENED_AT = st.opened_at ?? "";
   } catch {
     // 状态不可得——RUNNING 缺省（file 模式未映射路径/网络不可达同归——诚实缺省）
     SEASON_STATUS = "";
     SEASON_SETTLED = false;
     SEASON_SETTLED_LABEL = "";
+    SEASON_OPENED_AT = "";
   }
   window.dispatchEvent(new CustomEvent(MT_SEASON_STATUS));
 }

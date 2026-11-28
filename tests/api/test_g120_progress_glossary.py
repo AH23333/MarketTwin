@@ -25,10 +25,11 @@ def _panels_family() -> str:
 
 
 def test_g120_1_overview_progress() -> None:
-    """① 总览进度行——任务完成数服务端现读。"""
+    """① 总览进度行——任务完成数服务端现读（B284/游戏性：文案随进度条批演进
+    ——「本季任务 X/N · 成就 X 枚」+ .bar 可视化；passed 现读口径不变）。"""
     panels = _panels_family()
-    assert "本季进度：任务 ${passedN ?? \"—\"}/${questN ?? \"—\"} 完成 · 成就 ${prof.achievements.length} 枚" in panels, \
-        "进度行在位（任务 X/N + 成就）"
+    assert "本季任务 ${passedN}/${questN} · 成就 ${prof.achievements.length} 枚" in panels, \
+        "进度行在位（任务 X/N + 成就——B284 进度条批新锚）"
     seg = panels.split("const passedN = quest ?", 1)[1].split(";", 1)[0]
     assert "q.passed" in seg, "完成数 = quest passed 现读（事实函数口径保持）"
 

@@ -233,18 +233,37 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       const mine = pid ? r.entries.find((e) => e.player_id === pid) : undefined;
       const myFinal = pid ? repRank.get(pid) : undefined;
       const myCard = el("div", { className: "card", attrs: { style: "border-color:var(--accent)" } });
+      // B284/游戏性⑥：「距上一名」驱动力——名次卡补追赶刻度（上一名权益 − 我的
+      // 权益，展示派生；解析失败/第一名/上一名不可得 ⇒ 诚实缺省不渲染）。
+      const eqNum = (s: string): number | null => { const n = parseFloat(String(s).replace(/,/g, "")); return Number.isFinite(n) ? n : null; };
+      const gapToAhead = (myRank: number, pool: Array<{ rank: number; equity: string }>): string | null => {
+        if (myRank <= 1) return null;
+        const ahead = pool.find((e) => e.rank === myRank - 1);
+        const me = pool.find((e) => e.rank === myRank);
+        if (!ahead || !me) return null;
+        const a = eqNum(ahead.equity), m = eqNum(me.equity);
+        if (a === null || m === null) return null;
+        const diff = a - m;
+        return diff > 0
+          ? `距上一名（第 ${myRank - 1} 名）还差 ${fmt.money(diff)} 权益——追上即前进一步`
+          : `权益已并列/反超上一名——⟳ 刷新看新名次`;
+      };
       if (pid && myFinal !== undefined && rep) {
         myCard.append(
           el("div", { className: "card-k", text: "我的名次" }),
           el("div", { className: "card-v", style: "font-size:18px", text: `第 ${myFinal} 名 / 共 ${rep.count} 人（定版）` }),
           el("div", { className: "hint", text: mine ? `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}${nBots > 0 ? ` · 另对照 ${nBots} 名 AI（影子行——不计名次）` : ""}` : "定版名次如上（实时明细不可得——诚实缺省）" }),
         );
+        const gap = gapToAhead(myFinal, rep.entries);
+        if (gap) myCard.append(el("div", { className: "hint", attrs: { style: "color:var(--accent)" }, text: gap }));
       } else if (pid && mine) {
         myCard.append(
           el("div", { className: "card-k", text: "我的名次" }),
           el("div", { className: "card-v", style: "font-size:18px", text: `第 ${mine.rank} 名 / 共 ${r.count} 人` }),
           el("div", { className: "hint", text: `净值 ${mine.nav} · 负债 ${mine.debt} · 权益 ${mine.equity}${settled ? "（定版成绩单不可得——按实时口径显示）" : ""}` }),
         );
+        const gap = gapToAhead(mine.rank, r.entries);
+        if (gap) myCard.append(el("div", { className: "hint", attrs: { style: "color:var(--accent)" }, text: gap }));
       } else if (pid) {
         myCard.append(
           el("div", { className: "card-k", text: "我的名次" }),
@@ -257,6 +276,28 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
         );
       }
       out.append(myCard);
+      // B284/游戏性⑦：Top-3 领奖台——podium 语汇上桌（B158 CSS 既有未接线；
+      // 实时榜口径（r.entries 权威——RUNNING/SETTLED 同显，定版名次以成绩单/
+      // MVP 卡为准——本台 = 当前权益榜前三）；AI 对手上台同显旗标 ⛔ 假人类）。
+      const top3 = r.entries.filter((e) => e.rank >= 1 && e.rank <= 3).sort((a, b) => a.rank - b.rank);
+      if (top3.length > 0) {
+        const podium = el("div", { className: "podium" });
+        const medals = ["🥇", "🥈", "🥉"];
+        for (const e of top3) {
+          const pc = el("div", { className: "card podium-card" });
+          if (pid && e.player_id === pid) pc.style.borderColor = "var(--accent)";
+          const pn = el("div", { className: "podium-name" });
+          pn.append(document.createTextNode(`${e.display_name}${pid && e.player_id === pid ? "（你）" : ""}`));
+          if (e.is_bot) pn.append(el("span", { className: "lb-ai", text: "AI" }));
+          pc.append(
+            el("div", { className: "podium-medal", text: medals[e.rank - 1] ?? "🏅" }),
+            pn,
+            el("div", { className: "podium-sub", text: `第 ${e.rank} 名 · 权益 ${e.equity}` }),
+          );
+          podium.append(pc);
+        }
+        out.append(podium);
+      }
       // T-07/刀二（卷 22 R-03 + 卷 17 N-04）：终榜横幅——放榜仪式第一层（settled
       // 才显——「放榜」一词只在放榜时出现，术语双轨纪律）；季末 = seasonQuarterEnd
       // 日历派生（panels-core 单实现——顶栏同源 ⛔ 第二套派生）。
