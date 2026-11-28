@@ -58,14 +58,17 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 // Toast 通知
+// B285/GP-08（08 卷无障碍）：toast 区 = aria-live="polite"（屏幕阅读器播报——
+// holder 带 live 属性先于内容插入）；err 级 role="alert"（断言级——即时打断播报），
+// ok/info 级 role="status"（ polite 区内常规播报）。
 export function toast(msg: string, kind: "ok" | "err" | "info" = "info", ms = 3400): void {
   let holder = document.getElementById("toasts");
   if (!holder) {
-    holder = el("div", { className: "toast-holder" });
+    holder = el("div", { className: "toast-holder", attrs: { "aria-live": "polite" } });
     holder.id = "toasts";
     document.body.append(holder);
   }
-  const t = el("div", { text: msg });
+  const t = el("div", { text: msg, attrs: { role: kind === "err" ? "alert" : "status" } });
   t.className = `toast toast-${kind}`;
   holder.append(t);
   requestAnimationFrame(() => t.classList.add("show"));

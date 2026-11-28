@@ -62,7 +62,8 @@ def test_g116_3_independent_faults() -> None:
         assert call in seg, f"数据源 {call}"
     assert "api.seasonDefault()" not in seg, "R-01：总览赛季卡跟随 ?season=（seasonDefault 退场）"
     assert seg.count("try {") >= 5, "五源独立容错（⛔ 一源炸全屏炸）"
-    assert "blindEqualWeight(s.blind_bars)" in seg, "盲盘等权复用（展示派生口径同源）"
+    assert "blindEqualWeight(s.blind_bars, blindK)" in seg, "盲盘等权复用（展示派生口径同源；B285/GP-04 同期截断参随动）"
+    assert "liveDayAxis()" in seg and "gameDaysElapsed(cursor, liveDays, full.totalDays)" in seg, "B285/GP-04：k 派生在位（扫描窗内 ≤ 游标计数）"
 
 
 def test_g116_4_freshness() -> None:

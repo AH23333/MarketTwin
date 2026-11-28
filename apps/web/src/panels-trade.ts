@@ -8,7 +8,7 @@ import { sfx } from "./audio.js";
 import { checkAchievements } from "./awards.js";
 import { el, fmt, toast, mountChart, MARGIN_CALL_RATIO_FRONTEND, INITIAL_CASH_FRONTEND } from "./ui.js";
 import type { TradeResult, LiveQuote, ShortPositionView } from "./types.js";
-import { S, arrowTxt, ensureQuotes, ensureSnapshot, panelShell, card, numCard, emptyRow, blindEqualWeight, playerBadge, recentTradeDate, mtAcctChanged, posPnl } from "./panels-core.js";
+import { S, arrowTxt, ensureQuotes, ensureSnapshot, panelShell, card, numCard, emptyRow, blindEqualWeight, gameDaysElapsed, liveDayAxis, playerBadge, recentTradeDate, mtAcctChanged, posPnl } from "./panels-core.js";
 
 // ============================================================
 // P2 交易台
@@ -71,7 +71,7 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   const twinGap = el("div", { className: "twin-block twin-gap" });
   twin.append(twinBody);
   host.append(twin);
-  S.twinRefs = { my: twinMy, gap: twinGap };   // B212/D219：刷新通道挂点
+  S.twinRefs = { my: twinMy, gap: twinGap, blind: twinBlind };   // B212/D219 刷新通道挂点；B285/GP-04：blind 挂点——账户随动重填（游戏日推进 ⇒ 同期前缀伸长）
   S.twinBlindRet = null;
   twinBlind.append(
     el("div", { className: "twin-k", text: "盲盘等权同期" }),
@@ -745,13 +745,15 @@ function tradeReceipt(receipt: HTMLElement, status: HTMLElement, r: TradeResult)
 }
 
 
-// B212/D219：账户变动随动——对照卡我方盈亏重算（盲盘块静态不重算——快照会话内不变）
+// B212/D219：账户变动随动——对照卡我方盈亏重算（盲盘块 B285/GP-04 起改随动重填：
+// 游戏日推进 ⇒ 同期前缀伸长——「盲盘静态」注记废止；快照/日轴均会话缓存，重填零重拉）
 export async function refreshTwin(): Promise<void> {
   if (!S.twinRefs) return;
   try {
     S.acct = await api.account();
     const eqNum = parseFloat(S.acct.equity);   // D246/NC-04：盈亏口径 = equity
     paintTwinMy(Number.isFinite(eqNum) ? (eqNum - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 : null, S.acct.equity);
+    void fillTwinBlind(S.twinRefs.blind);   // B285/GP-04：同期前缀随游戏日伸长（推进/交易后重填）
   } catch { /* 现读失败——保旧值（下次账户事件再试） */ }
 }
 
@@ -790,14 +792,40 @@ async function fillTwinBlind(block: HTMLElement): Promise<void> {
     // （B267 走查实锤：入季后本直赋先落位 ⇒ ensureSnapshot 永跳索引 ⇒ 盲盘行情
     // 「24,327 bars / 0 只 × 0 日」空载，⟳ 刷新才恢复）。
     const snap = await ensureSnapshot();
-    const { ret, nSyms, days } = blindEqualWeight(snap.blind_bars);
+    // B285/GP-04：同期截断——k = 已过游戏日（**扫描窗内** LIVE 日轴 ≤ 游标
+    // last_action_date 计数——窗 = 日轴末盲盘窗长 totalDays 日，b285 冒烟实锤整轴
+    // 计数含窗外史日 ⇒ 假全窗；日轴不可得 ⇒ k=null 全窗降级 + 诚实标注 ⛔ 假同期）。
+    // 修前全窗对中途 NAV——「同期」标签失真（08 卷 GP-04——与总览差值卡同源同修）。
+    const liveDays = await liveDayAxis();
+    const cursor = S.acct?.last_action_date ?? "";
+    const full = blindEqualWeight(snap.blind_bars);   // 全窗——totalDays（窗长）单源：k 的窗切位
+    const k = liveDays ? gameDaysElapsed(cursor, liveDays, full.totalDays) : null;
+    const { ret, nSyms, days, totalDays } = k === null ? full : blindEqualWeight(snap.blind_bars, k);
+    block.textContent = "";
+    if (!totalDays) throw new Error("空盲盘池");   // 先于 k=0 分支——空盘 ⛔ 误报「尚未开局」
+    if (k === 0) {
+      // 窗内已过日 = 0（⛔ 假 0% 对照）——二分：游标 '' = 尚未开局；
+      // 游标在窗起前（B257 首笔全史任选）= 已开局但未进对照窗。
+      S.twinBlindRet = null;
+      block.append(
+        el("div", { className: "twin-k", text: "盲盘等权同期" }),
+        el("div", { className: "twin-num mono hint", text: "—" }),
+        el("div", { className: "twin-sub hint", text: cursor ? "首笔在对照窗前——推进至窗起后开始同期对照" : "尚未开局——首笔交易/推进后开始同期对照" }),
+      );
+      paintTwinGap();
+      return;
+    }
     if (ret === null) throw new Error("空盲盘池");
     S.twinBlindRet = ret;   // B212/D219：等权落位——差值块由 paintTwinGap 统一绘
-    block.textContent = "";
+    const sub = k !== null && days < totalDays
+      ? `${nSyms} 标的 × 前 ${days} 个对照日（同期——随你的游戏日推进）`
+      : k === null
+        ? `${nSyms} 标的 × ${days} 个对照日（LIVE 日轴不可得——全窗对照）`
+        : `${nSyms} 标的 × ${days} 个对照日`;
     block.append(
       el("div", { className: "twin-k", text: "盲盘等权同期" }),
       el("div", { className: `twin-num mono${ret >= 0 ? " up" : " down"}`, text: arrowTxt(ret, fmt.pct(ret)) }),
-      el("div", { className: "twin-sub hint", text: `${nSyms} 标的 × ${days} 个对照日` }),
+      el("div", { className: "twin-sub hint", text: sub }),
     );
     paintTwinGap();
   } catch (e) {

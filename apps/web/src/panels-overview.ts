@@ -6,7 +6,7 @@ import { renderMultiLine, type LinePoint } from "./chart.js";
 import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, toast, confirmModal } from "./ui.js";
 import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
-import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason } from "./panels-core.js";
+import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, gameDaysElapsed, liveDayAxis, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason } from "./panels-core.js";
 
 // ============================================================
 // P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）
@@ -48,10 +48,21 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   if (pid) { try { quest = await api.tutorialQuest(SEASON, pid); } catch { /* 未入季——任务卡指引 */ } }
   let acctNow: AccountStateView | null = null;
   try { acctNow = await api.account(); } catch { /* 账户不可得——落差块如实 */ }
-  let blind = { ret: null as number | null, nSyms: 0, days: 0 };
+  // B285/GP-04：同期截断——盲盘等权只取「已过游戏日」前缀（k = **扫描窗内** LIVE 日轴
+  // ≤ 游标 last_action_date 的交易日计数——窗 = 日轴末盲盘窗长 totalDays 日，b285 冒烟
+  // 实锤整轴计数含窗外史日 ⇒ 假全窗；日轴不可得 ⇒ k=null 全窗降级 + 诚实标注 ⛔ 假同期）。
+  // 修前 = 我方 k 日 NAV 收益对盲盘全窗收益（「同期」标签中期失真——08 卷 GP-04）。
+  let blind = { ret: null as number | null, nSyms: 0, days: 0, totalDays: 0 };
+  let blindK: number | null = null;
+  let snapOk = false;
   try {
     const s = await ensureSnapshot();
-    blind = blindEqualWeight(s.blind_bars);
+    snapOk = true;
+    const liveDays = await liveDayAxis();
+    const cursor = acctNow?.last_action_date ?? "";
+    const full = blindEqualWeight(s.blind_bars);   // 全窗——totalDays（窗长）单源：k 的窗切位
+    blindK = liveDays ? gameDaysElapsed(cursor, liveDays, full.totalDays) : null;
+    blind = blindK === null ? full : blindEqualWeight(s.blind_bars, blindK);
   } catch { /* 快照不可得——盲盘块如实 */ }
   if (mySeq !== ovRenderSeq) return;   // B284/竞态修复：并发重渲——本路已旧，弃置
   loading.remove();
@@ -154,11 +165,24 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       el("div", { className: "twin-sub hint", text: "账户数据不可得——⟳ 刷新" }));
   }
   if (blind.ret !== null) {
+    // B285/GP-04：截断态分因——k < 全窗 = 同期前缀（随游戏日推进）；k=null = 日轴
+    // 不可得全窗降级（诚实标注）；k=全窗 = 季末同窗（截断与全窗合一）。
+    const blindSub = blindK !== null && blind.days < blind.totalDays
+      ? `${blind.nSyms} 标的 × 前 ${blind.days} 个对照日（同期——随你的游戏日推进）`
+      : blindK === null
+        ? `${blind.nSyms} 标的 × ${blind.days} 个对照日（LIVE 日轴不可得——全窗对照）`
+        : `${blind.nSyms} 标的 × ${blind.days} 个对照日`;
     gbBlind.append(
       el("div", { className: "twin-k", text: "盲盘等权同期" }),
       el("div", { className: `twin-num mono${blind.ret >= 0 ? " up" : " down"}`, text: arrowTxt(blind.ret, fmt.pct(blind.ret)) }),
-      el("div", { className: "twin-sub hint", text: `${blind.nSyms} 标的 × ${blind.days} 个对照日` }),
+      el("div", { className: "twin-sub hint", text: blindSub }),
     );
+  } else if (snapOk && blindK === 0) {
+    // B285/GP-04：窗内已过日 = 0（⛔ 假 0% 对照）——二分：游标 '' = 尚未开局；
+    // 游标在窗起前（B257 首笔全史任选）= 已开局但未进对照窗。
+    gbBlind.append(el("div", { className: "twin-k", text: "盲盘等权同期" }),
+      el("div", { className: "twin-num mono hint", text: "—" }),
+      el("div", { className: "twin-sub hint", text: acctNow?.last_action_date ? "首笔在对照窗前——推进至窗起后开始同期对照" : "尚未开局——首笔交易/推进后开始同期对照" }));
   } else {
     gbBlind.append(el("div", { className: "twin-k", text: "盲盘等权同期" }),
       el("div", { className: "twin-num mono hint", text: "不可得" }),

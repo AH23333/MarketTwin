@@ -4,9 +4,9 @@ import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAu
 import { errText } from "./copy.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
-import { el, fmt, toast, confirmModal } from "./ui.js";
+import { el, fmt, toast, confirmModal, INITIAL_CASH_FRONTEND } from "./ui.js";
 import type { SettleResult, LeaderboardEntryView, ReportView } from "./types.js";
-import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason } from "./panels-core.js";
+import { S, panelShell, card, playerBadge, mtAcctChanged, statusBadge, tierLabel, medalLabel, tierBadge, medalWall, SEASON_RE_FRONTEND, PLAYER_RE_FRONTEND, seasonQuarterEnd, syncSeasonStatus, SEASON_SETTLED, SEASON_SETTLED_LABEL, switchSeason, ensureSnapshot, blindEqualWeight } from "./panels-core.js";
 
 // ============================================================
 // P7 结算与排名（破坏性操作二次确认）
@@ -244,9 +244,11 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
         const a = eqNum(ahead.equity), m = eqNum(me.equity);
         if (a === null || m === null) return null;
         const diff = a - m;
-        return diff > 0
-          ? `距上一名（第 ${myRank - 1} 名）还差 ${fmt.money(diff)} 权益——追上即前进一步`
-          : `权益已并列/反超上一名——⟳ 刷新看新名次`;
+        // B285/B284 观察项②：并列/反超精确二分——原「diff <= 0」归并一句，并列与
+        // 反超两种事实混报（B284 收口观察项②遗留——精确区分，⛔ 模糊归并）。
+        if (diff > 0) return `距上一名（第 ${myRank - 1} 名）还差 ${fmt.money(diff)} 权益——追上即前进一步`;
+        if (diff === 0) return `权益与上一名（第 ${myRank - 1} 名）完全并列——⟳ 刷新看并列名次`;
+        return `权益已反超上一名（第 ${myRank - 1} 名）${fmt.money(-diff)}——名次待重排，⟳ 刷新看新名次`;
       };
       if (pid && myFinal !== undefined && rep) {
         myCard.append(
@@ -329,11 +331,26 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
           out.append(mvpCard);
         }
       }
+      // B285/GP-03：盘间落差列——竞技与卖点同轴（08 卷 GP-03：榜按 LIVE 净值排、
+      // 卖点盘 BLIND 与竞技面脱钩——列让「落差」上榜可读）。口径同域自洽：榜行权益
+      // 按窗末收盘定价 ⇒ 配盲盘等权全窗基线（⛔ 与差值卡同期截断口径混用——两窗
+      // 各配各基线，均诚实标注）；展示派生 ⛔ 排序仍按权益（排名只认服务端重算）。
+      // 快照不可得 ⇒ 列整体缺省不渲染（诚实缺席 ⛔ 假列）。
+      let blindRet: number | null = null;
+      let blindDays = 0;
+      try {
+        const bs = await ensureSnapshot();
+        const bw = blindEqualWeight(bs.blind_bars);
+        blindRet = bw.ret;
+        blindDays = bw.days;
+      } catch { /* 盲盘不可得——落差列缺省 */ }
       const wrap = el("div", { className: "tbl-wrap" });
       const t = el("table");
       const thead = el("thead");
       const th = el("tr");
-      for (const x of ["名次", "玩家 id", "显示名", "净值", "负债", "权益"]) th.append(el("th", { text: x }));
+      const heads = ["名次", "玩家 id", "显示名", "净值", "负债", "权益"];
+      if (blindRet !== null) heads.push("落差");
+      for (const x of heads) th.append(el("th", { text: x }));
       thead.append(th);
       const tb = el("tbody");
       for (const e of r.entries) {
@@ -351,12 +368,22 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
           el("td", { className: "mono", text: e.nav }),
           el("td", { className: "mono", text: e.debt }),
           el("td", { className: "mono", text: e.equity }));
+        if (blindRet !== null) {
+          // B285/GP-03：落差 = 权益收益率 − 盲盘等权全窗收益（pp——正 = 跑赢市场平均）
+          const ev = eqNum(e.equity);
+          const gap = ev === null ? null : (ev - INITIAL_CASH_FRONTEND) / INITIAL_CASH_FRONTEND * 100 - blindRet;
+          tr.append(el("td", { className: `mono${gap === null ? "" : gap >= 0 ? " up" : " down"}`,
+            text: gap === null ? "—" : `${gap >= 0 ? "+" : ""}${gap.toFixed(2)}pp` }));
+        }
         tb.append(tr);
       }
       t.append(thead, tb);
       wrap.append(t);
       out.append(wrap);
       out.append(el("div", { className: "hint", style: "margin-top:8px", text: r.pricing }));
+      if (blindRet !== null) {
+        out.append(el("div", { className: "hint", style: "margin-top:4px", text: `落差列 = 权益收益率 − 盲盘等权全窗收益（${blindDays} 个对照日；展示派生——排序仍按权益；榜行窗末定价配全窗基线，与总览差值卡「同期截断」口径各配各窗）` }));
+      }
       if (settled && rep && nBots > 0) {
         out.append(el("div", { className: "hint", style: "margin-top:4px", text: "「影」= AI 对手影子行——按权益穿插对照，不计入定版名次/段位/奖牌（GP-06 定版池排除 bot）" }));
       }

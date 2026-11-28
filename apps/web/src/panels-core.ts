@@ -28,7 +28,7 @@ export const S = {
   loan: null as LoanState | null,
   loanHostRef: null as HTMLElement | null,
   joinConfirm: null as { sid: string; pid: string; cash: string | null; idempotent: boolean } | null,
-  twinRefs: null as { my: HTMLElement; gap: HTMLElement } | null,
+  twinRefs: null as { my: HTMLElement; gap: HTMLElement; blind: HTMLElement } | null,
   twinBlindRet: null as number | null,
   twinLastMyRet: null as number | null,
 };
@@ -81,6 +81,7 @@ export function resetPanelsCache(): void {
   tsOrder.length = 0;
   S.acct = null;
   S.loan = null;
+  _liveDayCache = null;   // B285/GP-04：LIVE 日轴随 ⟳ 复位（换季/重进重拉）
 }
 
 
@@ -187,22 +188,35 @@ export function emptyRow(text: string): HTMLElement {
 
 // B201/C1：盲盘等权同期（展示派生）——快照盲盘 bars 按标的取首尾收盘，等权平均收益。
 // ⛔ 语义计算口径：仅展示对照，⛔ 参与任何成绩/排名判定（排名只认服务端重算）。
-export function blindEqualWeight(bars: BlindBar[]): { ret: number | null; nSyms: number; days: number } {
-  if (!bars.length) return { ret: null, nSyms: 0, days: 0 };
+// B285/GP-04：sameDays = 同期截断——只取前 sameDays 个对照日（= 玩家已过 LIVE 游戏
+// 日数 k——「同期」标签中期诚实化：修前我方 k 日 NAV 收益对盲盘全窗 27 日收益，系统性
+// 偏差）；未传 = 全窗（向后兼容——GP-03 榜行窗末定价配全窗基线即用此形态）。
+// 返回 days = 实际采用对照日数（截断后），totalDays = 全窗对照日数（消费方判截断态）。
+export function blindEqualWeight(bars: BlindBar[], sameDays?: number): { ret: number | null; nSyms: number; days: number; totalDays: number } {
+  if (!bars.length) return { ret: null, nSyms: 0, days: 0, totalDays: 0 };
   const dayOf = (ts: string): number => {
     const m = /(\d+)$/.exec(ts);
     return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
   };
   const sorted = [...bars].sort((a, b) => dayOf(a.ts) - dayOf(b.ts));
+  const dayList: string[] = [];
+  const daySeen = new Set<string>();
+  for (const b of sorted) {
+    if (!daySeen.has(b.ts)) { daySeen.add(b.ts); dayList.push(b.ts); }
+  }
+  const totalDays = dayList.length;
+  const keep = sameDays === undefined
+    ? totalDays
+    : Math.max(0, Math.min(Math.floor(sameDays), totalDays));
+  const keptDays = new Set(dayList.slice(0, keep));
   const first = new Map<string, number>();
   const last = new Map<string, number>();
-  const days = new Set<string>();
   for (const b of sorted) {
+    if (!keptDays.has(b.ts)) continue;   // B285/GP-04：同期截断——窗外日剔除
     const c = parseFloat(b.close);
     if (!Number.isFinite(c) || c <= 0) continue;
     if (!first.has(b.symbol_id)) first.set(b.symbol_id, c);
     last.set(b.symbol_id, c);
-    days.add(b.ts);
   }
   let sum = 0, n = 0;
   for (const [sym, f] of first) {
@@ -211,7 +225,38 @@ export function blindEqualWeight(bars: BlindBar[]): { ret: number | null; nSyms:
     sum += (l - f) / f;
     n += 1;
   }
-  return { ret: n ? (sum / n) * 100 : null, nSyms: n, days: days.size };
+  return { ret: n ? (sum / n) * 100 : null, nSyms: n, days: keep, totalDays };
+}
+
+// B285/GP-04：已过游戏日数 k——**扫描窗内** ≤ 游标（account.last_action_date）的交易日
+// 计数。窗 = LIVE 日轴末 totalDays 日（盲盘窗长单源）——LIVE 板全史 526 日 ⛔ 整轴计数：
+// b285 冒烟实锤 dataIndex 60 日轴回溯到窗外史日（08-18 起）⇒ k=46 → cap 全窗 → 假同期
+// 无前缀。'' = 首动作前 ⇒ 0；游标先于窗起（B257 首笔全史任选）⇒ 0（消费方二分文案）。
+// ISO 日期串比较（ts/cursor 均 YYYY-MM-DD——影子视图同族）。
+export function gameDaysElapsed(cursor: string, liveDays: string[], totalDays: number): number {
+  if (!cursor || totalDays <= 0) return 0;
+  const win = liveDays.slice(-totalDays);
+  let k = 0;
+  for (const d of win) {
+    if (d <= cursor) k += 1;
+  }
+  return k;
+}
+
+// B285/GP-04：LIVE 日轴（dataIndex 现读——游标→k 的对照序）；赛季窗静态 ⇒ 会话级缓存
+// 一次拉取（⟳ resetPanelsCache 同清——重进面板不重拉）。失败 = null（消费方全窗降级
+// + 诚实标注，⛔ 假同期）。
+let _liveDayCache: string[] | null = null;
+export async function liveDayAxis(): Promise<string[] | null> {
+  if (_liveDayCache) return _liveDayCache;
+  try {
+    const r = await api.dataIndex("LIVE", 60);
+    const days = r.points.map((p) => p.ts).sort();
+    _liveDayCache = days.length ? days : null;
+    return _liveDayCache;
+  } catch {
+    return null;   // 不可得 ⇒ null（不缓存失败——下次重试）
+  }
 }
 
 
