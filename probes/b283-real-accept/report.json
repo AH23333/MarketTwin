@@ -1,0 +1,56 @@
+{
+  "batch": "B283",
+  "date": "2026-11-28",
+  "title": "真实数据起窗验收（用户令「你帮我起窗」）——生产形态完整玩家旅程 + 超时族三修",
+  "world": {
+    "entry": "scripts/serve.py 同链路",
+    "server": "D:\\tmp\\mt-bt\\accept_srv.py（真实数据面 scratch——probes/ 只读 + TMP 副本写侧（api_models.db/market.duckdb/experiments.sqlite 三件 copy；ledger 由 db_path 同目录派生））",
+    "walker": "D:\\tmp\\mt-bt\\acceptance.py（三臂：API secret 直打 + UI 桌面 1280×960 + 移动 390×844；atexit 幂等 cleanup）",
+    "season": "S2026Q4 RUNNING（2026-11-20 起；服务端解析——URL 不带 season 参数与真实玩家同链路）",
+    "real_data": {
+      "market_duckdb_bytes": 25702400,
+      "live_bars_total": 441613,
+      "live_window": "LIVE:2026-10-08..2026-11-13（27 ts · 901 标的——2026-10-06/07 国庆休市诚实缺席，轴首日 10-08）",
+      "blind_bars": 24327,
+      "blind_window": "BLIND:B-0001..B-0027",
+      "sythn": "SYNTH:SYNTH-0001..SYNTH-0023（30 标的）"
+    }
+  },
+  "verdicts_run4": {
+    "api_health": "PASS", "api_snapshot_served": "PASS", "api_rank_blind_official": "PASS",
+    "api_register_join": "PASS", "api_backtest_tri_arms": "PASS", "api_ledger_single": "PASS",
+    "api_shadow_real_window": "PASS", "api_reveal_day1": "PASS",
+    "ui_season_chip_running": "PASS", "honest_entry_tag": "PASS", "ui_register_enter": "PASS",
+    "ui_join_season": "PASS", "ui_trade_buy_receipt": "PASS", "ui_trade_advance": "PASS",
+    "ui_tri_card": "PASS", "ui_tri_real_windows": "PASS", "ui_shadow_card_regression": "PASS",
+    "ui_rank_page_renders": "PASS", "ui_home_overview_renders": "PASS",
+    "mobile_tri_card": "PASS", "mobile_no_h_overflow": "PASS",
+    "pageerrors": 0, "http_5xx_count": 0, "http_core_4xx_count": 0,
+    "result": "ACCEPTANCE PASS（21/21 判定 + 三零）"
+  },
+  "real_readings": {
+    "rank": "source=BLIND live_alpha=-0.942306 synth_alpha=-0.709404（official=BLIND 定分不变量）",
+    "boards_live": "sharpe=0.497047 cum_ret=0.122903 max_dd=-0.144808 window=LIVE:2026-10-08..2026-11-13 n_ts=27 n_symbols=901 note=null",
+    "buy_receipt": "600165 · 2026-11-10 · 100 股 @ 2.70（真价）成交额 270.00 · 费用分项：佣金 5.00 · 价差成本 0.04 · 冲击成本 0.01 · 现金 999,724.95",
+    "rank_page": "第 9 名 / 共 12 人（入季玩家与 AI 对手同池——净值 999981.95）",
+    "shadow": "status=ok window=LIVE:2026-10-08..2026-11-12 n_ts=26 n_symbols=901",
+    "ledger": "experiment_N 1→2（tri 臂单记——每 POST +1）",
+    "mobile": "390×844 同链路三盘卡可读 + 横向溢出 0px"
+  },
+  "fixes": [
+    "api.ts backtest 超时 15s→120s（真实数据三盘 901 标的三臂实测 >15s——15s abort 致「回测被拒（HTTP 0）」假错；rank D209 同族）",
+    "api.ts advance 超时 15s→35s（服务端 advance = 挂单撮合 + 全池排行重算 >15s——15s abort 致「推进挂单」静默失败而游戏日实已推进）",
+    "api.ts account 超时 15s→25s + getJSON 增 timeoutMs 形参（真实数据面重载期 /account 15s abort ×2 实锤——顶栏/总览骨干读面）",
+    "panels-lab.ts HTTP 0 诊断文案诚实化（「请求未达」→「请求超时或未达——真实数据三盘回测较重，稍候重试」）",
+    "panels-overview.ts 总览正文载入提示（串行取数链未就绪前诚实反馈 ⛃ 空白屏）"
+  ],
+  "run_history": [
+    "run1 17/23（fixture 世界假设三处修正：国庆休市轴首日 10-06→10-08 / D173 显式玩家须入季 / snapshot 响应=快照本体）",
+    "run2 18/22（桌面三盘卡 60s 超时——a06 截图实锤「回测被拒（HTTP 0）」+ srv_log ConnectionAbortedError：前端 15s abort 掐掉 >15s 的真实数据三盘回测）",
+    "run3 20/21（advance 服务端 >15s 前端掐线（服务端 200 写回 ConnectionAbortedError）+ 总览 /account 15s abort ×2 → 总览正文未渲）",
+    "run4 21/21 全绿（超时族三修 + 载入提示 + 验收步正向确认后）"
+  ],
+  "observations_m5": "三盘回测（重计算）持有 sqlite 写锁期间，并发 /account 读阻塞超时（run4 srv_log 6 条 ConnectionAbortedError——服务端 200 写回时客户端已 25s abort；UI catch 诚实降级全绿零 5xx）。读写锁粒度/事务范围归 M5 生产加固候选，不在验收窗内扩战。",
+  "evidence": ["a01_entry.png", "a04_buy_receipt.png", "a06_lab_tri_card.png", "a07_rank.png", "a08_home_overview.png", "a10_mobile_tri.png"],
+  "scratch": "D:\\tmp\\mt-bt\\acceptance.py + accept_srv.py（复放脚本不入库——b282_replay 同惯例）"
+}

@@ -87,8 +87,8 @@ async function request<T>(apiPath: string, init?: RequestInit, timeoutMs = 15000
   }
 }
 
-function getJSON<T>(path: string): Promise<T> {
-  return request<T>(path);
+function getJSON<T>(path: string, timeoutMs = 15000): Promise<T> {
+  return request<T>(path, undefined, timeoutMs);
 }
 
 export function postJSON<T>(path: string, body: unknown, timeoutMs = 15000): Promise<T> {
@@ -207,10 +207,12 @@ export const api = {
   },
   // D178（B157）：玩家上下文贯穿——pid 非空走 D173 路径形（len==4），空 = MVP 缺省账户
   // （additive 拍板②：未选玩家维持既有语义零漂移）；未入季玩家读面 = 默认初始态（服务端 ⛔ 闸）。
+  // 超时放宽 25s（B282 实收）：真实数据面推进/回测挤占 sqlite 写锁时 account 曾
+  // 15s abort（验收实锤 ×2）——顶栏/总览骨干读面放宽优先于报错。
   account(pid: string = getPlayerId()): Promise<AccountStateView> {
     return getJSON(pid
       ? `/season/${SEASON}/account/${encodeURIComponent(pid)}`
-      : `/season/${SEASON}/account`);
+      : `/season/${SEASON}/account`, 25000);
   },
   loan(pid: string = getPlayerId()): Promise<LoanState> {
     return getJSON(pid
@@ -242,10 +244,13 @@ export const api = {
   cover(body: Record<string, string>): Promise<TradeResult> {
     return postJSON(`/season/${SEASON}/trade/cover`, body);
   },
+  // 超时放宽 35s（B282 实收）：真实数据面 advance 服务端 = 挂单撮合 + 全池排行重算
+  // （12 人 × LIVE 窗）实测 >15s——15s abort 曾致「推进挂单」静默失败而游戏日
+  // 实已推进（服务端孤儿线程收尾、前端 HTTP 0 假错）；rank D209 同族同治。
   advance(tradeDate: string, pid: string = getPlayerId()): Promise<TradeResult> {
     const body: Record<string, string> = { trade_date: tradeDate };
     if (pid) body.player_id = pid;   // D178（B157）：玩家上下文贯穿（D173 body 可选键——空 = MVP 缺省）
-    return postJSON(`/season/${SEASON}/trade/advance`, body);
+    return postJSON(`/season/${SEASON}/trade/advance`, body, 35000);
   },
   borrow(amount: string, pid: string = getPlayerId()): Promise<LoanActionResult> {
     const body: Record<string, string> = { amount };
@@ -280,8 +285,10 @@ export const api = {
   // POST /season/{sid}/backtest——T1 积木 DSL 回测（P10 工作台，D168/G077）：
   // body { dsl }（JSON IR 算子树——根必须 top_k）；数据面 = SYNTH 快照（⛔ BLIND/LIVE）；
   // 401 secret / 400 validate_dsl / 404 SYNTH 快照缺 / 503 数据面（D71 归一）
+  // 超时放宽 120s（B282 实收）：真实数据三盘对照（LIVE/SYNTH/BLIND 三臂 × 901 标的）
+  // 实测 >15s——统一 15s abort 曾致「回测被拒（HTTP 0）」假错（rank D209 同病）。
   backtest(dsl: unknown): Promise<BacktestResultView> {
-    return postJSON(`/season/${SEASON}/backtest`, { dsl });
+    return postJSON(`/season/${SEASON}/backtest`, { dsl }, 120000);
   },
   // ---- B281/C26④ 刀二（方案 A 拍板）：LIVE 影子账户三方法（游戏日同步）----
   // 注册策略挂上场影子：评估窗 = [扫描窗起, min(窗末, 游戏日)]——推进 ⇒ 窗口

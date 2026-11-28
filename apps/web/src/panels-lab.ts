@@ -310,7 +310,7 @@ export async function renderBacktest(host: HTMLElement): Promise<void> {
       else if (code === 400) diag = "validate_dsl 拒（白名单/类别链/参数域/未声明参数/根非 top_k）——按报文修树";
       else if (code === 404) diag = "SYNTH 快照不可得——前置未跑（先跑 pipelines/alpha_scan.py 使 synth_snapshot.json 就位）";
       else if (code === 503) diag = "synth 快照数据面拒（缺格/空窗/非正价——数据面归一）——检查快照完整性";
-      else diag = "请求未达——api 模式先确认 server 已起 + port 正确";
+      else diag = "请求超时或未达——真实数据三盘回测较重（LIVE/SYNTH/BLIND 三臂），稍候重试；api 模式先确认 server 已起 + port 正确";
       c.append(el("div", { className: "card-k", text: `回测被拒（HTTP ${code}）` }),
         el("p", { className: "mono", style: "font-size:12px", text: msg }),
         el("p", { className: "hint", text: diag }));

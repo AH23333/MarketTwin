@@ -26,6 +26,10 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   }
 
   // —— 数据面（独立容错） ——
+  // B282 实收：真实数据面串行取数链（状态/档案/任务/账户/快照）在服务端重载
+  // （推进/回测挤占锁）时可数秒不返——正文未就绪前给载入提示（诚实反馈 ⛃ 空白屏）。
+  const loading = el("div", { className: "hint", attrs: { style: "margin-top:14px" }, text: "赛季数据载入中——真实数据面首访/服务端重载时较慢，稍候…" });
+  host.append(loading);
   // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——hero 消费 SEASON + 共用状态源
   // （panels-core syncSeasonStatus——只读横幅/持仓/终榜同源，卷 25 雷④）；
   // ⛔ seasonDefault 第二套现读（R-01：?season=S2026Q1 时总览卡仍显缺省季）。
@@ -42,6 +46,7 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     const s = await ensureSnapshot();
     blind = blindEqualWeight(s.blind_bars);
   } catch { /* 快照不可得——盲盘块如实 */ }
+  loading.remove();
 
   const goto = (panel: string): void => {
     window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel } }));
