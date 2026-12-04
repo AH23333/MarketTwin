@@ -32,16 +32,16 @@ def test_g179_1_promise_honesty_anchor() -> None:
     """① 承诺诚实锚：注册引导/注册回执不再许诺「保留（游客）战绩」——旧句负锚三连。"""
     main = _src("main.ts")
     # reg-nudge coachMark（B279 刀①）：「注册即得专属档案」+「操作不带入」预期管理
-    assert "第一单成交！注册即得专属战绩档案（公共演示账户的操作不带入）：到「我的·账号」注册，再入季领 100 万初始资金" in main, \
-        "reg-nudge 诚实句（旧「想保留战绩」读作试玩战绩可保留——误导撤）"
+    assert "第一单成交！注册即得专属战绩档案（游客账户的操作不带入）：到「我的·账号」注册，再入季领 100 万初始资金" in main, \
+        "reg-nudge 诚实句（B295：游客账户话术）"
     # isNew 注册回执（B279 刀③）：预期管理（游客常把共享账户操作读作「我的战绩」）
-    assert "已就绪（公共演示账户的操作不带入），去「交易台」买第一只股票" in main, "注册回执「不带入」预期管理"
+    assert "已就绪（游客账户的操作不带入），去「交易台」买第一只股票" in main, "注册回执「不带入」预期管理"
     # 旧句负锚三连：承诺链上「保留战绩」式许诺全部退场
     assert "想保留战绩" not in main, "负锚：reg-nudge 旧句（想保留战绩）"
     assert "先玩后注册，随时保留战绩" not in main, "负锚：entry-tag 旧句（随时保留战绩）"
     assert "战绩随时保留" not in main, "负锚：承诺措辞全家（战绩随时保留）"
     # 先玩后注册流程不翻案（D191）：诚实化 ≠ 撤承诺——两段式仍在
-    assert "先玩后注册：公共演示账户试玩，建档后战绩归你" in main, "D191 先玩后注册保留（诚实形态）"
+    assert "先玩后注册：游客账户试玩，建档后战绩归你" in main, "D191 先玩后注册保留（诚实形态——B295 游客账户话术）"
 
 
 def test_g179_2_shared_demo_account_anchor() -> None:
@@ -74,18 +74,21 @@ def test_g179_3_logged_in_label_hygiene_anchor() -> None:
     # relabel（B279 刀③）：已登录玩家见「直接进入（保持当前账号）」——如实（点击
     # 不切演示账户，玩家上下文不变；「游客直接玩」标签对其撒谎）
     assert 'guestBtn.textContent = "直接进入（保持当前账号）";' in main, "登录态游客按钮 relabel"
-    # 登出还原（B279 刀③）：token 清空后标签还原游客语义（⛔ 残留「保持当前账号」）
-    assert 'guestBtn.textContent = "游客直接玩（公共演示账户）";' in main, "登出标签还原"
+    # 登出还原（B279 刀③）：token 清空后标签还原游客语义（⛔ 残留「保持当前账号」；
+    # B295：per-session 游客账户——标签不再宣称「公共演示账户」）
+    assert 'guestBtn.textContent = "游客直接玩（无需注册）";' in main, "登出标签还原"
     # 顺序锚：relabel 在 authMe 成功分支（contCard 显示后）、还原在登出 handler
     i_cont = main.index("contCard.hidden = false;")
     i_relabel = main.index('guestBtn.textContent = "直接进入（保持当前账号）";')
     i_logout = main.index('setAuthToken("");')
-    i_revert = main.index('guestBtn.textContent = "游客直接玩（公共演示账户）";')
+    i_revert = main.index('guestBtn.textContent = "游客直接玩（无需注册）";')
     assert i_cont < i_relabel, "relabel 挂 authMe 成功分支"
     assert i_logout < i_revert, "还原挂登出 handler"
-    # 不破锚：W6/B208 登录态撤绿 + B270/P2② toast 上下文修正
+    # 不破锚：W6/B208 登录态撤绿 + B270/P2② toast 上下文修正（B295：已登录臂
+    # 保持「已进入」——游客臂改为会话签发后 toast）
     assert 'guestBtn.classList.remove("btn-accent")' in main, "W6（B208）登录态单绿撤绿保留"
-    assert 'getAuthToken() ? "已进入"' in main, "B270/P2② guest toast 上下文修正保留"
+    assert 'if (getAuthToken()) {' in main and 'toast("已进入", "info")' in main, \
+        "B270/P2② 已登录 toast 上下文修正保留（B295 结构随动）"
 
 
 @pytest.mark.skipif(not MAINJS.exists(), reason="js 产物缺场（tsc emit 后重跑——local 臂 ⛔ CI 假红）")
@@ -93,6 +96,6 @@ def test_g179_4_js_product_local_arm() -> None:
     """④ js 产物 local 臂：main.js 含 relabel/诚实句/统一标注（entryGate 编译归属）。"""
     js = MAINJS.read_text(encoding="utf-8")
     assert "直接进入（保持当前账号）" in js, "relabel 编译在场"
-    assert "公共演示账户的操作不带入" in js, "承诺诚实句编译在场"
-    assert "游客直接玩（公共演示账户）" in js, "游客按钮统一标注编译在场"
+    assert "游客账户的操作不带入" in js, "承诺诚实句编译在场"
+    assert "游客直接玩（无需注册）" in js, "游客按钮统一标注编译在场"
     assert "想保留战绩" not in js, "负锚：旧句编译退场"

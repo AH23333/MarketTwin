@@ -48,8 +48,10 @@ def test_g174_2_server_anchors() -> None:
     assert '"is_bot": _bots.is_system_bot(r[0])' in seg, "is_bot 写点（bots.is_system_bot 单源判别）"
     assert '"is_bot": e["is_bot"]' in seg, "is_bot wire 出点（响应字典）"
     st_seg = sv.split('parts[2] == "settle"', 1)[1]
-    assert "if not _bots.is_system_bot(row[0])]" in st_seg, \
+    assert "if not _bots.is_system_bot(row[0])" in st_seg, \
         "GP-06 定版池排除 bot 在位（B272——⛔ 回潮 ⇒ report 含 bot）"
+    assert "and not _is_guest(row[0])]" in st_seg, \
+        "B295：定版池同时排除 guest- 游客（⛔ 回潮 ⇒ report 含游客）"
 
 
 def test_g174_3_fe_anchors() -> None:

@@ -1,6 +1,6 @@
 // src/panels-admin.ts —— 「管理区」页簇：游戏主控台/结算排名/数据健康/帮助内容（含 joinConfirm 入季确认卡状态——S 单点）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken } from "./api.js";
+import { api, SRC, SEASON, getSecret, setSecret, getPlayerId, setPlayerId, getAuthToken, isGuestPlayer } from "./api.js";
 import { errText } from "./copy.js";
 import { sfx } from "./audio.js";
 import { checkAchievements, notifyAchievements } from "./awards.js";
@@ -266,6 +266,13 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
         );
         const gap = gapToAhead(mine.rank, r.entries);
         if (gap) myCard.append(el("div", { className: "hint", attrs: { style: "color:var(--accent)" }, text: gap }));
+      } else if (isGuestPlayer()) {
+        // B295：游客账户不入榜（服务端名单/榜单排除 guest-）——⛔ 误报「已登录
+        // 未入季」（游客实已入季开户，只是榜外面）。
+        myCard.append(
+          el("div", { className: "card-k", text: "我的名次" }),
+          el("div", { className: "hint", text: "游客账户（本次会话专属）不入榜——注册并建档后，这里亮出你的名次" }),
+        );
       } else if (pid) {
         myCard.append(
           el("div", { className: "card-k", text: "我的名次" }),
@@ -641,7 +648,9 @@ export async function renderGameConsole(host: HTMLElement): Promise<void> {
   const playerChip = el("span", { className: "badge", text: "" });
   function syncPlayerChip(): void {
     const pid = getPlayerId();
-    playerChip.textContent = pid ? `当前玩家：${pid}` : "当前玩家：未选择（正在用公共演示账户）";   // B279/W12 刀②：共享语义统一
+    playerChip.textContent = isGuestPlayer()
+      ? `当前玩家：${pid}（游客·本次会话）`
+      : (pid ? `当前玩家：${pid}` : "当前玩家：未选择（正在用公共演示账户）");   // B279/W12 刀②：共享语义统一
   }
   syncPlayerChip();
   const row2 = el("div", { className: "row", style: "margin-top:10px;gap:10px;flex-wrap:wrap" });
@@ -1070,7 +1079,7 @@ export function helpHTML(): string {
   • 右上角「终端/理财/复古」= 视觉主题偏好（存 localStorage——仅显示偏好，业务数据不进），图表配色即时联动。</p>
   <h3 style="font-size:15px">新手上手三步（api 模式——先玩后注册）</h3>
   <ol class="hint" style="font-size:13px;line-height:2">
-    <li><b>先玩</b>：直接到「交易」页用公共演示账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
+    <li><b>先玩</b>：直接到「交易」页用你会话专属的游客账户买一单（信号日默认库内最新可行日 ⇒ 次日 open 成交——前视防线）——零配置零注册。</li>
     <li><b>保留战绩</b>：到「我的 → 账号」注册/登录（玩家操作免管理口令）；管理面（开赛/结算/归档）才需在「管理区 → 游戏主控台」输入管理口令（与后端一致——仅存本会话内存）。</li>
     <li><b>看落差</b>：在「赛季总览 → 盲盘揭示」观察全池聚均线，结算/排名在「排行」——申报值与官方重算对拍会告诉你<b>手抖在哪</b>。</li>
   </ol>

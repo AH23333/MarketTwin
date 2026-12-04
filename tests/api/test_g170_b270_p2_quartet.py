@@ -56,16 +56,16 @@ def test_g170_2_settled_guide_rail():
     # 先行闸：状态源单源 await 现读 + SETTLED 分支接管（join 类任务轨 ⛔ 渲染）
     assert "await syncSeasonStatus();\n  if (seq !== guideSeq) return;\n  if (SEASON_SETTLED) { spotlightClear(); renderSettledGuide(rail); return; }" in m, \
         "refreshGuide 先行闸（B270/P2②）"
-    # guest toast 上下文修正（已登录 ⛔「用演示账户」话术；B279/W12 刀②随动：
-    # 未登录臂「演示账户」→「公共演示账户」共享语义统一）
-    assert 'toast(getAuthToken() ? "已进入" : "已进入——用公共演示账户买第一单试试", "info")' in m, \
-        "guest toast 上下文修正（B270/P2②）"
+    # guest toast 上下文修正（已登录 ⛔「用演示账户」话术；B295：per-session 游客
+    # 账户——已登录臂直进 + 游客臂签发后 toast）
+    assert 'if (getAuthToken()) {' in m and 'toast("已进入", "info")' in m, \
+        "guest toast 上下文修正（B270/P2②；B295 结构随动）"
     # js 产物 local 臂（缺场 skip ⛔ 假红）
     p = WEB / "main.js"
     if p.exists():
         j = p.read_text(encoding="utf-8")
         assert "本季已结算（回看模式）" in j, "js 产物：封存轨文案"
-        assert 'getAuthToken() ? "已进入"' in j, "js 产物：toast 上下文修正"
+        assert 'toast("已进入", "info")' in j, "js 产物：已登录直进 toast"
 
 
 def test_g170_3_manual_reveal_gate():

@@ -3,7 +3,7 @@
 // 引用态（方法变异 ⛔ 重赋值）。缓存语义：dataQuotes/snapshot 模块级一次加载，⟳ 经
 // resetPanelsCache 清缓存重拉（B111 语义）；行情快照失败即当次降级下次重试（B205 注记）。
 
-import { api, SEASON, getPlayerId } from "./api.js";
+import { api, SEASON, getPlayerId, isGuestPlayer } from "./api.js";
 import { errText } from "./copy.js";
 import { el, fmt } from "./ui.js";
 import type { CandleDatum } from "./chart.js";
@@ -265,13 +265,20 @@ export async function liveDayAxis(): Promise<string[] | null> {
 export function playerBadge(): HTMLElement {
   const pid = getPlayerId();
   const b = el("div", { className: "card", style: "margin-top:12px" });
-  b.append(el("div", { className: "card-k", text: "当前玩家（本机记住）" }));
-  if (pid) {
+  if (isGuestPlayer()) {
+    // B295/D295：per-session 游客账户——会话级身份如实说清（⛔「本机记住」话术：
+    // 关标签页即释放；不入榜/不发成就/操作不带入注册档案）。
+    b.append(el("div", { className: "card-k", text: "游客账户（本次会话专属）" }));
+    b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
+    b.append(el("p", { className: "hint", text: "本次会话专属的体验账户——不入排行榜、不发成就、关闭标签页即释放；注册并建档后战绩归你。" }));
+  } else if (pid) {
+    b.append(el("div", { className: "card-k", text: "当前玩家（本机记住）" }));
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
     b.append(el("p", { className: "hint", text: "本面板数据按此玩家显示；未入季的玩家会提示先入季。切换/清除玩家 = 「账号」或「游戏主控台」。" }));
   } else {
     // B279/W12 刀②：空 pid 面临公共演示账户——共享语义说透（多游客共用累积，
-    // ⛔ 读作「我一个人的战绩」——B194 开放项②面：标注诚实化，多账户面不在本刀）。
+    // ⛔ 读作「我一个人的战绩」）。B295：仅游客会话签发失败回落时触达。
+    b.append(el("div", { className: "card-k", text: "当前玩家（本机记住）" }));
     b.append(el("p", { className: "hint", text: "未选玩家——本面板显示公共演示账户（持仓/操作为所有游客共享累积，非你专属）。注册/切换玩家 = 「账号」或「游戏主控台」。" }));
   }
   return b;

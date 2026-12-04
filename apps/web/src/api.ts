@@ -11,6 +11,7 @@ import type {
   SeasonStatusView, SeasonPlayersView, LeaderboardView, ReportView, SeasonsView,
   SeasonDefaultView, AttributionView,
   PlayerProfileView, OpenResultView, ArchiveResultView, ReopenResultView, RegisterResultView, JoinResultView,
+  GuestSessionView,
   BotsSpawnResultView,
   DataHealthView, AuthRegisterResultView, AuthLoginResultView, AuthMeView,
   TeachingLevelMeta, TeachingLevelPayload, TeachingAttempt, TutorialQuestStatus,
@@ -104,6 +105,10 @@ export function postJSON<T>(path: string, body: unknown, timeoutMs = 15000): Pro
   };
   const tok = getAuthToken();
   if (tok) headers["X-Auth-Token"] = tok;
+  // B295/D295：游客会话令牌并行注入（服务端 _auth_write 第三路——仅本人 pid；
+  // 跨游客/伪造/过期 ⇒ 401）。登录态与游客态互斥（setAuthToken 非空清游客）。
+  const gtok = getGuestToken();
+  if (gtok) headers["X-Guest-Token"] = gtok;
   return request<T>(path, {
     method: "POST",
     headers,
@@ -131,6 +136,10 @@ export function setSecret(v: string): void {
 // 「注册→刷新→还是我」是游戏基本体验（loomy-found 卷 04 LF-UX-05/卷 10 LF3-01 实证：
 // sessionStorage 玩家态使开局页登录闭环名存实亡——token 持久而玩家丢回演示账户）。
 export function getPlayerId(): string {
+  // B295/D295：游客会话优先——会话级账户（sessionStorage）在本次标签页内覆盖本机
+  // 记住的注册档案；登出/注册即清游客态（setPlayerId/setAuthToken 单点）。
+  const gp = getGuestPid();
+  if (gp && getGuestToken()) return gp;
   try {
     return localStorage.getItem("markettwin.player") ?? "";
   } catch {
@@ -138,10 +147,44 @@ export function getPlayerId(): string {
   }
 }
 export function setPlayerId(v: string): void {
+  clearGuestSession();   // B295：切换/清除玩家 = 离开游客会话（⛔ 游客态残留遮蔽新身份）
   try {
     if (v) localStorage.setItem("markettwin.player", v);
     else localStorage.removeItem("markettwin.player");
   } catch { /* 存不上不阻塞演示——操作时需现输 */ }
+}
+
+// ---------------- 游客会话（B295/D295——per-session 专属体验账户） ----------------
+// 存 sessionStorage（⛔ localStorage）：关标签页即释放 = 「可重开一局」的边界；
+// token = 游客账户写面凭证（本人 pid 专用——⛔ 账号档案凭证）。
+export function getGuestToken(): string {
+  try {
+    return sessionStorage.getItem("markettwin.guest.token") ?? "";
+  } catch {
+    return "";
+  }
+}
+export function getGuestPid(): string {
+  try {
+    return sessionStorage.getItem("markettwin.guest.player") ?? "";
+  } catch {
+    return "";
+  }
+}
+export function setGuestSession(token: string, pid: string): void {
+  try {
+    sessionStorage.setItem("markettwin.guest.token", token);
+    sessionStorage.setItem("markettwin.guest.player", pid);
+  } catch { /* 存不上 ⇒ 本次操作已按游客 pid 发出；刷新回落公共演示账户（诚实降级） */ }
+}
+export function clearGuestSession(): void {
+  try {
+    sessionStorage.removeItem("markettwin.guest.token");
+    sessionStorage.removeItem("markettwin.guest.player");
+  } catch { /* 同上 */ }
+}
+export function isGuestPlayer(): boolean {
+  return !!getGuestToken() && !!getGuestPid();
 }
 
 // ---------------- 账号登录态（D194/B189 翻 D186 拍板②：localStorage 本机持久——开局页「继续游戏」配套） ----------------
@@ -153,6 +196,7 @@ export function getAuthToken(): string {
   }
 }
 export function setAuthToken(v: string): void {
+  if (v) clearGuestSession();   // B295：登录 = 离开游客会话（游客操作 ⛔ 带入账号档案）
   try {
     if (v) localStorage.setItem("markettwin.token", v);
     else localStorage.removeItem("markettwin.token");
@@ -371,6 +415,11 @@ export const api = {
   join(sid: string, playerId: string): Promise<JoinResultView> {
     return postJSON(`/season/${sid}/join`, { player_id: playerId });
   },
+  // B295/D295：游客会话签发（公开本地面——⛔ secret）；带 sessionStorage 现存
+  // token 重取同 pid（幂等——⛔ 双发账户/资金）。
+  guestSession(sid: string = SEASON): Promise<GuestSessionView> {
+    return postJSON("/guest/session", sid ? { season_id: sid } : {});
+  },
   // B185：AI 对手 spawn——POST /season/{sid}/bots（D181/B170 服务面已就绪）；
   // 管理口令门（服务端 _check_secret 独立闸——token ⛔ 管理权）；universe 缺省
   // LIVE 盘字典序前 8（服务端 list_symbols）；同策略重发幂等（初始资金不双发）。
@@ -419,6 +468,27 @@ export async function ensurePlayerContext(): Promise<string> {
   await api.register(me.username, me.username);   // 默认档案 = 用户名（display_name 同值——服务端幂等权威）
   setPlayerId(me.username);
   return me.username;
+}
+
+// ---------------- B295/D295：游客会话解析单点（per-session 专属体验账户） ----------------
+// 点「游客直接玩」时调用：已有有效会话 ⇒ 复用（同标签页刷新不换人）；否则签发。
+// 失败上抛由调用方回落公共演示账户（D191 免注册可玩不翻案——⛔ 卡死开局页）。
+// 并发去重（双击/重复点击）：同一时刻只飞一个签发请求。
+let guestInflight: Promise<string> | null = null;
+export async function ensureGuestContext(): Promise<string> {
+  if (guestInflight) return guestInflight;
+  // 恒走服务端（带现存 token 重取即幂等复用；过期/失效 ⇒ 服务端换新会话——
+  // ⛔ 客户端凭 sessionStorage 字节判断会话有效）。
+  guestInflight = (async () => {
+    const r = await api.guestSession(SEASON);
+    setGuestSession(r.guest_token, r.player_id);
+    return r.player_id;
+  })();
+  try {
+    return await guestInflight;
+  } finally {
+    guestInflight = null;
+  }
 }
 
 // ---------------- D200（B195）：缺省赛季服务端权威解析（D14 选项 c 拍板） ----------------

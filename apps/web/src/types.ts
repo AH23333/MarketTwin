@@ -560,6 +560,18 @@ export interface JoinResultView {
   idempotent: boolean;
 }
 
+// POST /guest/session（B295/D295——per-session 游客账户签发；同 X-Guest-Token
+// 重取幂等 = reused true，⛔ 双发初始资金；joined false = 季非 RUNNING 未开户）
+export interface GuestSessionView {
+  guest_token: string;
+  player_id: string;
+  display_name: string;
+  season_id: string | null;
+  joined: boolean;
+  expires_at: string;
+  reused: boolean;
+}
+
 // POST /season/{sid}/bots（D181/B170 服务面已就绪——B185 前端接线）：AI 对手
 // spawn（管理口令门——服务端 _check_secret 独立闸；universe 缺省 LIVE 盘前 8）
 export interface BotSpawnedView {

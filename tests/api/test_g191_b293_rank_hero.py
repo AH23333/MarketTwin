@@ -18,8 +18,10 @@ _SRC = (_ROOT / "apps" / "web" / "src" / "panels-overview.ts").read_text(encodin
 
 
 def test_g191_1_fetch_gate_joined_only():
-    """① 仅已入季玩家拉榜 + 二次竞态检查。"""
-    assert 'if (pid && joined) {\n    try { lb = await api.leaderboard(SEASON); }' in _SRC
+    """① 仅已入季玩家拉榜 + 二次竞态检查（B295 随动：canRank 追加 !isGuestPlayer——
+    游客账户服务端不入榜，⛔ 白拉）。"""
+    assert "const canRank = !!pid && joined && !isGuestPlayer();" in _SRC
+    assert 'if (canRank) {\n    try { lb = await api.leaderboard(SEASON); }' in _SRC
     seg = _SRC.split("let lb: LeaderboardView | null = null;", 1)[1]
     assert "if (mySeq !== ovRenderSeq) return;   // 名次拉取后二次竞态检查" in seg
 

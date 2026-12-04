@@ -35,6 +35,72 @@ GENERATOR_DIVIDEND_THRESHOLD = Decimal("0.10")
 MVP_ACCOUNT_ID = "mvp-player"
 PLAYER_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")   # D173：player_id 格式（用户自选 id）
 
+# B295/D295：per-session 游客账户（B194 开放项②）——每个游客会话独立玩家 + 账户，
+# 可关页重开（新会话 = 新账户），⛔ 污染榜单/定版/成就。语义边界：
+#   ① 公开本地专用 POST /guest/session 签发（D16 自用——服务默认绑 127.0.0.1）；
+#      容量上限 + 过期惰性清理（TTL 7 天）——⛔ 无限增长。
+#   ② player_id 前缀 guest- = 游客判别的唯一单源（⛔ players 新列迁移——bot-
+#      前缀先例 D181）；榜单/名单/入季计数/定版池/成就面统一排除。
+#   ③ 鉴权 = X-Guest-Token 匹配本人 pid（_auth_write 第三路）；跨游客/伪造/
+#      过期 token ⇒ 401（⛔ 沾光他人账户）。MVP 演示账户 D191 免鉴权面不变。
+GUEST_PREFIX = "guest-"
+GUEST_TTL_DAYS = 7
+GUEST_SESSION_MAX = 500
+_GUEST_LOCK = threading.Lock()
+
+
+def _is_guest(pid: str) -> bool:
+    """B295：游客玩家判别（前缀单源——榜单/定版/成就/承接面统一消费）。"""
+    return str(pid).startswith(GUEST_PREFIX)
+
+
+def _guest_player(con: sqlite3.Connection, token: str) -> "str | None":
+    """B295：X-Guest-Token → 游客 player_id 现读（无/过期 ⇒ None；过期行惰性
+    清扫 = auth_sessions I4 同族）。"""
+    if not token:
+        return None
+    row = con.execute("SELECT player_id, expires_at FROM guest_sessions"
+                      " WHERE token=?", (token,)).fetchone()
+    if row is None:
+        return None
+    import datetime as _dt
+    try:
+        exp = _dt.datetime.fromisoformat(row[1])
+    except ValueError:
+        return None
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=_dt.timezone.utc)
+    if exp < _dt.datetime.now(_dt.timezone.utc):
+        con.execute("DELETE FROM guest_sessions WHERE token=?", (token,))
+        con.commit()
+        return None
+    return str(row[0])
+
+
+def _cleanup_guest_rows(con: sqlite3.Connection, now_iso: str) -> None:
+    """B295：过期游客惰性清理——会话行 + 无活跃会话的游客玩家/账户/回执
+    （⛔ 触碰非 guest- 前缀行；⛔ 触碰仍有效会话的游客）。"""
+    con.execute("DELETE FROM guest_sessions WHERE expires_at < ?", (now_iso,))
+    for tbl in ("account_states", "players", "trade_receipts", "advance_fills",
+                "shadow_registrations"):
+        con.execute(
+            f"DELETE FROM {tbl} WHERE player_id LIKE 'guest-%'"
+            " AND player_id NOT IN (SELECT player_id FROM guest_sessions)")
+
+
+def _pick_default_season(con: sqlite3.Connection):
+    """D14 选项 c / B295：缺省赛季推导单源（/season/default 与游客会话共用）——
+    RUNNING 最新 → 任意态最新 → None（空表诚实）。返回 (sid, status, source)。"""
+    row = con.execute(
+        "SELECT season_id, status FROM seasons WHERE status='RUNNING'"
+        " ORDER BY opened_at DESC, season_id DESC LIMIT 1").fetchone()
+    if row is not None:
+        return str(row[0]), str(row[1]), "running"
+    row = con.execute(
+        "SELECT season_id, status FROM seasons"
+        " ORDER BY season_id DESC LIMIT 1").fetchone()
+    return (str(row[0]), str(row[1]), "latest") if row is not None else None
+
 
 def _reject_json_constant(c: str):
     """B233/AP-02（D239）：JSON 裸 NaN/Infinity/-Infinity 字面量拒收——
@@ -153,6 +219,14 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS auth_sessions (
   token TEXT NOT NULL PRIMARY KEY,
   username TEXT NOT NULL, created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+-- B295/D295：per-session 游客会话（POST /guest/session 签发——token 唯一 + 一
+-- 游客一活跃 token；TTL 7 天；player_id 前缀 guest- 为隔离面判别单源）。
+CREATE TABLE IF NOT EXISTS guest_sessions (
+  token TEXT NOT NULL PRIMARY KEY,
+  player_id TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
 -- B261/V-08（D267）：回执保留策略 = 首笔回执永久（跨 settle/archive/reopen
@@ -583,10 +657,13 @@ def _grant_achievement(con: sqlite3.Connection, pid: str, sid: str,
     (player_id, achievement_id, season_id) INSERT OR IGNORE——同季重复检测
     ⛔ 重复行；achieved_at 服务端权威 I4）；**隐式 mvp-player ⛔ 授予**
     （players 无行 ⇒ return False——无主成就 ⛔ 落行：GET /player 404 面自然
-    不可见）；bot 有 players 行（D181）⇒ 照授（真玩家池同族）。返回是否新落行。"""
+    不可见）；bot 有 players 行（D181）⇒ 照授（真玩家池同族）；B295：guest-
+    前缀游客账户 ⛔ 授予（会话级体验账户——成就面仅注册档案）。返回是否新落行。"""
     from api.achievements import ACHIEVEMENTS
     if ach_id not in ACHIEVEMENTS:
         raise ValueError(f"achievement ⛔ {ach_id}（注册表外——D183）")
+    if _is_guest(pid):
+        return False   # B295：游客账户不发成就（会话级体验账户——⛔ 污染档案面）
     if con.execute("SELECT 1 FROM players WHERE player_id=?",
                    (pid,)).fetchone() is None:
         return False
@@ -1526,12 +1603,14 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
 
         def do_OPTIONS(self):
             # D73 CORS 预检：跨源 POST 的 X-Server-Secret/X-Auth-Token/Content-Type 头需预检放行
-            # （D186/B175：+X-Auth-Token——登录态 token 头跨源写面需要）
+            # （D186/B175：+X-Auth-Token——登录态 token 头跨源写面需要；
+            # B295：+X-Guest-Token——游客会话写面头；漏放行 ⇒ 浏览器 fetch 直接
+            # 拒发（玩家面误读「服务端没启动」——G127⑦ 行为臂实锤））
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers",
-                             "Content-Type, X-Server-Secret, X-Auth-Token")
+                             "Content-Type, X-Server-Secret, X-Auth-Token, X-Guest-Token")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -1574,9 +1653,18 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
             管理面（open/settle/archive/bots）走 _check_secret 独立闸 ⛔ 受影响；
             注册保留字防线（server.py register 路由）⛔ 劫持缺省玩家面依旧 400；
             成就授予（_grant_achievement players 无行 ⇒ False）⇒ 游客成交 ⛔ 领
-            成就——「注册才算数」语义自洽。"""
+            成就——「注册才算数」语义自洽。B295：第三路 = X-Guest-Token 游客会话
+            （令牌匹配本人 pid——游客独立账户写面；⛔ 跨游客/伪造/过期）。"""
             if pid == MVP_ACCOUNT_ID:
                 return True
+            # B295/D295：游客臂——X-Guest-Token 匹配本人 pid 才放行（会话级账户；
+            # 跨游客/伪造/过期 token ⇒ 落空 401——⛔ 沾光他人账户；guest ⛔ 认领
+            # 注册账户（owner NULL 非 token 路），注册账户 token ⛔ 写游客 pid）。
+            gtok = self.headers.get("X-Guest-Token", "")
+            if gtok:
+                gpid = _guest_player(con, gtok)
+                if gpid is not None and gpid == pid:
+                    return True
             if self._check_secret():
                 return True
             user = self._session_user(con)
@@ -1927,7 +2015,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     rows = con.execute(
                         "SELECT a.player_id, p.display_name FROM account_states a"
                         " JOIN players p ON p.player_id = a.player_id"
-                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        " WHERE a.season_id=? AND a.player_id NOT LIKE 'guest-%'"
+                        " ORDER BY a.player_id",
                         (sid,)).fetchall()
                     con.close()
                     return self._json(200, {"season_id": sid,
@@ -1965,7 +2054,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     rows = con.execute(
                         "SELECT a.player_id, p.display_name FROM account_states a"
                         " JOIN players p ON p.player_id = a.player_id"
-                        " WHERE a.season_id=? ORDER BY a.player_id",
+                        " WHERE a.season_id=? AND a.player_id NOT LIKE 'guest-%'"
+                        " ORDER BY a.player_id",
                         (sid,)).fetchall()
                     entries = []
                     for r in rows:
@@ -2077,25 +2167,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # /season/{sid}/... 系列冲突（len==2 各归各）。
                     con = _sqlite_connect(db_path)
                     _ensure_schema(con)
-                    row = con.execute(
-                        "SELECT season_id, status FROM seasons"
-                        " WHERE status='RUNNING'"
-                        " ORDER BY opened_at DESC, season_id DESC"
-                        " LIMIT 1").fetchone()
-                    source = "running"
-                    if row is None:
-                        row = con.execute(
-                            "SELECT season_id, status FROM seasons"
-                            " ORDER BY season_id DESC LIMIT 1").fetchone()
-                        source = "latest"
+                    # B295：推导序单源抽出（_pick_default_season——游客会话缺省季同源）
+                    picked = _pick_default_season(con)
                     con.close()
-                    if row is None:
+                    if picked is None:
                         return self._json(404, {"error": "赛季表为空——无缺省赛季"
                                                  "可推导（先开赛或以 ?season= "
                                                  "显式指定）"})
-                    return self._json(200, {"season_id": str(row[0]),
-                                            "status": str(row[1]),
-                                            "source": source})
+                    return self._json(200, {"season_id": picked[0],
+                                            "status": picked[1],
+                                            "source": picked[2]})
                 if len(parts) == 1 and parts[0] == "seasons":
                     # D175（B154 二期刀一）：赛季列表读端点（⛔ secret——status/
                     # players 同款公开语义；四期 P11 历史赛季列表数据源预留）——
@@ -2114,7 +2195,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         " s.archived_at,"
                         " (SELECT COUNT(*) FROM account_states a"
                         "  JOIN players p ON p.player_id = a.player_id"
-                        "  WHERE a.season_id = s.season_id),"
+                        "  WHERE a.season_id = s.season_id"
+                        "  AND a.player_id NOT LIKE 'guest-%'),"
                         " (SELECT COUNT(*) FROM season_results r"
                         "  WHERE r.season_id = s.season_id)"
                         " FROM seasons s ORDER BY s.season_id").fetchall()
@@ -2561,6 +2643,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     for (p_,) in _rows:
                         if _bots.is_system_bot(p_):
                             continue          # 系统 bot 不承接（新季再 spawn——D182）
+                        if _is_guest(p_):
+                            continue          # B295：游客会话 ⛔ 跨季承接（新会话 = 新账户）
                         if con.execute("SELECT 1 FROM account_states"
                                        " WHERE season_id=? AND player_id=?",
                                        (new_sid, p_)).fetchone() is not None:
@@ -2610,6 +2694,87 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 return self._json(200, {"season_id": sid, "status": "ARCHIVED",
                                         "archived_at": archived_at,
                                         "idempotent": False})
+            if parts == ["guest", "session"]:
+                # B295/D295（B194 开放项②）：per-session 游客账户签发——公开本地
+                # 专用面（D16——服务默认绑 127.0.0.1；⛔ secret 要求：游客体验的
+                # 第一道门不能是管理口令）。一次调用 = 建 players 行（owner NULL
+                # ——⛔ 账号档案认领）+ guest_sessions 令牌（TTL 7 天）+ 指定/缺省
+                # RUNNING 赛季 100 万初始账户；同 X-Guest-Token 重取幂等（⛔ 双发
+                # 资金/⛔ 换人）。容量上限 + 过期惰性清理；非 RUNNING 季照发会话
+                # （joined=False——交易/推进由赛季闸拒，前端如实引导）。
+                try:
+                    body = json.loads(raw_body or b"{}", parse_constant=_reject_json_constant)
+                except Exception:
+                    return self._json(400, {"error": "body ⛔ JSON"})
+                sid_in = body.get("season_id")
+                if sid_in is not None and (not isinstance(sid_in, str)
+                                           or not SEASON_RE.fullmatch(sid_in)):
+                    return self._json(400, {"error": "season_id ⛔ 格式（SYYYYQN）"})
+                con = _sqlite_connect(db_path)
+                _ensure_schema(con)
+                import datetime as _dt
+                _now = _dt.datetime.now(_dt.timezone.utc)
+                _tok = self.headers.get("X-Guest-Token", "")
+                with _GUEST_LOCK:
+                    _cleanup_guest_rows(con, _now.isoformat())
+                    pid = _guest_player(con, _tok) if _tok else None
+                    reused = pid is not None
+                    if not reused:
+                        n_active = con.execute(
+                            "SELECT COUNT(*) FROM guest_sessions").fetchone()[0]
+                        if n_active >= GUEST_SESSION_MAX:
+                            con.close()
+                            return self._json(429, {"error": "游客账户已达本机上限"
+                                                             "——稍后再试（过期会话自动释放）"})
+                        pid = ""
+                        for _ in range(8):
+                            _cand = GUEST_PREFIX + secrets.token_hex(6)
+                            if con.execute("SELECT 1 FROM players WHERE player_id=?",
+                                           (_cand,)).fetchone() is None:
+                                pid = _cand
+                                break
+                        if not pid:
+                            con.close()
+                            return self._json(503, {"error": "游客账户生成失败——重试"})
+                        _tok = secrets.token_urlsafe(32)
+                        _created = _now.isoformat()
+                        _expires = (_now + _dt.timedelta(days=GUEST_TTL_DAYS)).isoformat()
+                        _display = "游客 " + pid[len(GUEST_PREFIX):].upper()[:4]
+                        con.execute("INSERT INTO players (player_id, display_name,"
+                                    " created_at, owner_username) VALUES (?,?,?,NULL)",
+                                    (pid, _display, _created))
+                        con.execute("INSERT INTO guest_sessions (token, player_id,"
+                                    " created_at, expires_at) VALUES (?,?,?,?)",
+                                    (_tok, pid, _created, _expires))
+                    else:
+                        row = con.execute(
+                            "SELECT g.created_at, g.expires_at, p.display_name"
+                            " FROM guest_sessions g JOIN players p"
+                            " ON p.player_id = g.player_id WHERE g.token=?",
+                            (_tok,)).fetchone()
+                        _expires = row[1] if row is not None else ""
+                        _display = (row[2] if row is not None
+                                    else "游客 " + pid[len(GUEST_PREFIX):].upper()[:4])
+                    # 赛季绑定：显式参数优先；缺省 = 服务端缺省推导单源
+                    target = _pick_default_season(con) if sid_in is None \
+                        else (sid_in, _season_status(con, sid_in))
+                    joined = False
+                    if target is not None and target[1] == "RUNNING":
+                        if con.execute("SELECT 1 FROM account_states"
+                                       " WHERE season_id=? AND player_id=?",
+                                       (target[0], pid)).fetchone() is None:
+                            from kernel.types import AccountState
+                            _save_account(con, target[0],
+                                          AccountState(account_id=f"acct-{target[0]}:{pid}",
+                                                       season_id=target[0]), pid)
+                        joined = True
+                    con.commit()
+                con.close()
+                return self._json(200, {
+                    "guest_token": _tok, "player_id": pid,
+                    "display_name": _display,
+                    "season_id": target[0] if target is not None else None,
+                    "joined": joined, "expires_at": _expires, "reused": reused})
             if len(parts) == 2 and parts[0] == "player" and parts[1] == "register":
                 # D173（B152 一期刀二）：玩家注册端点——本地多玩家（D171 一期）；player_id
                 # 用户自选 + 幂等注册（D173 ③：同 id 同 display_name 再注册 ⇒ 200
@@ -2633,6 +2798,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 if pid == MVP_ACCOUNT_ID:
                     return self._json(400, {"error": f"player_id ⛔ 保留字"
                                              f"（{MVP_ACCOUNT_ID}——缺省玩家）"})
+                if _is_guest(pid):
+                    return self._json(400, {"error": "player_id ⛔ 保留前缀"
+                                             "（guest- ——游客会话专用）"})
                 display_name = str(body["display_name"])
                 if not display_name or len(display_name) > 32:
                     return self._json(400, {"error": "display_name ⛔ 空/超 32 字"})
@@ -3780,7 +3948,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     _pids = [p_ for (p_,) in con.execute(
                         "SELECT player_id FROM account_states"
                         " WHERE season_id=? ORDER BY player_id",
-                        (sid,)).fetchall()]
+                        (sid,)).fetchall() if not _is_guest(p_)]   # B295：游客 ⛔ 入批量结算
                     with _cl.ExitStack() as _locks:
                         for p_ in _pids:
                             _locks.enter_context(_player_lock(sid, p_))
@@ -3822,7 +3990,8 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                             " JOIN players p ON p.player_id = a.player_id"
                             " WHERE a.season_id=? ORDER BY a.player_id",
                             (sid,)).fetchall()
-                            if not _bots.is_system_bot(row[0])]
+                            if not _bots.is_system_bot(row[0])
+                            and not _is_guest(row[0])]   # B295：游客 ⛔ 定版池
                         _frozen = []
                         for (p_,) in _pool:
                             _nav, _debt, _eq = _leaderboard_equity(

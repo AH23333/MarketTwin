@@ -1,6 +1,6 @@
 // src/panels-overview.ts —— P0 赛季总览（B213/D220 三区）+ 三盘对照曲线（B215/D222）——B219 拆分批自 panels.ts 迁出。
 
-import { api, SRC, SEASON, getPlayerId, getSecret } from "./api.js";
+import { api, SRC, SEASON, getPlayerId, getSecret, isGuestPlayer } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderMultiLine, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";      // B287/游戏性：推进日成交音效（既有 C10 语汇复用）
@@ -77,12 +77,15 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   // ——死按钮 ⛔ 复辟；prof.seasons 服务端现读 = 入季事实单源，panels-me 同款）。
   const curSeason = pid && prof
     ? prof.seasons.find((s) => s.season_id === SEASON) : undefined;
-  const joined = !pid || !!curSeason;   // 游客 = 公共演示账户（服务端已入季）
+  const joined = isGuestPlayer() ? !!curSeason : (!pid || !!curSeason);
+  // B295：游客账户不入榜（服务端榜单排除 guest-）——⛔ 白白拉榜；已入季的
+  // 注册玩家才拉（B293）。
+  const canRank = !!pid && joined && !isGuestPlayer();
 
   // B293/游戏性：实时名次常驻首屏——已入季玩家拉排行榜（0.3s 级）找自己 + 距上一名
   // 落差；不可得/未上榜 ⇒ 诚实缺省（⛔ 假名次）；游客不拉（不入榜）。
   let lb: LeaderboardView | null = null;
-  if (pid && joined) {
+  if (canRank) {
     try { lb = await api.leaderboard(SEASON); } catch { /* 名次不可得——如实省略 */ }
   }
   if (mySeq !== ovRenderSeq) return;   // 名次拉取后二次竞态检查
@@ -159,7 +162,7 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   dayBox.append(advRow);
   heroMain.append(dayBox);
   const heroSide = el("div", { className: "ov-hero-side" });
-  if (pid && prof) {
+  if (pid && prof && !isGuestPlayer()) {
     const cur = curSeason;
     heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
     // B293/游戏性：实时名次 + 距上一名——竞技目标常驻首屏（runtime 榜含 AI 对手；
@@ -215,8 +218,16 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     }
     heroSide.append(progLine);
   } else {
-    heroSide.append(el("div", { className: "ov-line", text: "游客模式（公共演示账户）" }));
-    heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——随时可注，先玩不亏" }));
+    // B295：游客账户（per-session）——档案/名次面 ⛔ 渲染（不入榜、不发成就；
+    // 服务端榜单/定版池排除 guest-）——如实引导注册；签发失败回落公共演示账户
+    // （空 pid）时保留原共享语义标注。
+    if (isGuestPlayer()) {
+      heroSide.append(el("div", { className: "ov-line", text: "游客模式（本次会话专属账户）" }));
+      heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——游客账户不入榜、不发成就，关闭标签页即释放（试玩操作不带入档案）" }));
+    } else {
+      heroSide.append(el("div", { className: "ov-line", text: "游客模式（公共演示账户）" }));
+      heroSide.append(el("div", { className: "ov-line hint", text: "注册后战绩/段位/成就才归你——随时可注，先玩不亏" }));
+    }
     const regBtn = el("button", { text: "去注册 →", className: "btn btn-accent", attrs: { style: "margin-top:6px" } });
     regBtn.addEventListener("click", () => goto("p-auth"));
     heroSide.append(regBtn);
@@ -324,10 +335,11 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       actCard.append(el("div", { className: "ov-quest", text: "任务链已毕业 🎓" }));
       actCard.append(el("div", { className: "hint", text: "继续冲段位，或去「排行」看对手们——下一季见。" }));
     }
-  } else if (!pid) {
+  } else if (!pid || isGuestPlayer()) {
     // B279/W12 刀①：旧句「先玩后注册（随时保留战绩）」误导（游客战绩不转移——
-    // 公共演示账户操作不带入新档案）⇒ 与开局页定位句同语义诚实化。
-    actCard.append(el("div", { className: "ov-quest", text: "先玩后注册：公共演示账户试玩，建档后战绩归你" }));
+    // 游客账户操作不带入新档案）⇒ 与开局页定位句同语义诚实化。
+    // B295：per-session 游客账户仍为「先玩后注册」两段式（⛔ 任务链——注册档案内容）。
+    actCard.append(el("div", { className: "ov-quest", text: "先玩后注册：游客账户试玩，建档后战绩归你" }));
     actCard.append(el("div", { className: "hint", text: "① 交易页买第一单（游客就能玩）→ ② 注册账号 → ③ 入季领 100 万初始资金。" }));
     const goBtn = el("button", { text: "去交易 →", className: "btn btn-accent", attrs: { style: "margin-top:8px" } });
     goBtn.addEventListener("click", () => goto("p-trade"));
