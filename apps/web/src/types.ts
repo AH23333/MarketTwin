@@ -629,7 +629,7 @@ export interface LiveBarView {
 
 export interface DataIndexPoint {
   ts: string;
-  avg_close: string;    // Decimal 字符串（服务端 AVG CAST——展示派生原料）
+  index: string;        // B286：等权收益指数（基 100——服务端链式现值字符串，展示派生原料）
   symbols: number;
 }
 export interface DataIndexView {

@@ -74,23 +74,48 @@ class Store:
         return [dict(zip(cols, r)) for r in rows]
 
     def equal_weight_index(self, board: str, days: int):
-        """每日等权均价（B215/D222——三盘叠图原料）：board 全标的当日 close 等权平均。
-        展示派生原料（客户端归一化基 100 ⛔ 服务端代算口径——I5 注记义务在 web 层）；
-        窗口 = 最近 N 个交易日（倒序 LIMIT 再正序外排——recent_bars 同族 ⛔「头 N」）；
-        board 隔离；空盘 ⇒ 空列表（诚实 ⛔ 假数据）。
-        B239/MK-06/EN-01（D245）：本方法曾是全类唯一无锁 con 消费面（B215 漏锁——
-        活路由 GET /data/index/* 并发锤 3/60-9/60 非法响应实锤）——补锁全类串行化归一。"""
+        """每日等权收益指数（B215/D222——三盘叠图原料；B286 口径修复）。
+        B286/ENG：原实现 = 全标的当日 close 算术平均（价格水平面）——标的不齐
+        /跨市场日历时跳变（真实数据实锤：2026-09-25 CN 休市只剩 50 只美股
+        均价 31→256；2026-09-07 缺 50 只标的均价 32.29→19.99）——曲线出现
+        8 倍假尖峰。修法 = composition-stable 收益链：日 t 只计「t-1 与 t 均有
+        bar」的标的等权平均收益 r_t，index_t = index_{t-1} × (1 + r_t)，首日
+        基 100（新进/退出标的不污染指数水平）。窗口 = 最近 N 个交易日（倒序
+        LIMIT 再正序外排——recent_bars 同族 ⛔「头 N」）；board 隔离；空盘 ⇒
+        空列表（诚实 ⛔ 假数据）。展示派生原料（客户端 ⛔ 服务端代算口径）。
+        B239/MK-06/EN-01（D245）：本方法曾是全类唯一无锁 con 消费面（B215
+        漏锁——活路由 GET /data/index/* 并发锤 3/60-9/60 非法响应实锤）——
+        补锁全类串行化归一（B286 重写维持锁纪律）。"""
         assert board in BOARD_VALUES
         n = int(days)
         if n <= 0:
             raise ValueError("days 须为正整数")
         with self._lock:
-            rows = self.con.execute(
-                "SELECT * FROM ("
-                "  SELECT ts, AVG(close) AS avg_close, COUNT(DISTINCT symbol_id) AS syms"
-                "  FROM bars WHERE board=? GROUP BY ts ORDER BY ts DESC LIMIT ?)"
-                " ORDER BY ts", [board, n]).fetchall()
-        return [{"ts": str(r[0]), "avg_close": str(r[1]), "symbols": int(r[2])} for r in rows]
+            win = self.con.execute(
+                "SELECT DISTINCT CAST(ts AS VARCHAR) FROM bars WHERE board=?"
+                " ORDER BY ts DESC LIMIT ?", [board, n]).fetchall()
+            day_list = sorted(str(r[0]) for r in win)
+            if not day_list:
+                return []
+            stats = self.con.execute(
+                "WITH w AS ("
+                "  SELECT ts, close,"
+                "         LAG(close) OVER (PARTITION BY symbol_id ORDER BY ts) AS prev"
+                "  FROM bars WHERE board=?)"
+                " SELECT CAST(ts AS VARCHAR), COUNT(*),"
+                "        AVG(CASE WHEN prev IS NOT NULL AND prev > 0"
+                "                 THEN close / prev - 1.0 END)"
+                " FROM w WHERE ts >= ? GROUP BY ts ORDER BY ts",
+                [board, dt.date.fromisoformat(day_list[0])]).fetchall()
+        by_day = {str(r[0]): (int(r[1]), r[2]) for r in stats}
+        out = []
+        idx = 100.0
+        for i, ts in enumerate(day_list):
+            n_all, ret = by_day.get(ts, (0, None))
+            if i > 0 and ret is not None:
+                idx *= 1.0 + float(ret)
+            out.append({"ts": ts, "index": f"{idx:.4f}", "symbols": n_all})
+        return out
 
     def trading_days_since(self, board: str, start: str) -> list[str]:
         """B271/D275（GP-01 归因上桌）：[start, 盘最新 ts] 闭区间 DISTINCT 交易日

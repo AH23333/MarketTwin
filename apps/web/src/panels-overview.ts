@@ -335,12 +335,18 @@ async function loadTriCurve(legend: HTMLElement, hostEl: HTMLElement): Promise<v
       continue;
     }
     if (!r.points.length) { notes.push(`${b.label} 还没数据`); emptyN++; continue; }
-    const basePx = parseFloat(r.points[0].avg_close);
-    if (!(basePx > 0)) { notes.push(`${b.label} 基价异常`); continue; }
+    // B286/ENG：服务端已出「等权收益指数（基 100）」（composition-stable
+    // 收益链——⛔ 前端按首点价格归一，价格水平面在标的不齐/跨市场日历会
+    // 出现假尖峰）；此处只做数值解析 + 非法点防御。
+    const ys = r.points.map((p) => parseFloat(p.index));
+    if (!ys.every((y) => Number.isFinite(y) && y > 0)) {
+      notes.push(`${b.label} 指数异常`);
+      continue;
+    }
     series.push({
       label: b.label,
       color: css.getPropertyValue(b.colorVar).trim() || "#888",
-      points: r.points.map((p, i) => ({ t: p.ts, y: (parseFloat(p.avg_close) / basePx) * 100 })),
+      points: r.points.map((p, i) => ({ t: p.ts, y: ys[i] })),
     });
   }
   legend.textContent = "";
