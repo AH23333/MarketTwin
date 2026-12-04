@@ -28,8 +28,21 @@ class Store:
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._cols: list[str] | None = None
         self.con = duckdb.connect(self.path)
         self.init_schema()
+
+    def _bar_columns_locked(self) -> list[str]:
+        """B291/ENG：bars 列名单次现读缓存（read_bars 原每次 duckdb_columns
+        元数据查询——逐标循环场景查询量翻倍；schema 固定不热变更）。
+        锁自持（RLock 重入——从已持锁的 read_bars/read_bars_many 调用零开销，
+        G141 ② 锁完备扫面要求所有 con 消费面自证锁）。"""
+        with self._lock:
+            if self._cols is None:
+                self._cols = [d[0] for d in self.con.execute(
+                    "SELECT column_name FROM duckdb_columns() WHERE table_name='bars' "
+                    "ORDER BY column_index").fetchall()]
+            return self._cols
 
     def init_schema(self) -> None:
         with self._lock:
@@ -68,9 +81,26 @@ class Store:
                 "SELECT * FROM bars WHERE board=? AND symbol_id=? AND ts BETWEEN ? AND ? "
                 "ORDER BY ts", [board, symbol_id, dt.date.fromisoformat(start),
                                 dt.date.fromisoformat(end)]).fetchall()
-            cols = [d[0] for d in self.con.execute(
-                "SELECT column_name FROM duckdb_columns() WHERE table_name='bars' "
-                "ORDER BY column_index").fetchall()]
+            cols = self._bar_columns_locked()
+        return [dict(zip(cols, r)) for r in rows]
+
+    def read_bars_many(self, board: str, symbol_ids, start: str, end: str):
+        """B291/ENG：多标的一次读（单条 IN 查询）——rank live_alpha / boards LIVE
+        臂 / 影子现读的 517 标逐标读（517 查询 ≈ 9s 实测）收口。行形与 read_bars
+        同构（多 symbol_id、ts 升序——物化层不依赖行序）；board/窗口过滤同源；
+        空标的集 ⇒ []（⛔ 全表扫）。"""
+        assert board in BOARD_VALUES
+        syms = sorted({str(s) for s in symbol_ids})
+        if not syms:
+            return []
+        qs = ", ".join(["?"] * len(syms))
+        with self._lock:
+            rows = self.con.execute(
+                "SELECT * FROM bars WHERE board=? AND symbol_id IN (" + qs + ")"
+                " AND ts BETWEEN ? AND ? ORDER BY symbol_id, ts",
+                [board, *syms, dt.date.fromisoformat(start),
+                 dt.date.fromisoformat(end)]).fetchall()
+            cols = self._bar_columns_locked()
         return [dict(zip(cols, r)) for r in rows]
 
     def equal_weight_index(self, board: str, days: int):

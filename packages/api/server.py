@@ -1254,10 +1254,9 @@ def _backtest_board_arms(dsl, season_id: str, probes_root, live_store,
     else:
         try:
             scan = _load_live_scan(Path(probes_root), season_id)
-            rows = []
-            for s in scan["symbols"]:
-                rows.extend(live_store.read_bars(
-                    "LIVE", s, scan["window"][0], scan["window"][1]))
+            # B291/ENG：517 标逐标读 → 单条 IN 查询（rank/影子同源收口）
+            rows = live_store.read_bars_many(
+                "LIVE", scan["symbols"], scan["window"][0], scan["window"][1])
             bars, mat_note = _live_materialize(rows, scan["symbols"])
             if not bars:
                 live_arm = _absent("LIVE", "LIVE 真实盘窗内不足 2 个交易日（诚实缺席）")
@@ -1371,9 +1370,8 @@ def _shadow_view(con: sqlite3.Connection, sid: str, pid: str,
                     note=f"游戏日 {game_day} 未到 LIVE 扫描窗起点 {w0}（推进后开算）")
         return view
     end = w1 if game_day > w1 else game_day    # 窗末封口（游戏日超窗末 ⇒ cap）
-    rows: list = []
-    for s in scan["symbols"]:
-        rows.extend(live_store.read_bars("LIVE", s, w0, end))
+    # B291/ENG：517 标逐标读 → 单条 IN 查询（影子现读随游戏日伸长反复调用）
+    rows = live_store.read_bars_many("LIVE", scan["symbols"], w0, end)
     bars, mat_note = _live_materialize(rows, scan["symbols"])
     if not bars:
         view.update(status="pending",
@@ -3922,11 +3920,9 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 try:
                     pct = _recompute_percentile(snap["blind_bars"])
                     sa = _recompute_metrics(synth_snap["synth_bars"])["sharpe"]
-                    rows = []
-                    for s in scan["symbols"]:
-                        rows.extend(live_store.read_bars("LIVE", s,
-                                                         scan["window"][0],
-                                                         scan["window"][1]))
+                    # B291/ENG：live_scan 517 标逐标读 → 单条 IN 查询（首查 9.0s → 实测收口）
+                    rows = live_store.read_bars_many(
+                        "LIVE", scan["symbols"], scan["window"][0], scan["window"][1])
                     # B282/D286：共用 LIVE 物化层（潜伏缺格-400 根除——生产
                     # 517 标的缺格面照算 + 注记；全格面恒等零影响）
                     la_bars, _la_note = _live_materialize(rows, scan["symbols"])
