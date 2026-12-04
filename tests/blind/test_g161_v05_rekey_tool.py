@@ -172,3 +172,12 @@ def test_g161_v05_source_anchors():
     # 臂⑦：源码锚——刀三 web 入扫行在位（MD 变异 ⇒ 本臂红 + 臂⑥红）
     assert 'web = ROOT / "apps" / "web" / "snapshot.json"' in REKEY_SRC
     assert "if web.exists():" in REKEY_SRC
+    # B300/GW-11：write-only 报告键形消费臂——报告是 schema 契约，⛔ 无人读致漂移。
+    report_path = (ROOT / "probes" / "b229-mk01-secret" / "rekey_report.json")
+    if report_path.exists():
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        assert isinstance(report.get("report"), list)
+        assert report["report"], "rekey_report 空列表——键形/产物异常"
+        for row in report["report"]:
+            assert {"path", "season", "status", "old_after", "new_after", "rids"} <= set(row), \
+                f"rekey_report 行键漂移：{sorted(row)}"

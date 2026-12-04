@@ -1709,7 +1709,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                         "routes_sample": ["GET /health", "GET /data/health",
                                           "GET /seasons", "GET /season/default",
                                           "GET /season/<sid>", "GET /data/index/<board>/<days>"],
-                        "routes_doc": "work/01-产品技术文档.md §5（全路由现读口径）",
+                        "routes_doc": "work/01-产品技术文档.md §5（路由清单；完整判定以本文件 dispatch 源码为准——B300/GW-05）",
                     })
                 if parts == ["health"]:
                     return self._json(200, {"ok": True, "service": "markettwin-api",
