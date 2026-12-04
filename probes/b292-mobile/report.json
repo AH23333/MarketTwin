@@ -1,0 +1,27 @@
+{
+  "batch": "B292",
+  "title": "移动端 390×844 游戏屏验收：交易台 grid 溢出修复",
+  "measured_at": "2026-12-04",
+  "environment": "scratch 服务端（TMP 数据副本）+ 真实 probes 只读；Playwright headless 390×844",
+  "viewport": "390x844",
+  "before": {
+    "trade": {
+      "scroll_width": 627,
+      "client_width": 390,
+      "cause": ".grid-32 单列被子项 min-width:auto 撑到 608.5px（持仓表 8 列 min-content ≈607px）",
+      "symptom": "整页横向滚动、下单表单被截"
+    }
+  },
+  "after": {
+    "home": {"scroll_width": 390, "overflow": []},
+    "rank": {"scroll_width": 390},
+    "trade": {"scroll_width": 390},
+    "home_window_line": "本季行情窗 2026-10-08 → 2026-11-13（27 个交易日）· 游戏进度 27/27 天",
+    "hud_mobile": "净值 100.0万 · 余 48 天",
+    "trade_form": "单列 8 字段 + 四动作按钮 + 前沿提示完整可见"
+  },
+  "pageerrors": [],
+  "screenshots": ["m01_home.png", "m02_rank.png", "m03_trade.png", "m04_trade_form.png"],
+  "fix": "styles.css：`.grid-2 > *, .grid-32 > * { min-width: 0; }`（宽表由 .tbl-wrap overflow:auto 内部横滚）",
+  "tests": "G190 四臂（min-width:0 / tbl-wrap 横滚 / 单列折叠 / 证据档）"
+}

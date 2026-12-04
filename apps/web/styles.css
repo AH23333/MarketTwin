@@ -450,6 +450,10 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 /* 布局辅助 */
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid-32 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+/* B292/ENG：grid 子项 min-width:auto 陷阱——持仓表 min-content（8 列 ≈607px）
+   把 1fr 列撑到 608px，390 移动端整页横向溢出（交易台实测 document.scrollWidth
+   627 vs 390）。子项显式 min-width:0 ⇒ 列可收缩，宽表在 .tbl-wrap 内部横滚。 */
+.grid-2 > *, .grid-32 > * { min-width: 0; }
 .col { display: flex; flex-direction: column; gap: 16px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 1100px) { .grid-2, .grid-32 { grid-template-columns: 1fr; } }
