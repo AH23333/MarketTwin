@@ -1,0 +1,31 @@
+{
+  "batch": "B286",
+  "title": "工程双修：/account 慢查询 + 三盘曲线等权指数口径",
+  "measured_at": "2026-12-04",
+  "environment": "Windows / Python 3.13 / 真实 data/market.duckdb 只读 + 本地 API",
+  "account_latency": {
+    "endpoint": "GET /season/S2026Q4/account",
+    "before_seconds": 6.65,
+    "after_first_seconds": 0.12,
+    "after_warm_seconds": 0.01,
+    "root_cause": "_next_bar_day 逐标循环 901 标的 × 每标 2 查询（含 duckdb_columns）",
+    "fix": "Store.first_bar_date 单条 MIN 聚合",
+    "tests": "G184 六臂（语义/单查询接线/日期防御/无数据面/read_bars 禁用集成/源码锚）"
+  },
+  "live_index_60d": {
+    "endpoint": "GET /data/index/LIVE/60",
+    "before_series_shape": "avg_close 31.70 → 256.79（2026-09-25 剩 50 只美股——8 倍假尖峰）",
+    "after_max_daily_move_pct": 2.58,
+    "after_max_daily_move_at": "2026-10-15",
+    "after_holiday_points": {
+      "2026-09-24": "101.3994",
+      "2026-09-25": "101.7186",
+      "2026-09-28": "99.9112",
+      "2026-10-01": "100.5695"
+    },
+    "after_first_last": ["100.0000", "93.9480"],
+    "fix": "等权收益链（日 t 只计 t-1/t 均有 bar 的标的等权收益，基 100 链式累乘）",
+    "tests": "G118 重锚手算 + G185 三臂（新标的断档入场/标的退出配对均值/源码锚）"
+  },
+  "commit_refs": ["dd57e8b", "67725c4"]
+}
