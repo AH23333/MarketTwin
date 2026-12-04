@@ -79,13 +79,26 @@ try {
   });
   let seq = 0;
   const pending = new Map();
+  // B288/ENG：CDP 帧防御——undici WebSocket 在消息回调抛异常时整链崩（node 24
+  // undici:websocketMessageReceived 栈——B279/B285 已知环境 flake 根因面）：
+  // 非 JSON 帧忽略 + 回调体 try/catch（⛔ 一个坏帧打断整臂）。
   ws.onmessage = (ev) => {
-    const m = JSON.parse(ev.data);
-    if (m.id !== undefined && pending.has(m.id)) {
-      pending.get(m.id)(m);
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    if (m && m.id !== undefined && pending.has(m.id)) {
+      const cb = pending.get(m.id);
       pending.delete(m.id);
+      try { cb(m); } catch { /* 单臂回调异常 ⛔ 扩展成整链崩 */ }
     }
   };
+  const failAll = (why) => {
+    for (const cb of pending.values()) {
+      try { cb({ error: why }); } catch { /* 已结算 */ }
+    }
+    pending.clear();
+  };
+  ws.onerror = () => failAll("CDP WebSocket 错误");
+  ws.onclose = () => failAll("CDP WebSocket 已关闭");
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++seq;
     pending.set(id, (m) => (m.error
@@ -102,7 +115,24 @@ try {
     return r.result.value;
   };
   await send("Runtime.enable");
-  await sleep(500);   // 模块加载 + 首帧
+  // B288/ENG 根因修：/json/new 建页后立刻 evaluate 有竞态——真实页面尚未提交
+  // （仍处 about:blank 初始上下文）时，导航提交会销毁上下文 ⇒ 唯一报错
+  // 「Execution context was destroyed」（压测 10 跑 3 红实锤；服务端日志仅
+  // 一次 GET = 非重载）。先等到真实 URL + readyState 非 loading 再跑主臂：
+  // 初始 about:blank / 上下文销毁都视为「还没好」，250ms 轮询（同 CDP 就绪式）。
+  let realPage = false;
+  for (let i = 0; i < 120 && !realPage; i++) {
+    try {
+      const st = await send("Runtime.evaluate", {
+        expression: "({ready: document.readyState, href: location.href})",
+        returnByValue: true });
+      const v = st && st.result && st.result.value;
+      realPage = !!(v && v.href && v.href !== "about:blank" && v.ready !== "loading");
+    } catch { /* 上下文尚未就绪/已被替换——下一轮 */ }
+    if (!realPage) await sleep(250);
+  }
+  if (!realPage) finish({ ok: false, why: "真实页面未就绪（about:blank 未提交，120×250ms）" });
+  await sleep(300);   // 模块加载 + 首帧
 
   const verdict = await evalJs(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -163,8 +193,13 @@ try {
 
   finish(verdict);
 } catch (e) {
+  // B288/ENG：驱动异常走判定 JSON（⛔ 非 0 退出只剩 stderr 尾部截断——根因不可读）；
+  // pytest 侧断言 verdict.ok=false 失败并显示 why（失败语义不变，诊断可读）。
   console.error(String(e && e.stack ? e.stack : e));
+  try {
+    console.log(JSON.stringify({ ok: false, why: "驱动异常：" + String(e && e.message ? e.message : e).slice(0, 400) }));
+  } catch { /* stdout 已断 */ }
   try { browser.kill(); } catch { /* 已退 */ }
   cleanupProfile();
-  process.exit(1);
+  process.exit(0);
 }
