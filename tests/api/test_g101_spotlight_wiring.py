@@ -81,7 +81,10 @@ def test_g101_4_anchor_ids() -> None:
         assert f'id: "{anchor}"' in text, f"缺锚点 id: {anchor}"
     assert '["⚡ 去交易", "p-trade", "ov-go-trade"]' in text,         "总览快捷去交易锚（元组形——B213 快捷入口批量构建）"
     main = (SRC / "main.ts").read_text(encoding="utf-8")
-    refs = set(re.findall(r'"(#[a-z-]+)"', main))
+    # B298/GW-08：只提取 PANEL_KEY_CTRL 配置块内的选择器——旧法扫 main.ts 全部
+    # "#..." 字面量，querySelector("#subtabs button") 等无关选择器会误红。
+    cfg = main.split("const PANEL_KEY_CTRL", 1)[1].split("\n};", 1)[0]
+    refs = set(re.findall(r'"(#[a-z-]+)"', cfg))
     for ref in refs:
         # B213：总览快捷钮锚经元组批量构建（["⚡ 去交易", "p-trade", "ov-go-trade"]）——
         # 接受「显式 id: 形」或「元组形 + attrs 应用点」两种在位形态

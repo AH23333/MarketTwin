@@ -71,6 +71,8 @@ def test_g114_2_pages_grouping_bijective() -> None:
     assert '"page-admin"' in main and '"p-console"' in block, "②管理区页应含游戏主控台"
     assert '["p-help"' not in main, "②p-help 仍占路由位——帮助已撤 tab 改浮层"
     assert "function paintSubtabs(page: PageDef)" in main, "②paintSubtabs 二级条绘制缺"
+    # B298/GW-06：定义 ≠ 调用——删调用点会导致二级条「建而永不绘」而全绿。
+    assert "paintSubtabs(page);" in main, "②paintSubtabs 调用点缺（二级条建而不绘）"
     assert 'PAGE_OF_PANEL.get(panelId)' in main, "②selectTab 页解析缺——路由键无归组"
 
 

@@ -46,11 +46,10 @@ export const fmt = {
 
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
-  opts?: { text?: string; html?: string; className?: string; style?: string; attrs?: Record<string, string> },
+  opts?: { text?: string; className?: string; style?: string; attrs?: Record<string, string> },
 ): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
-  if (opts?.text !== undefined) e.textContent = opts.text;
-  if (opts?.html !== undefined) e.innerHTML = opts.html;   // 仅内部常量 HTML，⛔ 拼外部数据
+  if (opts?.text !== undefined) e.textContent = opts.text;   // B298/GW-10：仅 textContent——零调用 html 通道删除（⛔ innerHTML 注入面）
   if (opts?.className) e.className = opts.className;
   if (opts?.style !== undefined) (e as HTMLElement).style.cssText = opts.style;
   if (opts?.attrs) for (const [k, v] of Object.entries(opts.attrs)) e.setAttribute(k, v);

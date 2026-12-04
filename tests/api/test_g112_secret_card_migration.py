@@ -73,7 +73,7 @@ def test_g112_3_console_local_signposts() -> None:
 
 def test_g112_4_wiring_intact() -> None:
     src = _panels()
-    assert 'getSecret, setSecret' in src or re.search(r"getSecret,\s*setSecret", src), \
+    assert re.search(r"\bgetSecret,\s*setSecret\b", src), \
         "W7：getSecret/setSecret 导入链断（主控台卡消费）"
     save_btn = src.count('"保存到本会话"')
     assert save_btn == 1, f"W7：「保存到本会话」应恰 1 处（现状 {save_btn}）——双卡并存"

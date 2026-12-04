@@ -61,8 +61,12 @@ def test_g113_1_achievement_notify_chain() -> None:
 
 def test_g113_2_unbox_in_reveal() -> None:
     panels = _panels()
+    # B298/GW-09：先断言切片边界存在——漂移时给明确判据，而非 ValueError/错段误导。
+    assert "export async function renderReveal" in panels, "renderReveal 定义缺"
+    assert "P6 教学关" in panels, "renderReveal 后界 P6 教学关缺"
     start = panels.index("export async function renderReveal")
     end = panels.index("P6 教学关")
+    assert start < end, "renderReveal / P6 顺序漂移——切片不再覆盖揭示面板"
     body = panels[start:end]
     for needle in (
         "mt.reveal.seen.",
