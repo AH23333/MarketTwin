@@ -274,6 +274,31 @@ def test_g193_4_expired_reissue_cleanup(srv):
     assert new_a == 1                                    # 新会话账户就位
 
 
+def test_g193_6_explicit_reset_revokes_old_token(srv):
+    """⑥ B296：reset=true 显式重开——新 pid/token + 旧 token 写面立即 401；
+    旧账户不随请求删除（保留至 TTL 清理），新账户 100 万。"""
+    url, db = srv
+    _open(url)
+    g = _guest(url)
+    code, g2 = _post(url + "/guest/session", {"season_id": SID, "reset": True},
+                     guest_token=g["guest_token"])
+    assert code == 200 and g2["reused"] is False
+    assert g2["player_id"] != g["player_id"]
+    assert g2["guest_token"] != g["guest_token"]
+    trade = {"player_id": g["player_id"], "symbol_id": "3000001",
+             "qty": 100, "trade_date": "2026-01-05"}
+    assert _post(url + f"/season/{SID}/trade/buy", trade,
+                 guest_token=g["guest_token"])[0] == 401
+    con = sqlite3.connect(str(db))
+    old_p = con.execute("SELECT COUNT(*) FROM players WHERE player_id=?",
+                        (g["player_id"],)).fetchone()[0]
+    new_cash = con.execute("SELECT cash FROM account_states WHERE player_id=?",
+                           (g2["player_id"],)).fetchone()[0]
+    con.close()
+    assert old_p == 1                     # 旧账户留档至过期清理（⛔ 请求链内删账）
+    assert D(new_cash) == D("1000000")
+
+
 def test_g193_5_source_anchors_and_js_local_arm():
     """⑤ 源码锚：服务端第三路鉴权/隔离 SQL + 前端会话接线/游客话术。"""
     root = Path(__file__).resolve().parents[2]
@@ -289,6 +314,10 @@ def test_g193_5_source_anchors_and_js_local_arm():
     assert "游客直接玩（无需注册）" in main
     core = (root / "apps" / "web" / "src" / "panels-core.ts").read_text(encoding="utf-8")
     assert "isGuestPlayer()" in core and "游客账户（本次会话专属）" in core
+    # B296：显式重开入口 + 二次确认 + reset 签发链
+    assert "重开一局（新游客账户）" in core
+    assert "ensureGuestContext(true)" in core
+    assert 'body.reset = true' in api_ts
     ov = (root / "apps" / "web" / "src" / "panels-overview.ts").read_text(encoding="utf-8")
     assert "isGuestPlayer()" in ov and "本次会话专属账户" in ov
     adm = (root / "apps" / "web" / "src" / "panels-admin.ts").read_text(encoding="utf-8")

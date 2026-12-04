@@ -417,8 +417,10 @@ export const api = {
   },
   // B295/D295：游客会话签发（公开本地面——⛔ secret）；带 sessionStorage 现存
   // token 重取同 pid（幂等——⛔ 双发账户/资金）。
-  guestSession(sid: string = SEASON): Promise<GuestSessionView> {
-    return postJSON("/guest/session", sid ? { season_id: sid } : {});
+  guestSession(sid: string = SEASON, reset = false): Promise<GuestSessionView> {
+    const body: Record<string, unknown> = sid ? { season_id: sid } : {};
+    if (reset) body.reset = true;   // B296：吊销旧会话并签发全新游客账户
+    return postJSON("/guest/session", body);
   },
   // B185：AI 对手 spawn——POST /season/{sid}/bots（D181/B170 服务面已就绪）；
   // 管理口令门（服务端 _check_secret 独立闸——token ⛔ 管理权）；universe 缺省
@@ -475,12 +477,13 @@ export async function ensurePlayerContext(): Promise<string> {
 // 失败上抛由调用方回落公共演示账户（D191 免注册可玩不翻案——⛔ 卡死开局页）。
 // 并发去重（双击/重复点击）：同一时刻只飞一个签发请求。
 let guestInflight: Promise<string> | null = null;
-export async function ensureGuestContext(): Promise<string> {
+export async function ensureGuestContext(reset = false): Promise<string> {
   if (guestInflight) return guestInflight;
   // 恒走服务端（带现存 token 重取即幂等复用；过期/失效 ⇒ 服务端换新会话——
-  // ⛔ 客户端凭 sessionStorage 字节判断会话有效）。
+  // ⛔ 客户端凭 sessionStorage 字节判断会话有效）。reset=true 时服务端先吊销
+  // 旧令牌再签发（B296 显式重开）。
   guestInflight = (async () => {
-    const r = await api.guestSession(SEASON);
+    const r = await api.guestSession(SEASON, reset);
     setGuestSession(r.guest_token, r.player_id);
     return r.player_id;
   })();

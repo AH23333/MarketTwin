@@ -3,9 +3,9 @@
 // 引用态（方法变异 ⛔ 重赋值）。缓存语义：dataQuotes/snapshot 模块级一次加载，⟳ 经
 // resetPanelsCache 清缓存重拉（B111 语义）；行情快照失败即当次降级下次重试（B205 注记）。
 
-import { api, SEASON, getPlayerId, isGuestPlayer } from "./api.js";
+import { api, SEASON, getPlayerId, isGuestPlayer, ensureGuestContext } from "./api.js";
 import { errText } from "./copy.js";
-import { el, fmt } from "./ui.js";
+import { el, fmt, toast, confirmModal } from "./ui.js";
 import type { CandleDatum } from "./chart.js";
 import type { Snapshot, AccountStateView, LoanState, LiveQuote, BlindBar, PlayerSeasonView } from "./types.js";
 
@@ -271,6 +271,28 @@ export function playerBadge(): HTMLElement {
     b.append(el("div", { className: "card-k", text: "游客账户（本次会话专属）" }));
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));
     b.append(el("p", { className: "hint", text: "本次会话专属的体验账户——不入排行榜、不发成就、关闭标签页即释放；注册并建档后战绩归你。" }));
+    // B296/D296：显式重开——不必关标签页即可换新游客账户；二次确认防误触。
+    const resetBtn = el("button", { className: "btn", text: "重开一局（新游客账户）", attrs: { style: "margin-top:8px" } });
+    resetBtn.addEventListener("click", () => void (async () => {
+      const ok = await confirmModal(
+        "重开一局？",
+        "将创建一个全新的游客账户（100 万初始资金）。当前账户的持仓与成交不会带入新账户；注册账号后才能长期保留战绩。");
+      if (!ok) return;
+      const oldText = resetBtn.textContent;
+      resetBtn.disabled = true;
+      resetBtn.textContent = "正在重开…";
+      try {
+        const pid2 = await ensureGuestContext(true);
+        toast(`已重开——新游客账户 ${pid2}`, "ok");
+        window.dispatchEvent(new CustomEvent("mt:identity-changed"));
+      } catch (e) {
+        toast(`重开失败：${errText(e)}`, "err", 4200);
+      } finally {
+        resetBtn.disabled = false;
+        resetBtn.textContent = oldText;
+      }
+    })());
+    b.append(resetBtn);
   } else if (pid) {
     b.append(el("div", { className: "card-k", text: "当前玩家（本机记住）" }));
     b.append(el("p", { className: "mono", text: `当前玩家：${pid}` }));

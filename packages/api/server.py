@@ -1907,10 +1907,28 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     con = _sqlite_connect(db_path)
                     _ensure_schema(con)
                     st = _load_account(con, sid, pid)
+                    # B297/D297（B285 观察项①）：账户净值按「我的游戏日」盯市——
+                    # 原实现只沿用上次成交/推进留下的 last_price，前端却标注「按
+                    # 游戏日定价」（持仓当日无动作时实为旧价）。现对全部多头/空头
+                    # 取 ≤ last_action_date 最近收盘（事件季 es 同源；无行情 ⇒
+                    # 成本/开仓价兜底）。live_store 缺席/游标为空 ⇒ 持久账价并
+                    # 如实回传 LAST_KNOWN（⛔ 假称 GAME_DAY_CLOSE）。
+                    _es_acct = _event_store(con, live_store, sid)
+                    _st_view = st
+                    _pricing_basis = "LAST_KNOWN"
+                    if st.last_action_date and live_store is not None:
+                        _pf_acct = _shorts_price_for(
+                            _es_acct, st, st.last_action_date)
+                        _syms_acct = sorted(
+                            {p.symbol_id for p in st.positions if p.qty > 0}
+                            | {s.symbol_id for s in st.shorts if s.qty > 0})
+                        for _sym in _syms_acct:
+                            _st_view = _st_view.with_price(_sym, _pf_acct(_sym))
+                        _pricing_basis = "GAME_DAY_CLOSE"
                     from kernel.loan import margin_ratio
-                    _ratio = margin_ratio(st)              # D106：服务端权威（前端 ⛔ 重算净值口径）
+                    _ratio = margin_ratio(_st_view)       # D106：服务端权威（前端 ⛔ 重算净值口径）
                     from kernel.shorts import short_margin_used
-                    _smu = short_margin_used(st, _profile_for)   # D154：逐 short 画像路由
+                    _smu = short_margin_used(_st_view, _profile_for)   # D154：逐 short 画像路由
                     # B251/T-02（D158·卷 21 §一）：空头维保比例（130% 线仪表数据源
                     # ——advance 强平检查同款价面：es 最近收盘 ≤ 账户游戏前沿
                     # last_action_date（trade/advance 双入口 _apply_due_actions
@@ -1920,7 +1938,7 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                     # 「引擎单源三方一致」kernel/UI/教学）。
                     _es_acct = _event_store(con, live_store, sid)
                     _smr = _maintenance_ratio_json(
-                        st, _shorts_price_for(_es_acct, st, st.last_action_date))
+                        _st_view, _shorts_price_for(_es_acct, st, st.last_action_date))
                     con.close()
                     return self._json(200, {
                         "season_id": sid, "player_id": pid,
@@ -1940,9 +1958,11 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                          "next_trade_day": _next_bar_day(_es_acct, live_store,
                                                          st.last_action_date),   # B275：游标后全市场首个有 bar 交易日（None = 首动作前/前沿外——推进缺省日权威源）
                          "margin_ratio": str(_ratio) if _ratio is not None else None,
-                         "nav": str(st.nav()),
-                          "debt": str(st.debt()),     # D246/NC-04：负债合计 additive
-                          "equity": str(st.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
+                         "pricing_basis": _pricing_basis,   # B297：GAME_DAY_CLOSE / LAST_KNOWN 诚实标注
+                         "pricing_as_of": st.last_action_date or None,
+                         "nav": str(_st_view.nav()),
+                          "debt": str(_st_view.debt()),     # D246/NC-04：负债合计 additive
+                          "equity": str(_st_view.equity())})   # D246/NC-04：净值 = nav − 负债（展示面与 leaderboard 同口径——借入 ⛔ 虚增）
                 if len(parts) in (3, 4) and parts[0] == "season" \
                         and parts[2] == "shadow":
                     # B281/C26④ 刀二（方案 A）：影子账户读端点（⛔ secret——account
@@ -2715,9 +2735,16 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
                 import datetime as _dt
                 _now = _dt.datetime.now(_dt.timezone.utc)
                 _tok = self.headers.get("X-Guest-Token", "")
+                # B296/D296：显式重开——body reset=true 且 token 有效 ⇒ 先吊销旧
+                # 会话（旧账户保留至 TTL 清理，⛔ 请求链内删账），随后走新签发臂。
+                # 无 token/伪造 token 的 reset 不影响任何既有会话（仍新建）。
+                _reset = body.get("reset") is True
                 with _GUEST_LOCK:
                     _cleanup_guest_rows(con, _now.isoformat())
                     pid = _guest_player(con, _tok) if _tok else None
+                    if _reset and pid is not None:
+                        con.execute("DELETE FROM guest_sessions WHERE token=?", (_tok,))
+                        pid = None
                     reused = pid is not None
                     if not reused:
                         n_active = con.execute(

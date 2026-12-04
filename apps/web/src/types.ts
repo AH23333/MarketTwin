@@ -141,6 +141,10 @@ export interface AccountStateView {
   last_action_date?: string;
   next_trade_day?: string | null;
   margin_ratio: string | null;
+  // B297/D297：净值定价基准（GAME_DAY_CLOSE = 全部持仓按游戏日最近收盘盯市；
+  // LAST_KNOWN = 无游标/行情源，沿用持久账价——⛔ 把旧价谎称当日价）。
+  pricing_basis?: "GAME_DAY_CLOSE" | "LAST_KNOWN";
+  pricing_as_of?: string | null;
   nav: string;
   debt: string;      // D246/NC-04：负债合计（本金+应计息）
   equity: string;    // D246/NC-04：净值 = nav − 负债（展示面统一口径——借入 ⛔ 虚增净值）

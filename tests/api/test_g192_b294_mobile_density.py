@@ -33,8 +33,8 @@ def test_g192_2_default_chart_fresh_symbol():
 
 
 def test_g192_3_pricing_labels():
-    """③ 两处权益定价口径标注。"""
-    assert "按游戏日 ${acctNow.last_action_date} 定价（榜行按最新行情——口径不同均有标注）" in _OV
+    """③ 两处权益定价口径标注（B297 随动：账户实际按游戏日收盘盯市 + 基准键）。"""
+    assert "按游戏日 ${acctNow.pricing_as_of} 收盘盯市（榜行按最新行情——口径不同均有标注）" in _OV
     assert "榜行权益按最新行情定价，总览「你的盈亏」按你的游戏日定价" in _ADMIN
 
 
