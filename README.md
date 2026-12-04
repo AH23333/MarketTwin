@@ -24,7 +24,7 @@
 | `packages/sentiment` | 舆情信号（开关 / 按季差异化配置 / BLIND 抽象 / 前视过滤） |
 | `apps/web` | 前端（vanilla TS + 原生 ESM——BLIND 盘渲染 / 贷款面板 / 交易面板） |
 | `pipelines` | 数据管道（ingest / backfill / expand / season_e2e / blind_snapshot / alpha_scan / teaching_demo 等） |
-| `tests` | pytest 证人（正件 + 变异臂，709 用例） |
+| `tests` | pytest 证人（正件 + 变异臂，1165 用例） |
 | `work/` | 执行活文档（治理体系——见下「开发与治理」表） |
 | `docs/` | 设计方案（冻结——历史提案） |
 | `probes/` | 管道审计产物（摘要口径） |
