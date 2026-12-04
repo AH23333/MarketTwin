@@ -3,10 +3,12 @@
 import { api, SRC, SEASON, getPlayerId, getSecret } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderMultiLine, type LinePoint } from "./chart.js";
-import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, toast, confirmModal } from "./ui.js";
+import { sfx } from "./audio.js";      // B287/游戏性：推进日成交音效（既有 C10 语汇复用）
+import { checkAchievements } from "./awards.js";   // B287：推进后成就现读（服务端权威）
+import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, toast, confirmModal } from "./ui.js";
 import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
-import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, gameDaysElapsed, liveDayAxis, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason } from "./panels-core.js";
+import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, gameDaysElapsed, liveDayAxis, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason, mtAcctChanged } from "./panels-core.js";
 
 // ============================================================
 // P0 赛季总览（B213/D220——卷 09 §2 三区：英雄区/落差区/行动区——游戏性主屏）
@@ -55,6 +57,9 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   let blind = { ret: null as number | null, nSyms: 0, days: 0, totalDays: 0 };
   let blindK: number | null = null;
   let snapOk = false;
+  // B287/游戏性：本季行情窗（盲盘窗长单源 totalDays —— 与同期对照同窗）+ 游戏日进度
+  let winDays: string[] | null = null;
+  let gameTotal = 0;
   try {
     const s = await ensureSnapshot();
     snapOk = true;
@@ -63,9 +68,17 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     const full = blindEqualWeight(s.blind_bars);   // 全窗——totalDays（窗长）单源：k 的窗切位
     blindK = liveDays ? gameDaysElapsed(cursor, liveDays, full.totalDays) : null;
     blind = blindK === null ? full : blindEqualWeight(s.blind_bars, blindK);
+    gameTotal = full.totalDays;
+    if (liveDays && full.totalDays > 0) winDays = liveDays.slice(-full.totalDays);
   } catch { /* 快照不可得——盲盘块如实 */ }
   if (mySeq !== ovRenderSeq) return;   // B284/竞态修复：并发重渲——本路已旧，弃置
   loading.remove();
+
+  // B287：入季判定——推进/开局主行动只对「已入季」玩家开放（未入季 advance 必 400
+  // ——死按钮 ⛔ 复辟；prof.seasons 服务端现读 = 入季事实单源，panels-me 同款）。
+  const curSeason = pid && prof
+    ? prof.seasons.find((s) => s.season_id === SEASON) : undefined;
+  const joined = !pid || !!curSeason;   // 游客 = 公共演示账户（服务端已入季）
 
   const goto = (panel: string): void => {
     window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel } }));
@@ -98,9 +111,48 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
       heroMain.append(sp);
     }
   }
+  // B287/游戏性：本季行情窗 + 游戏日进度 + 主行动「推进一天」——把「回合」摆到
+  // 总览首屏（此前推进只藏在交易台下单表单底部——玩家看不到「今天该做什么」；
+  // 推进日期 = 服务端 next_trade_day 权威，⛔ 前端日历猜测）。
+  const cursor = acctNow?.last_action_date ?? "";
+  const nextDay = typeof acctNow?.next_trade_day === "string"
+    && /^\d{4}-\d{2}-\d{2}$/.test(acctNow.next_trade_day) ? acctNow.next_trade_day : "";
+  const dayBox = el("div", { attrs: { style: "margin-top:10px" } });
+  const dayText = el("div", { className: "hint" });
+  if (winDays && winDays.length && gameTotal > 0) {
+    const k = blindK !== null ? blindK : gameDaysElapsed(cursor, winDays, winDays.length);
+    dayText.textContent = `本季行情窗 ${winDays[0]} → ${winDays[winDays.length - 1]}`
+      + `（${gameTotal} 个交易日）· 游戏进度 ${k}/${gameTotal} 天`;
+    const dayBar = el("div", { className: "bar", attrs: { style: "max-width:320px;margin-top:4px" } });
+    dayBar.append(el("i", { attrs: { style: `width:${Math.max(0, Math.min(100, Math.round((k / gameTotal) * 100)))}%` } }));
+    dayBox.append(dayText, dayBar);
+  } else {
+    dayText.textContent = cursor ? `游戏日 ${cursor}` : "游戏日：尚未开局";
+    dayBox.append(dayText);
+  }
+  const advRow = el("div", { className: "row", attrs: { style: "margin-top:8px;align-items:center" } });
+  if (!joined) {
+    // B287：注册未入季——先入季（advance/交易服务端必 400，⛔ 死按钮）
+    const joinBtn = el("button", { className: "btn btn-accent", text: "▶ 先入季（领 100 万初始资金）" });
+    joinBtn.addEventListener("click", () => goto("p-account"));
+    advRow.append(joinBtn, el("span", { className: "hint", text: "入季后才能交易/推进——到「我的·账号」一键入季" }));
+  } else if (nextDay) {
+    const advBtn = el("button", { className: "btn btn-accent", text: `▶ 推进一天 → ${nextDay}` });
+    advBtn.addEventListener("click", () => void advanceOneDay(nextDay, advBtn, host, mySeq));
+    advRow.append(advBtn, el("span", { className: "hint", text: "推进一天 = 下一交易日挂单撮合 + 全场 AI 回合" }));
+  } else if (!cursor && winDays && winDays.length) {
+    const start = winDays[0];
+    const startBtn = el("button", { className: "btn btn-accent", text: `▶ 从行情窗起点开始（${start}）` });
+    startBtn.addEventListener("click", () => void advanceOneDay(start, startBtn, host, mySeq));
+    advRow.append(startBtn, el("span", { className: "hint", text: "先把游戏日锚到赛季行情窗起点——再逐日推进" }));
+  } else if (cursor) {
+    advRow.append(el("span", { className: "hint", text: `已到行情前沿（${cursor}）——行情更新后可继续推进；本季按已推进的交易日结算` }));
+  }
+  dayBox.append(advRow);
+  heroMain.append(dayBox);
   const heroSide = el("div", { className: "ov-hero-side" });
   if (pid && prof) {
-    const cur = prof.seasons.find((s) => s.season_id === SEASON);
+    const cur = curSeason;
     heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
     // B284/游戏性①：段位徽章上桌——纯文本行升 tierBadge 彩徽（B158 语汇既有
     // 未接线）+ 名次强调；奖牌墙同批上桌（跨季 medal/tier 一眼可见——激励元素）。
@@ -290,6 +342,34 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
         : "只读模式不可续开——以 ?src=api&port=NNNN 打开后，由管理员在「管理区 · 游戏主控台」续开下一季。" }));
     }
     host.append(reCard);
+  }
+}
+
+
+// B287/游戏性：总览主行动「推进一天」——服务端 next_trade_day 权威目标日；
+// 成功后全量现读重绘（进度条/净值/对照/任务随动）+ 成就现读 + 全场事件随动。
+// 失败如实玩家语（errText 单源——G097 锚），按钮复位（⛔ 卡死）。
+async function advanceOneDay(target: string, btn: HTMLButtonElement,
+                              host: HTMLElement, seq: number): Promise<void> {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "推进中…";
+  try {
+    const r = await api.advance(target);
+    if (r.fills.length) sfx("fill");
+    toast(r.fills.length || r.rejects.length
+      ? `推进到 ${target}：成交 ${r.fills.length} / 拒单 ${r.rejects.length}`
+      : `游戏日推进到 ${target}（无挂单撮合）`, r.rejects.length ? "info" : "ok");
+    if (r.margin_call) {
+      toast(`⚠ 保证金比例 ${r.margin_ratio ?? "?"} 已低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}——结算将自动强平`, "err");
+    }
+    void checkAchievements();          // B210/C11：成就现读（服务端权威）
+    mtAcctChanged();                   // HUD/对照卡/其他面板失效
+    if (seq === ovRenderSeq) await renderOverview(host);   // 全量现读重绘
+  } catch (e) {
+    toast(`推进被拒：${errText(e)}`, "err", 4200);
+    btn.disabled = false;
+    btn.textContent = label;
   }
 }
 

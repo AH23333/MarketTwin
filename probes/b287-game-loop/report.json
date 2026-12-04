@@ -1,0 +1,27 @@
+{
+  "batch": "B287",
+  "title": "总览游戏回合面：行情窗进度 + 推进一天 + 未入季闸 + HUD 游戏日",
+  "measured_at": "2026-12-04",
+  "environment": "scratch 服务端（data TMP 副本）+ 真实 probes 只读；Playwright headless 1280×1000",
+  "walkthrough": {
+    "user": "b287u71190（scratch 注册）",
+    "unjoined_cta": true,
+    "no_advance_when_unjoined": true,
+    "join_btn_present": true,
+    "joined_badge": true,
+    "start_btn_present": true,
+    "window_before_start": "本季行情窗 2026-10-08 → 2026-11-13（27 个交易日）· 游戏进度 0/27 天",
+    "window_after_start": "本季行情窗 2026-10-08 → 2026-11-13（27 个交易日）· 游戏进度 1/27 天",
+    "advance_btn_after_start": "▶ 推进一天 → 2026-10-09",
+    "hud_after_start": "现金 1,000,000.00 / 净值 1,000,000.00 / 行情至 2026-11-13 / 游戏日 2026-10-08 / 赛季余 48 天",
+    "pageerrors": [],
+    "screenshot": "13_after_start.png"
+  },
+  "frontier_case": {
+    "account": "公共演示账户（游标 2026-11-13 = 行情前沿）",
+    "window": "本季行情窗 2026-10-08 → 2026-11-13（27 个交易日）· 游戏进度 27/27 天",
+    "action_state": "已到行情前沿（2026-11-13）——行情更新后可继续推进；本季按已推进的交易日结算",
+    "honest": "数据前沿不可推进——⛔ 假推进/假成交"
+  },
+  "tests": "G186 五臂（主行动文案/服务端目标日权威/未入季闸/HUD 游戏日/推进随动接线）"
+}

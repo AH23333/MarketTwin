@@ -487,6 +487,8 @@ async function refreshHud(): Promise<void> {
     // D246/NC-04：HUD「净值」= equity（nav − 负债——借入 ⛔ 虚增；leaderboard 同口径）
     long.append(seg("现金 ", fmt.money(a.cash)), seg("净值 ", fmt.money(a.equity)));
     if (liveMax) long.append(seg("行情至 ", liveMax));
+    // B287/游戏性：游戏日（玩家推进游标——与行情前沿区分：前沿 ≠ 我的进度）
+    if (a.last_action_date) long.append(seg("游戏日 ", a.last_action_date));
     // B221/C5：赛季余量刻度——季末 − 行情至（世界今天）；行情日不可得 ⇒ 无刻度
     //（与「行情至」同降级 ⛔ 半真半假）；过季 ⇒ 如实「季末已过」。
     const qEnd = seasonQuarterEnd(SEASON);
