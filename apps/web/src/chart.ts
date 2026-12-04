@@ -201,9 +201,17 @@ export function renderKline(host: HTMLElement, all: CandleDatum[]): ChartHandle 
     }
     // x 标签
     ctx.textAlign = "center";
-    const step = Math.max(1, Math.ceil(slice.length / 6));
-    for (let i = 0; i < slice.length; i += step) {
-      ctx.fillText(slice[i].t, xOf(i), g.ch - 9);
+    // B294：标签密度按绘图宽自适应——原固定 6 个在 390 移动端（ISO 日期 ≈66px/个）
+    // 必重叠；按 76px/标签上限取数（桌面 7-9 个、移动 3 个），步长仍均分。
+    const maxLabels = Math.max(2, Math.floor(g.plotW / 76));
+    const nLab = Math.min(slice.length, maxLabels);
+    ctx.textAlign = "center";
+    for (let k = 0; k < nLab; k++) {
+      // B294：按「等距分布 + 中心夹在绘图区内」取标签（原固定 6 个按索引步进，
+      // 390 端首两个挤在一起且左缘被裁）；半宽 34 ≈ 11px 等宽 ISO 日期半宽。
+      const i = nLab <= 1 ? 0 : Math.round((k * (slice.length - 1)) / (nLab - 1));
+      const lx = Math.max(g.plotX + 34, Math.min(g.plotX + g.plotW - 34, xOf(i)));
+      ctx.fillText(slice[i].t, lx, g.ch - 9);
     }
     // 蜡烛 + 成交量
     const bw = Math.max(1.5, Math.min(20, per * 0.62));

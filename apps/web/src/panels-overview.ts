@@ -243,7 +243,7 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     gbMy.append(
       el("div", { className: `twin-k${myRet >= 0 ? " up" : " down"}`, text: "你的盈亏（较入季初始 100 万）" }),
       el("div", { className: `twin-num mono${myRet >= 0 ? " up" : " down"}`, text: arrowTxt(myRet, fmt.pct(myRet)) }),
-      el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acctNow.equity)}` }),
+      el("div", { className: "twin-sub hint", text: `净值 ${fmt.money(acctNow.equity)}${acctNow.last_action_date ? ` · 按游戏日 ${acctNow.last_action_date} 定价（榜行按最新行情——口径不同均有标注）` : ""}` }),
     );
   } else {
     gbMy.append(el("div", { className: "twin-k", text: "你的盈亏（较入季初始 100 万）" }),

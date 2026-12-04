@@ -293,7 +293,12 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   }
   const mkRanked = rankQuotes();
   buildMkList(mkRanked);
-  if (mkRanked.length) void loadMkChart(mkRanked[0].symbol_id);   // 入场挂榜首图（仅展示 ⛔ 代选代码）
+  // B294：入场默认图 = 首只有「最新交易日」行情的标的（⛔ 沿用榜首极值——榜首常是
+  // 长期停牌/退市样式的极端跌幅标的，首屏 K 线 -95% 观感差且不可交易）；全部
+  // 陈旧（停牌/数据缺口）⇒ 回落榜首（如实展示，标题已标「止于」）。
+  const liveMaxTs = quotes.reduce((m, q) => (q.ts > m ? q.ts : m), "");
+  const chartPick = mkRanked.find((q) => q.ts === liveMaxTs) ?? mkRanked[0];
+  if (chartPick) void loadMkChart(chartPick.symbol_id);   // 仅展示 ⛔ 代选代码
   const qty = el("input", { attrs: { placeholder: "100 起（整数倍）", inputmode: "numeric", id: "trade-qty" } }) as HTMLInputElement;
   const day = el("input", { attrs: { type: "date", value: sigDefault } }) as HTMLInputElement;
   const otype = el("select") as HTMLSelectElement;

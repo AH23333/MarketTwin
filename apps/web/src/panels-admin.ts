@@ -382,7 +382,7 @@ export async function renderLeaderboard(host: HTMLElement): Promise<void> {
       out.append(wrap);
       out.append(el("div", { className: "hint", style: "margin-top:8px", text: r.pricing }));
       if (blindRet !== null) {
-        out.append(el("div", { className: "hint", style: "margin-top:4px", text: `落差列 = 权益收益率 − 盲盘等权全窗收益（${blindDays} 个对照日；展示派生——排序仍按权益；榜行窗末定价配全窗基线，与总览差值卡「同期截断」口径各配各窗）` }));
+        out.append(el("div", { className: "hint", style: "margin-top:4px", text: `落差列 = 权益收益率 − 盲盘等权全窗收益（${blindDays} 个对照日；展示派生——排序仍按权益；榜行窗末定价配全窗基线，与总览差值卡「同期截断」口径各配各窗；榜行权益按最新行情定价，总览「你的盈亏」按你的游戏日定价——两处口径有意不同，均如实标注）` }));
       }
       if (settled && rep && nBots > 0) {
         out.append(el("div", { className: "hint", style: "margin-top:4px", text: "「影」= AI 对手影子行——按权益穿插对照，不计入定版名次/段位/奖牌（GP-06 定版池排除 bot）" }));
@@ -1079,7 +1079,7 @@ export function helpHTML(): string {
   <div class="hint" style="font-size:12.5px;line-height:2">
   <b>信号日 / 次日成交</b>：你下单那天选的日子是「信号日」，实际按<b>它的下一个交易日开盘价</b>成交（T+1 制度——防偷看未来价格）。<br>
   <b>盲盘 BLIND</b>：真实历史行情换上随机代号和马甲（B-0001 这类）——你看不出它是哪只股票，排行榜分位只认它的成绩。<br>
-  <b>等权指数 / 对照日</b>：把一个盘里所有股票当天收盘价平均，再把第一天定为 100——三条曲线放一起看三盘走势分离（展示派生，不进成绩）。<br>
+  <b>等权指数 / 对照日</b>：把一个盘里所有股票的每日收益等权平均，再从首日 100 起链式累乘——三条曲线放一起看三盘走势分离（新进/退出标的不污染指数水平；展示派生，不进成绩）。<br>
   <b>维持担保比例 / 强平线</b>：净值 ÷ 负债。跌破 <b>0.30</b> 触发强平报警，赛季结算时自动卖出持仓还债。<br>
   <b>盲池分位</b>：你的策略成绩在全体盲盘随机策略池里排第几（平台重算，非自报）。<br>
   <b>试验计数 N / Deflated Sharpe / PBO</b>：平台会记录你试了几次模型（N——回测/实验各计一次，成绩相关页面可见），帮你警惕「多试几次总有一次好看」的运气分；目前的正式成绩（名次/段位/奖牌）按净值定版，N 只作展示、暂不折算成绩。<br>

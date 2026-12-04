@@ -1,0 +1,20 @@
+{
+  "batch": "B294",
+  "title": "移动端图面密度 + 默认图新鲜标的 + 权益定价口径标注",
+  "measured_at": "2026-12-04",
+  "environment": "本地 API（真实 data/ 只读 GET）+ Playwright headless 390×844",
+  "viewport": "390x844",
+  "kline": {
+    "label_count": 3,
+    "labels": ["2026-09-29", "2026-10-26", "2026-11-13"],
+    "default_symbol": "920202",
+    "stale_default_removed": true,
+    "before": "固定 6 个 ISO 日期标签重叠 + 左缘裁掉「2026」；默认图 = 榜首停牌样式标的 920305（-95%）"
+  },
+  "pricing_note": "净值 1,000,008.61 · 按游戏日 2026-11-13 定价（榜行按最新行情——口径不同均有标注）",
+  "scroll_width": 390,
+  "pageerrors": [],
+  "screenshots": ["v03_mobile_market_fixed.png"],
+  "copy_fix": "帮助文案等权指数改为「每日收益等权平均 + 首日 100 链式累乘」（与 B286 服务端口径一致）",
+  "tests": "G192 五臂（标签密度/默认图新鲜/定价标注/指数帮助文案/证据档）"
+}
