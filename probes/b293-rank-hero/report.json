@@ -1,0 +1,19 @@
+{
+  "batch": "B293",
+  "title": "总览实时名次块：我的名次 + 距上一名 + 看完整排行",
+  "measured_at": "2026-12-04",
+  "environment": "scratch 服务端（TMP 数据副本）+ 真实 probes 只读；Playwright headless",
+  "walkthrough": {
+    "user": "b293u77509",
+    "flow": "注册 → 入季 → 总览",
+    "rank_line": ["第 7 名 / 共 12 人", "与上一名并列——下一笔交易就可能反超"],
+    "view_rank_btn": true,
+    "rank_tab_active": "🏆 排行",
+    "rank_table": true,
+    "mobile_scroll_width": 390,
+    "pageerrors": []
+  },
+  "screenshots": ["r01_overview_rank.png", "r02_mobile_rank.png"],
+  "semantics": "runtime 榜含 AI 对手（title 注记）；定版名次以放榜成绩单为准；未上榜/不可得整块省略 ⛔ 假名次",
+  "tests": "G191 五臂（拉取闸/徽章口径/落差方向与分支/诚实缺省与跳转/证据档）"
+}

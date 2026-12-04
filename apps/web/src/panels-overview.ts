@@ -6,7 +6,7 @@ import { renderMultiLine, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";      // B287/游戏性：推进日成交音效（既有 C10 语汇复用）
 import { checkAchievements } from "./awards.js";   // B287：推进后成就现读（权威判定）
 import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, toast, confirmModal } from "./ui.js";
-import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
+import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView, LeaderboardView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
 import { arrowTxt, ensureSnapshot, panelShell, fileOnlyBadge, blindEqualWeight, gameDaysElapsed, liveDayAxis, statusBadge, tierBadge, medalLabel, medalWall, seasonQuarterEnd, syncSeasonStatus, SEASON_STATUS, SEASON_SETTLED, SEASON_SETTLED_LABEL, SEASON_OPENED_AT, switchSeason, mtAcctChanged } from "./panels-core.js";
 
@@ -72,13 +72,21 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
     if (liveDays && full.totalDays > 0) winDays = liveDays.slice(-full.totalDays);
   } catch { /* 快照不可得——盲盘块如实 */ }
   if (mySeq !== ovRenderSeq) return;   // B284/竞态修复：并发重渲——本路已旧，弃置
-  loading.remove();
 
   // B287：入季判定——推进/开局主行动只对「已入季」玩家开放（未入季 advance 必 400
   // ——死按钮 ⛔ 复辟；prof.seasons 服务端现读 = 入季事实单源，panels-me 同款）。
   const curSeason = pid && prof
     ? prof.seasons.find((s) => s.season_id === SEASON) : undefined;
   const joined = !pid || !!curSeason;   // 游客 = 公共演示账户（服务端已入季）
+
+  // B293/游戏性：实时名次常驻首屏——已入季玩家拉排行榜（0.3s 级）找自己 + 距上一名
+  // 落差；不可得/未上榜 ⇒ 诚实缺省（⛔ 假名次）；游客不拉（不入榜）。
+  let lb: LeaderboardView | null = null;
+  if (pid && joined) {
+    try { lb = await api.leaderboard(SEASON); } catch { /* 名次不可得——如实省略 */ }
+  }
+  if (mySeq !== ovRenderSeq) return;   // 名次拉取后二次竞态检查
+  loading.remove();
 
   const goto = (panel: string): void => {
     window.dispatchEvent(new CustomEvent("mt:goto-tab", { detail: { panel } }));
@@ -154,6 +162,32 @@ export async function renderOverview(host: HTMLElement): Promise<void> {
   if (pid && prof) {
     const cur = curSeason;
     heroSide.append(el("div", { className: "ov-line", text: `玩家 ${prof.display_name}（${prof.player_id}）` }));
+    // B293/游戏性：实时名次 + 距上一名——竞技目标常驻首屏（runtime 榜含 AI 对手；
+    // 定版名次以放榜成绩单为准——title 注记；未上榜/不可得 ⇒ 整块省略 ⛔ 假名次）。
+    if (lb) {
+      const my = lb.entries.find((e) => e.player_id === pid);
+      if (my) {
+        const rankLine = el("div", { className: "ov-line", attrs: { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" } });
+        const rankBadge = el("span", { className: `badge ${my.rank <= 3 ? "badge-ok" : ""}`, text: `第 ${my.rank} 名 / 共 ${lb.count} 人` });
+        rankBadge.title = "实时排名（含 AI 对手）——定版以放榜成绩单为准";
+        rankLine.append(rankBadge);
+        const ahead = lb.entries.find((e) => e.rank === my.rank - 1);
+        const myEq = parseFloat(my.equity);
+        const aheadEq = ahead ? parseFloat(ahead.equity) : NaN;
+        if (ahead && Number.isFinite(myEq) && Number.isFinite(aheadEq)) {
+          const gap = aheadEq - myEq;
+          rankLine.append(el("span", { className: "hint", text: gap > 0
+            ? `距上一名（${ahead.display_name}）差 ${fmt.money(gap)} 权益`
+            : "与上一名并列——下一笔交易就可能反超" }));
+        } else if (!ahead) {
+          rankLine.append(el("span", { className: "hint", text: "暂列第 1 名——守住" }));
+        }
+        const goRank = el("button", { className: "btn", text: "看完整排行 →" });
+        goRank.addEventListener("click", () => goto("p-leaderboard"));
+        rankLine.append(goRank);
+        heroSide.append(rankLine);
+      }
+    }
     // B284/游戏性①：段位徽章上桌——纯文本行升 tierBadge 彩徽（B158 语汇既有
     // 未接线）+ 名次强调；奖牌墙同批上桌（跨季 medal/tier 一眼可见——激励元素）。
     const tierLine = el("div", { className: "ov-line", attrs: { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" } });
