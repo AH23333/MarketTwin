@@ -4,7 +4,7 @@ import { api, SRC, SEASON, getPlayerId, getSecret } from "./api.js";
 import { errText } from "./copy.js";   // B225/卷12 G-02：三盘曲线失败分因文案（busy ≠ 空数据 ≠ 缺面）
 import { renderMultiLine, type LinePoint } from "./chart.js";
 import { sfx } from "./audio.js";      // B287/游戏性：推进日成交音效（既有 C10 语汇复用）
-import { checkAchievements } from "./awards.js";   // B287：推进后成就现读（服务端权威）
+import { checkAchievements } from "./awards.js";   // B287：推进后成就现读（权威判定）
 import { el, fmt, mountChart, INITIAL_CASH_FRONTEND, MARGIN_CALL_RATIO_FRONTEND, toast, confirmModal } from "./ui.js";
 import type { AccountStateView, PlayerProfileView, TutorialQuestStatus, DataIndexView } from "./types.js";
 // B254/T-06（卷 24 R-01）：赛季卡跟随 ?season=——共用状态源单源（卷 25 雷④）
@@ -363,7 +363,7 @@ async function advanceOneDay(target: string, btn: HTMLButtonElement,
     if (r.margin_call) {
       toast(`⚠ 保证金比例 ${r.margin_ratio ?? "?"} 已低于强平线 ${MARGIN_CALL_RATIO_FRONTEND}——结算将自动强平`, "err");
     }
-    void checkAchievements();          // B210/C11：成就现读（服务端权威）
+    void checkAchievements();          // B210/C11：成就现读（权威判定）
     mtAcctChanged();                   // HUD/对照卡/其他面板失效
     if (seq === ovRenderSeq) await renderOverview(host);   // 全量现读重绘
   } catch (e) {
