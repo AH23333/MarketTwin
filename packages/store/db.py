@@ -162,6 +162,20 @@ class Store:
                 q["prev_ts"] = str(ts)
         return [out[s] for s in sorted(out)]
 
+    def first_bar_date(self, board: str, start: str) -> str | None:
+        """B286/ENG：board 内 >= start 的最早 bar 交易日（单条聚合——语义 =
+        逐标 read_bars(start..∞) 取首行最小 ts 的恒等收口）。原 server
+        _next_bar_day 逐标 901 次读（每次双查询）⇒ /account 6.65s 实锤；
+        本方法一条 MIN 聚合替代（O(1) 查询面，行数扫重由 DuckDB 列存承担）。
+        无行 ⇒ None（调用方闸自然放行）。"""
+        assert board in BOARD_VALUES
+        with self._lock:
+            r = self.con.execute(
+                "SELECT CAST(MIN(ts) AS VARCHAR) FROM bars"
+                " WHERE board=? AND ts>=?",
+                [board, dt.date.fromisoformat(start)]).fetchone()
+        return str(r[0]) if r is not None and r[0] is not None else None
+
     def recent_bars(self, board: str, symbol_id: str, n: int):
         """B193/D198（游戏外壳批三·核心循环一屏）：单标的最近 N 根 bar 升序现读
         （交易台行情速览卡迷你 K 线实底；只读 ⛔ 写）。倒序 LIMIT N 子查询再正序

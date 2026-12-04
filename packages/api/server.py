@@ -352,21 +352,20 @@ def _next_bar_day(es, live_store, after_iso: str):
     （各 LIVE 标的首根 bar ts 取最早——全市场相邻口径：任一标的的更早 bar 都
     构成「被跳过的交易日」，停牌标的跨标的时钟跳传锚 ⛔）。after_iso 非日期形
     （B158 同族防御）或全市场无更早 bar（数据前沿外——无成交面）⇒ None——
-    调用方闸自然放行。"""
+    调用方闸自然放行。
+    B286/ENG：原实现逐标行情读取（901 标 × 双查询）⇒ /account 6.65s 慢现实——
+    改 Store.first_bar_date 单条 MIN 聚合（语义恒等：跨标的最早 ts = 逐标首行
+    最小值）；es = EventStore 时 __getattr__ 透传（事件不改 ts 轴——D184 只缩放
+    OHLC）。live_store 缺席（测试无数据面）⇒ None（诚实放行 ⛔ 500）。"""
     import datetime as _dt
     try:
         _start = (_dt.date.fromisoformat(after_iso)
                   + _dt.timedelta(days=1)).isoformat()
     except ValueError:
         return None
-    best = None
-    for sym in live_store.list_symbols("LIVE"):
-        rows = es.read_bars("LIVE", sym, _start, "2999-12-31")
-        if rows:
-            _ts = str(rows[0]["ts"])
-            if best is None or _ts < best:
-                best = _ts
-    return best
+    if es is None:
+        return None
+    return es.first_bar_date("LIVE", _start)
 
 
 def _profile_for(symbol_id: str):
