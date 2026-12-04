@@ -1,0 +1,18 @@
+{
+  "batch": "B289",
+  "title": "行情前沿缺省信号日回退：游客首单断链收口",
+  "measured_at": "2026-12-04",
+  "environment": "scratch 服务端（data TMP 副本）+ Playwright headless 1280×1000",
+  "root_cause": "公共演示账户游标 2026-11-13 = LIVE 数据前沿；B275 缺省「信号日 = 游标当日」⇒ 次日无 bar ⇒ 游客首单 400「次日无行情」",
+  "walkthrough": {
+    "signal_default_after_fix": "2026-11-12",
+    "frontier_hint": "你的游戏日 2026-11-13 已在行情前沿——信号日默认回退到上一交易日（成交于游戏日当日），可正常下单；继续推进需行情更新或新赛季。",
+    "advance_disabled": true,
+    "buy_receipt": "买入 成交回执 600165 · 2026-11-12 · 100 股 @ 2.69 · 成交额 269.00 · 佣金 5.00 / 价差 0.10 / 冲击 0.02",
+    "hud_after": "现金 998,270.49 / 净值 999,991.49 / 行情至 2026-11-13 / 游戏日 2026-11-13",
+    "pageerrors": [],
+    "screenshot": "14_frontier_buy.png"
+  },
+  "semantics": "回退只在 next_trade_day 缺/None（前沿）时生效；成交日 = 游标当日（B230 同日续单放行，⛔ 历史重放）；正常路径 B275 语义零漂移",
+  "tests": "G188 四臂（回退逻辑/前沿提示/推进禁用/正常路径锚）"
+}

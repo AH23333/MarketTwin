@@ -51,6 +51,16 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
         sigDefault = d.toISOString().slice(0, 10);
       }
     } catch { /* dataHealth 不可达 ⇒ 日历昨日兜底（⛔ 假数据——如实降级） */ }
+  } else if (!/^\d{4}-\d{2}-\d{2}$/.test(S.acct.next_trade_day ?? "")) {
+    // B289/游戏性（真实数据走查实锤）：游标已到行情前沿（next_trade_day 缺/None）
+    // ⇒ 原缺省「信号日 = 游标当日」的次日无 bar，游客首单必 400「次日无行情」
+    // （游戏承诺「买第一单」首步断链）。回退 = 游标前一个有 bar 交易日——成交日
+    // = 游标当日（B230 同日续单语义放行，⛔ 历史重放）；日轴不可得 ⇒ 维持原缺省。
+    try {
+      const axis = await liveDayAxis();
+      const prev = axis ? axis.filter((d) => d < progress).pop() : undefined;
+      if (prev) sigDefault = prev;
+    } catch { /* 日轴不可得——维持游标同日缺省（服务端权威裁决） */ }
   }
 
   // B190/D195（游戏外壳批二·交易台标的点选）：LIVE 可交易标的最新行情——
@@ -301,6 +311,13 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   fg.append(mkField("股票代码（点选）", symPick), mkField("数量（股）", qty),
     mkField("信号日（次日成交）", day), mkField("订单类型", otype),
     mkField("有效期", tif), mkField("限价", limitIn), mkField("触发价", stopIn));
+  // B289/游戏性：行情前沿诚实提示（缺省信号日已回退上一交易日——成交于游戏日当日；
+  // 玩家可见「为什么日期不是今天」）。
+  if (progress && !/^\d{4}-\d{2}-\d{2}$/.test(S.acct.next_trade_day ?? "")) {
+    fg.append(el("div", { className: "hint",
+      attrs: { style: "grid-column:1/-1" },
+      text: `你的游戏日 ${progress} 已在行情前沿——信号日默认回退到上一交易日（成交于游戏日当日），可正常下单；继续推进需行情更新或新赛季。` }));
+  }
 
   // 语义必填提示（服务端显式 400 防线——前端只做条件显隐 ⛔ 拦截语义）
   const semHint = el("div", { className: "hint", text: "限价/止损限价单需填「限价」；止损/止损限价单需填「触发价」；市价单无需价格。IOC/FOK 在部分成交场景可能只成交一部分或整单取消。" });
@@ -426,6 +443,12 @@ export async function renderTrade(host: HTMLElement): Promise<void> {
   const advRow = el("div", { className: "row", style: "margin-top:12px;padding-top:12px;border-top:1px solid var(--line-1)" });
   const advDay = el("input", { attrs: { type: "date", value: advDefaultStr, "aria-label": "推进目标日" } }) as HTMLInputElement;
   const advBtn = el("button", { text: "推进挂单", className: "btn" });
+  // B289：行情前沿（无下一交易日）⇒ 推进不可用（⛔ 空转同日报成功——诚实禁用）
+  if (progress && !/^\d{4}-\d{2}-\d{2}$/.test(S.acct.next_trade_day ?? "")) {
+    advBtn.disabled = true;
+    advBtn.title = "游戏日已在行情前沿——行情更新后可继续推进";
+    advDay.disabled = true;
+  }
   advRow.append(el("span", { className: "hint", text: "推进目标日（时间随推进前进——挂单按交易日逐日撮合）：" }), advDay, advBtn);
   formCard.append(advRow);
 
