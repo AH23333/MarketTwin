@@ -1511,13 +1511,20 @@ def make_handler(*, probes_root: Path, db_path: Path, secret: str, live_store=No
 
         def _json(self, code: int, obj: dict):
             body = json.dumps(obj, ensure_ascii=False, default=str).encode()
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            # D73 CORS（MVP 本地演示口径——⛔ 生产 CORS 策略随 M4 收紧：白名单 origin/凭证语义）
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(body)
+            # B288/ENG：客户端提前断开（导航/超时 abort——B283 run4 六条
+            # ConnectionAbortedError 实录）⇒ 写响应必抛；原实现让异常逃到
+            # do_GET 兜底再写 500 ⇒ 二次异常 + 双 traceback 日志噪声（会
+            # 淹没真错）。写面异常属传输层终态（对端已走）——静默收口。
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                # D73 CORS（MVP 本地演示口径——⛔ 生产 CORS 策略随 M4 收紧：白名单 origin/凭证语义）
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                pass   # 对端已断开——⛔ 级联 500
 
         def do_OPTIONS(self):
             # D73 CORS 预检：跨源 POST 的 X-Server-Secret/X-Auth-Token/Content-Type 头需预检放行
